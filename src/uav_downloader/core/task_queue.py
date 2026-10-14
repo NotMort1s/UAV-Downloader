@@ -5,9 +5,11 @@ Legacy Browser imports re-export these types; new frontends use this module.
 import csv
 import os
 import threading
+import time
 from dataclasses import dataclass
 
 from uav_downloader.core import config
+from uav_downloader.core.storage import StorageWriteError
 from uav_downloader import sites as M3U8Sites
 from uav_downloader.core.queue_store import write_csv_snapshot
 from uav_downloader.core.video_identity import normalize_source_subtitle_evidence, trusted_chinese_subtitle_evidence
@@ -15,6 +17,9 @@ from uav_downloader.sites.base import MirrorsBlockedError
 from uav_downloader.i18n.locales import T
 from uav_downloader.subtitles.engine import SubtitleCancelled, generate_subtitles, normalize_subtitle_mode
 from uav_downloader.subtitles.errors import translation_failure_message
+
+SLOW_REQUEUE_GRACE_SECONDS = 60
+SLOW_REQUEUE_MAX_ATTEMPTS = 3
 
 DEFAULT_CONCURRENT = 2
 MAX_CONCURRENT = 32
@@ -32,6 +37,8 @@ class DownloadSnapshot:
     error: str
     dest: str
     action: str
+    local: bool = False
+    auto_requeues: int = 0
 
 _STATE_PRIORITY = {
     '下載中': 0,
@@ -87,16 +94,27 @@ def _download_row_action(item):
     return ''
 
 
+class _LocalSubtitleJob:
+    """Job stand-in that lets an existing local video reuse _run_subtitle."""
+    __slots__ = ('_path', '_cancel_job')
+
+    def __init__(self, path: str):
+        self._path = path
+        self._cancel_job = False
+
+    def _get_video_savename(self) -> str:
+        return self._path
+
 # ── Download Manager ────────────────────────────────────────────────
 class DownloadItem:
     __slots__ = (
         'url', 'name', 'state', 'progress', 'speed', 'error', 'dest',
-        'source_subtitle_evidence',
+        'source_subtitle_evidence', 'local', 'auto_requeues',
     )
 
     def __init__(
             self, url: str, name: str = '', state: str = '', dest: str = '',
-            source_subtitle_evidence=()):
+            source_subtitle_evidence=(), local: bool = False):
         self.url = url
         self.name = name or url.rstrip('/').split('/')[-1]
         self.state = state
@@ -104,10 +122,14 @@ class DownloadItem:
         self.speed = ''
         self.error = ''
         self.dest = dest or ''
+        self.auto_requeues = 0
         self.source_subtitle_evidence = trusted_chinese_subtitle_evidence({
             'url': url,
             '_source_subtitle_evidence': source_subtitle_evidence,
         })
+        # An existing local video queued for subtitles only: never
+        # downloaded, requeued or persisted.
+        self.local = local
 
 
 class _DownloadTask:
@@ -116,6 +138,10 @@ class _DownloadTask:
     __slots__ = (
         'url', 'dest', 'epoch', 'job', 'subtitle_mode',
         'source_subtitle_evidence', 'cancelled',
+        'download_started', 'slow_requeue_checked', 'prev_total',
+        'transfer_complete', 'transferred_bytes', 'window_bytes',
+        'window_started', 'last_done', 'monitor_stop', 'monitor_thread',
+        'monitor_unit',
     )
 
     def __init__(
@@ -130,15 +156,28 @@ class _DownloadTask:
             normalize_source_subtitle_evidence(
                 source_subtitle_evidence))
         self.cancelled = threading.Event()
+        self.download_started = None
+        self.slow_requeue_checked = False
+        self.prev_total = None
+        self.transfer_complete = False
+        self.transferred_bytes = 0.0
+        self.window_bytes = 0.0
+        self.window_started = None
+        self.last_done = 0
+        self.monitor_stop = threading.Event()
+        self.monitor_thread = None
+        self.monitor_unit = None
 
 
 class DownloadManager:
     """Thread-safe manager with separate download and subtitle queues."""
 
     def __init__(self, on_update=None, max_concurrent: int = DEFAULT_CONCURRENT,
-                 subtitle_mode_getter=None):
+                 subtitle_mode_getter=None, slow_requeue_kbps_getter=None):
         self._on_update = on_update
         self._subtitle_mode_getter = subtitle_mode_getter or config.get_subtitle_pref
+        self._slow_requeue_kbps_getter = (
+            slow_requeue_kbps_getter or config.get_slow_requeue_kbps)
         self._pending: list[_DownloadTask] = []
         self._active: dict[str, _DownloadTask] = {}
         self._subtitle_pending: list[_DownloadTask] = []
@@ -199,7 +238,7 @@ class DownloadManager:
         with self._lock:
             return tuple(DownloadSnapshot(
                 item.url, item.name, item.state, item.progress, item.speed,
-                item.error, item.dest, _download_row_action(item))
+                item.error, item.dest, _download_row_action(item), item.local, item.auto_requeues)
                 for item in self._items.values())
 
     def remove_item(self, url: str):
@@ -227,13 +266,41 @@ class DownloadManager:
         if removed_subtitles:
             self._try_next_subtitle()
 
-    def restart(self, url: str, dest: str) -> bool:
-        """Cancel one active video and safely put a fresh task first in line."""
+    def restart(self, url: str, dest: str, automatic: bool = False,
+                expected_task: _DownloadTask | None = None) -> bool:
+        """Cancel one active video and safely put a fresh task first in line.
+
+        `automatic` marks a self-triggered slow-download requeue; manual
+        requeues (the default) reset the item's automatic-retry counter.
+        """
         with self._lock:
             item = self._items.get(url)
             task = self._active.get(url)
             if item is None or task is None:
                 return False
+
+            if automatic:
+                from uav_downloader.sites.base import speed_limiter
+                # An asynchronous decision must never apply to a replacement
+                # sharing the URL, nor to a transfer that has entered remux.
+                if (task is not expected_task or
+                        self._context_cancelled_locked(task) or
+                        task.transfer_complete or task.monitor_stop.is_set() or
+                        getattr(task.job, '_progress_unit', None) in (
+                            'preparing', 'postprocess') or
+                        item.state != '下載中' or
+                        bool(getattr(task.job, '_storage_error', None)) or
+                        speed_limiter.limit_bps > 0 or
+                        not self._slow_requeue_kbps_getter()):
+                    return False
+                if url in self._restart_pending:
+                    return False
+                if item.auto_requeues >= SLOW_REQUEUE_MAX_ATTEMPTS:
+                    return False
+                item.auto_requeues += 1
+
+            if not automatic:
+                item.auto_requeues = 0
 
             restart_dest = dest or task.dest or item.dest
             existing = self._restart_pending.get(url)
@@ -247,6 +314,7 @@ class DownloadManager:
             self._restart_pending[url] = (
                 task, restart_dest, cleanup_done)
             task.cancelled.set()
+            task.monitor_stop.set()
             self._set_state(url, '等待中', progress=0, error='')
 
         # Keep cleanup outside the manager lock.  The replacement is created
@@ -275,6 +343,7 @@ class DownloadManager:
         else:
             self._items[url] = DownloadItem(url, dest=dest)
             item = self._items[url]
+        item.auto_requeues = 0
         task = _DownloadTask(url, dest, self._cancel_epoch, item.source_subtitle_evidence)
         if len(self._active) < self._max_concurrent:
             self._active[url] = task
@@ -399,7 +468,9 @@ class DownloadManager:
                     pass
                 self._complete_download(task, '已取消')
                 return
+            self._start_slow_monitor(task)
             ok = job.start_download()
+            task.monitor_stop.set()
             if ok is False and not job._cancel_job:
                 raise Exception(T('parse_failed_short'))
             if job._cancel_job or self._context_cancelled(task):
@@ -415,6 +486,14 @@ class DownloadManager:
             self._complete_download(task, '已下載', progress=100)
         except Exception as exc:
             print(f'[下載失敗] {url}\n  {exc}', flush=True)
+            if isinstance(exc, StorageWriteError):
+                # No automatic queue advance or cleanup writes on a device
+                # that has just failed. The user must explicitly retry.
+                self.cancel_all(cleanup=False)
+                self._complete_download(task, '已取消')
+                with self._lock:
+                    self._set_state(url, '未完成', error=str(exc))
+                return
             if self._context_cancelled(task):
                 self._complete_download(task, '已取消')
             elif isinstance(exc, MirrorsBlockedError):
@@ -422,6 +501,8 @@ class DownloadManager:
                     task, '封鎖/解析失敗', error=ERR_BLOCKED)
             else:
                 self._complete_download(task, '未完成', error=str(exc))
+        finally:
+            task.monitor_stop.set()
 
     def _try_next(self):
         task = None
@@ -445,6 +526,7 @@ class DownloadManager:
                     self._context_cancelled_locked(task)):
                 return False
             task.subtitle_mode = mode
+            task.monitor_stop.set()
             self._active.pop(task.url, None)
             self._subtitle_pending.append(task)
             self._set_state(task.url, '字幕準備中', progress=0)
@@ -519,6 +601,12 @@ class DownloadManager:
                     'subtitle_failed', error=T('subtitle_empty_result'))
         except SubtitleCancelled:
             task.cancelled.set()
+        except StorageWriteError as exc:
+            self.cancel_all(cleanup=False)
+            self._complete_subtitle(task, '已取消')
+            with self._lock:
+                self._set_state(task.url, '未完成', error=str(exc))
+            return
         except Exception as exc:
             warning = T(
                 'subtitle_failed',
@@ -573,6 +661,7 @@ class DownloadManager:
 
     def _complete_download(self, task: _DownloadTask, state: str,
                            progress: int = -1, error=None):
+        task.monitor_stop.set()
         with self._lock:
             restart = self._restart_pending.get(task.url)
             cleanup_done = (
@@ -630,6 +719,7 @@ class DownloadManager:
                 continue
             seen.add(id(task))
             task.cancelled.set()
+            task.monitor_stop.set()
             job = task.job
             if not job or not hasattr(job, 'cancel_download'):
                 continue
@@ -683,11 +773,49 @@ class DownloadManager:
                     self._context_cancelled_locked(task)):
                 return
             self._on_progress(task.url, done, total, speed_bps)
+            now = time.monotonic()
+            if task.download_started is None:
+                task.download_started = now
+                task.window_started = now
+            source_changed = task.prev_total is not None and (
+                    total != task.prev_total or done < task.last_done)
+            if source_changed:
+                # HLS -> direct MP4/source fallback starts a fresh byte window.
+                task.download_started = now
+                task.window_started = now
+                task.window_bytes = 0.0
+                task.transferred_bytes = 0.0
+                task.slow_requeue_checked = False
+            task.prev_total = total
+            task.last_done = done
+            task.transfer_complete = total > 0 and done >= total
+            job = task.job
+            if getattr(job, '_progress_unit', None) == 'bytes':
+                task.transferred_bytes = float(done)
+            elif hasattr(job, '_bytes_downloaded'):
+                task.transferred_bytes = float(job._bytes_downloaded)
+            else:
+                # Compatibility for custom download jobs with only an average
+                # speed callback. Production HLS/direct jobs use exact bytes.
+                task.transferred_bytes = max(
+                    task.transferred_bytes,
+                    speed_bps * max(0.0, now - task.download_started))
+            if source_changed:
+                task.window_bytes = task.transferred_bytes
+            should_restart = self._check_slow_requeue_locked(task, now)
+        if should_restart:
+            # Never restart/cancel synchronously here: this callback runs
+            # inside the crawler's own worker pool (for HLS, its segment
+            # ThreadPoolExecutor), and restart() waits on that same pool's
+            # cleanup — a synchronous call would deadlock it.
+            threading.Thread(
+                target=self._restart_slow_download, args=(task,),
+                daemon=True).start()
 
     def snapshot_csv(self):
         """Copy all persisted values under the lock, without doing disk I/O."""
         with self._lock:
-            items = _select_persist(list(self._items.values()), MAX_PERSIST_ROWS)
+            items = _select_persist([item for item in self._items.values() if not item.local], MAX_PERSIST_ROWS)
             header = (
                 '狀態', '名稱', '進度', '速度', '網址', '目標',
                 '字幕來源證據',
@@ -759,4 +887,125 @@ class DownloadManager:
         with self._lock:
             return len(self._subtitle_pending)
 
+    def enqueue_local_subtitles(self, path: str, mode: str) -> bool:
+        """Queue an existing local video for subtitle generation only."""
+        mode = normalize_subtitle_mode(mode)
+        if mode == 'none':
+            return False
+        abs_path = os.path.abspath(path)
+        if not os.path.isfile(abs_path):
+            return False
+        with self._lock:
+            if self._url_inflight_locked(abs_path):
+                return False
+            item = self._items.get(abs_path)
+            if item is None:
+                item = DownloadItem(
+                    abs_path, name=os.path.basename(abs_path),
+                    dest=os.path.dirname(abs_path), local=True)
+                self._items[abs_path] = item
+            else:
+                item.local = True
+            task = _DownloadTask(abs_path, item.dest, self._cancel_epoch)
+            task.subtitle_mode = mode
+            task.job = _LocalSubtitleJob(abs_path)
+            self._subtitle_pending.append(task)
+            self._set_state(abs_path, '字幕準備中', progress=0)
+        self._try_next_subtitle()
+        return True
+
+    def _restart_slow_download(self, task: _DownloadTask) -> bool:
+        accepted = self.restart(task.url, task.dest, automatic=True,
+                                expected_task=task)
+        if not accepted:
+            with self._lock:
+                # A user may switch the option off or apply a speed cap
+                # between decision and cancellation. Keep monitoring this
+                # transfer if that decision was superseded.
+                if not self._context_cancelled_locked(task):
+                    task.slow_requeue_checked = False
+        return accepted
+
+    def _start_slow_monitor(self, task: _DownloadTask):
+        with self._lock:
+            if self._context_cancelled_locked(task):
+                return
+            now = time.monotonic()
+            task.download_started = task.window_started = now
+            task.monitor_unit = getattr(task.job, '_progress_unit', None)
+            task.monitor_thread = threading.Thread(
+                target=self._monitor_slow_download, args=(task,),
+                name='uav-slow-download-monitor', daemon=True)
+            task.monitor_thread.start()
+
+    def _monitor_slow_download(self, task: _DownloadTask):
+        # One bounded watcher per active transfer; no manager-wide thread that
+        # could keep a discarded manager alive. Completion/cancel wakes it.
+        while not task.monitor_stop.wait(1.0):
+            with self._lock:
+                if (self._active.get(task.url) is not task or
+                        self._context_cancelled_locked(task)):
+                    return
+                should_restart = self._check_slow_requeue_locked(
+                    task, time.monotonic())
+            if should_restart:
+                if self._restart_slow_download(task):
+                    return
+
+    def _check_slow_requeue_locked(self, task: _DownloadTask,
+                                   now: float) -> bool:
+        """Evaluate successive 60-second byte windows, including no progress.
+
+        Called under the manager lock. Callers restart outside it. The
+        decision is advisory; restart rechecks identity and completion.
+        """
+        item = self._items.get(task.url)
+        if (self._active.get(task.url) is not task or
+                self._context_cancelled_locked(task) or item is None or
+                item.state != '下載中' or task.transfer_complete or
+                task.monitor_stop.is_set() or task.slow_requeue_checked or
+                bool(getattr(task.job, '_storage_error', None))):
+            return False
+        unit = getattr(task.job, '_progress_unit', None)
+        if unit in ('preparing', 'postprocess'):
+            task.monitor_unit = unit
+            task.window_started = task.download_started = None
+            return False
+        if unit in ('segments', 'bytes') and unit != task.monitor_unit:
+            task.monitor_unit = unit
+            task.window_started = task.download_started = now
+            task.window_bytes = task.transferred_bytes
+            return False
+        if task.window_started is None:
+            task.window_started = task.download_started
+        if task.window_started is None:
+            return False
+        elapsed = now - task.window_started
+        if elapsed < SLOW_REQUEUE_GRACE_SECONDS:
+            return False
+        speed_bps = max(
+            0.0, task.transferred_bytes - task.window_bytes) / elapsed
+        task.window_started = now
+        task.window_bytes = task.transferred_bytes
+        threshold_kbps = self._slow_requeue_kbps_getter()
+        if not threshold_kbps:
+            return False
+        from uav_downloader.sites.base import speed_limiter
+        if speed_limiter.limit_bps > 0:
+            return False
+        if speed_bps >= threshold_kbps * 1024:
+            return False
+
+        if item.auto_requeues < SLOW_REQUEUE_MAX_ATTEMPTS:
+            task.slow_requeue_checked = True
+            print(
+                f'[慢速自動重排] {task.url} 速度 {speed_bps / 1024:.0f} KB/s '
+                f'低於門檻 {threshold_kbps} KB/s，第 {item.auto_requeues + 1}/'
+                f'{SLOW_REQUEUE_MAX_ATTEMPTS} 次自動重新排隊', flush=True)
+            return True
+        print(
+            f'[慢速自動重排] {task.url} 已自動重試 {SLOW_REQUEUE_MAX_ATTEMPTS} '
+            '次仍低速，停止自動重試並繼續下載', flush=True)
+        item.error = T('slow_requeue_exhausted', n=SLOW_REQUEUE_MAX_ATTEMPTS)
+        return False
 

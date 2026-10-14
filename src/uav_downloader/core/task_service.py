@@ -15,6 +15,7 @@ from uav_downloader.sites.base import set_resolution_pref
 from uav_downloader.core.browse_service import listing_site, fetch_listing_page
 from uav_downloader.core.listing_pool import ListingPool
 from uav_downloader.core.url_import import FileImporter, input_urls
+from uav_downloader.core.storage import StorageWriteError
 
 
 class TaskService:
@@ -58,7 +59,7 @@ class TaskService:
         if not self._accepting:
             raise RuntimeError('Task service is closing')
         if action not in {'enqueue', 'enqueue_video', 'add_video', 'enqueue_urls', 'queue_urls', 'import_files',
-                          'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
+                          'local_subtitles', 'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
                           'get_preferences', 'set_preferences', 'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
             raise ValueError(f'Unknown task command: {action}')
         return self._put(action, *args)
@@ -121,6 +122,13 @@ class TaskService:
                 self._last_snapshot = None
                 self.errors.put(str(exc))
 
+    @staticmethod
+    def _prepare_destination(destination):
+        try:
+            os.makedirs(destination, exist_ok=True)
+        except OSError as error:
+            raise StorageWriteError(destination, error) from error
+
     def _execute(self, action, args):
         if action == 'load':
             if self._owns_manager:
@@ -161,6 +169,12 @@ class TaskService:
         elif action == 'import_files':
             paths, dest = args
             return self.files.start(paths, dest, self.manager.cancellation_epoch)
+        elif action == 'local_subtitles':
+            from uav_downloader.i18n.locales import T
+            mode = config.get_subtitle_pref()
+            if mode == 'none':
+                raise ValueError(T('subtitle_local_need_mode'))
+            return sum(self.manager.enqueue_local_subtitles(path, mode) for path in dict.fromkeys(args[0]))
         elif action in {'enqueue', 'enqueue_video', 'add_video'}:
             value, dest = args
             video = {'url': value} if action == 'enqueue' else value
@@ -176,7 +190,7 @@ class TaskService:
                    for item in self.manager.get_items()):
                 return False
             if action != 'add_video':
-                os.makedirs(dest, exist_ok=True)
+                self._prepare_destination(dest)
             site = listing_site(url) if action == 'enqueue' else None
             if site is not None:
                 return self.listings.start(site, url, dest, self.manager.cancellation_epoch)
@@ -189,7 +203,7 @@ class TaskService:
             for url in supplied:
                 self._execute('enqueue', (url, args[0] or 'download'))
             for item in self.manager.get_items():
-                if item.url in supplied:
+                if item.local or item.url in supplied:
                     continue
                 with self.manager._lock:
                     if item.state in {'已下載', '未偵測到日語語音', '下載中', '準備中', '字幕準備中',
@@ -197,14 +211,22 @@ class TaskService:
                         continue
                     item.progress, item.speed, item.error = 0, '', ''
                     destination = item.dest or args[0] or 'download'
-                os.makedirs(destination, exist_ok=True)
+                self._prepare_destination(destination)
                 self.manager.enqueue(item.url, destination)
         elif action == 'retry':
             url, = args
             item = next((item for item in self.manager.get_items() if item.url == url), None)
             if item is not None and _download_row_action(item):
+                if item.local:
+                    from uav_downloader.i18n.locales import T
+                    mode = config.get_subtitle_pref()
+                    if mode == 'none':
+                        raise ValueError(T('subtitle_local_need_mode'))
+                    if not self.manager.enqueue_local_subtitles(url, mode):
+                        raise FileNotFoundError(T('subtitle_local_missing', path=url))
+                    return True
                 dest = item.dest or 'download'
-                os.makedirs(dest, exist_ok=True)
+                self._prepare_destination(dest)
                 if not self.manager.restart(url, dest):
                     with self.manager._lock:
                         item.progress, item.speed, item.error = 0, '', ''
@@ -293,6 +315,10 @@ class TaskService:
             try:
                 result = self._execute(action, args)
             except Exception as exc:
+                if isinstance(exc, StorageWriteError):
+                    self.listings.stop_all()
+                    self.files.stop_all()
+                    self.manager.cancel_all(cleanup=False)
                 if write_key is not None:
                     self._failed_writes[write_key] = action, deepcopy(args), exc
                 future.set_exception(exc)

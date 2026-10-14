@@ -105,7 +105,13 @@ ColumnLayout {
         SpinBox { id: interval; from: 1; to: 168; value: 24; enabled: scheduleMode.currentText === "interval" }
         Label { text: i18n.strings.qt_local_time }
         TextField { id: dailyTime; text: "18:00"; Layout.preferredWidth: 80; enabled: scheduleMode.currentText === "daily" }
-        ChoiceBox { id: version; Layout.preferredWidth: 180; model: ["chinese-subtitle", "uncensored", "standard", "english-subtitle", "reducing-mosaic"] }
+        ChoiceBox {
+            id: version; objectName: "watchVersionChoice"; Layout.preferredWidth: 180
+            model: ["chinese-subtitle", "uncensored", "standard", "english-subtitle", "reducing-mosaic", "all"]
+            labels: ({"chinese-subtitle": i18n.strings.st_pref_chinese, uncensored: i18n.strings.st_pref_uncensored,
+                standard: i18n.strings.st_pref_standard, "english-subtitle": i18n.strings.st_pref_english,
+                "reducing-mosaic": i18n.strings.st_pref_reducing_mosaic, all: i18n.strings.st_pref_all})
+        }
         ChoiceBox { id: subtitle; Layout.preferredWidth: 180; model: ["none", "ja", "en", "zh", "all"] }
     }
     RowLayout {

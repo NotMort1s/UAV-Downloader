@@ -19,6 +19,7 @@ import sys
 import threading
 import time
 import re
+from itertools import count
 from dataclasses import dataclass
 from datetime import date, datetime, timezone, timedelta
 from typing import Optional
@@ -240,6 +241,7 @@ from uav_downloader.ui.theme import (
     category_columns_for_width,
 )
 from uav_downloader.core import paths as product_paths
+from uav_downloader.core.storage import StorageWriteError
 from uav_downloader.metadata import APP_DISPLAY_NAMES, VERSION
 
 # Optional direct-fetch fallback for diagnostics / when cloudscraper struggles
@@ -322,7 +324,7 @@ from uav_downloader.core.watcher import (
     _yesterday,
     DEFAULT_BASELINE_DATE,
     DEFAULT_BASELINE_DT,
-    PER_VIDEO_FETCH_DELAY_SEC,
+    PER_VIDEO_FETCH_DELAY_SEC, PER_LISTING_FETCH_DELAY_SEC,
     SCAN_RETRY_BACKOFF_SEC,
     MAX_SCAN_PAGES,
     DAILY_SCAN_PAGES,
@@ -693,6 +695,7 @@ class SmallToolApp(ctk.CTk):
             'standard': T('st_pref_standard'),
             'english-subtitle': T('st_pref_english'),
             'reducing-mosaic': T('st_pref_reducing_mosaic'),
+            'all': T('st_pref_all'),
         }.get(pref, T('st_pref_chinese'))
 
     def _version_values(self) -> list[str]:
@@ -702,6 +705,7 @@ class SmallToolApp(ctk.CTk):
             T('st_pref_standard'),
             T('st_pref_english'),
             T('st_pref_reducing_mosaic'),
+            T('st_pref_all'),
         ]
 
     def _version_pref_from_label(self, label: str) -> str:
@@ -711,6 +715,7 @@ class SmallToolApp(ctk.CTk):
             T('st_pref_standard'): 'standard',
             T('st_pref_english'): 'english-subtitle',
             T('st_pref_reducing_mosaic'): 'reducing-mosaic',
+            T('st_pref_all'): 'all',
         }.get(str(label or ''), DEFAULT_VERSION_PREFERENCE)
 
     def _subtitle_label(self) -> str:
@@ -2426,10 +2431,17 @@ class SmallToolApp(ctk.CTk):
 
     def _on_version_change(self, val):
         pref = self._version_pref_from_label(val)
+        changed = pref != _normalize_version_pref(self._cfg)
         self._cfg['version_preference'] = pref
         self._cfg.pop('missav_version_preference', None)
+        patch = {'version_preference': pref}
+        if changed:
+            # Revisit older pages that contain versions skipped by the previous
+            # preference. Successful download history still prevents duplicates.
+            self._cfg['first_run_done'] = False
+            patch['first_run_done'] = False
         update_config(
-            {'version_preference': pref},
+            patch,
             remove=('missav_version_preference',))
 
     def _on_subtitle_change(self, val):

@@ -27,6 +27,7 @@ ScrollView {
             pane.choose(language, values.lang)
             concurrency.value = values.download_concurrency
             workers.value = values.max_workers_per_video
+            slowRequeue.value = values.slow_requeue_kbps
             proxy.text = values.proxy_url
         }
         function onProfileChanged() {
@@ -54,12 +55,14 @@ ScrollView {
             SpinBox { id: concurrency; from: 1; to: 32; editable: true; visible: !pane.watcherOnly }
             Label { text: i18n.strings.max_workers_per_video_setting }
             SpinBox { id: workers; from: 1; to: 16; editable: true }
+            Label { text: i18n.strings.slow_requeue_setting; visible: !pane.watcherOnly }
+            SpinBox { id: slowRequeue; objectName: "slowRequeueInput"; from: 0; to: 100000; editable: true; visible: !pane.watcherOnly }
             Label { text: i18n.strings.resolution_setting; visible: !pane.watcherOnly }
             ChoiceBox { id: resolution; model: ["highest", "lowest", "1080", "720", "480", "360"]; visible: !pane.watcherOnly }
             Label { text: i18n.strings.filename_mode_setting }
             ChoiceBox { id: filename; model: ["full-title", "code-only"] }
             Label { text: i18n.strings.subtitle_setting; visible: !pane.watcherOnly }
-            ChoiceBox { id: subtitles; model: ["none", "ja", "en", "zh", "all"]; visible: !pane.watcherOnly }
+            ChoiceBox { id: subtitles; objectName: "subtitleModeChoice"; model: ["none", "ja", "en", "zh", "all"]; visible: !pane.watcherOnly }
             Label { text: i18n.strings.recognition_quality_setting }
             ChoiceBox { id: quality; model: ["auto", "quality", "balanced", "fast"] }
             Label { text: i18n.strings.qt_theme }
@@ -74,8 +77,10 @@ ScrollView {
         }
         Label { text: i18n.strings.proxy_help; wrapMode: Text.Wrap; Layout.fillWidth: true }
         Label { text: i18n.strings.qt_session_help; wrapMode: Text.Wrap; Layout.fillWidth: true }
+        Label { text: i18n.strings.slow_requeue_desc.replace("{grace}", "60").replace("{n}", "3"); visible: !pane.watcherOnly; wrapMode: Text.Wrap; Layout.fillWidth: true }
         RowLayout {
             Button {
+                objectName: "saveDownloadSettingsButton"
                 text: i18n.strings.qt_save_download; enabled: speed.acceptableInput
                 onClicked: {
                     savedLabel.text = ""
@@ -84,6 +89,7 @@ ScrollView {
                         download_concurrency: concurrency.value, max_workers_per_video: workers.value,
                         proxy_mode: proxyMode.currentText, proxy_url: proxy.text, theme: theme.currentText, lang: language.currentText,
                         speed_limit_mbps: Number(speed.text)}
+                    if (!pane.watcherOnly) values.slow_requeue_kbps = slowRequeue.value
                     if (pane.watcherOnly) {
                         delete values.resolution
                         delete values.subtitle_mode

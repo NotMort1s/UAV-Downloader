@@ -20,7 +20,9 @@ def main():
     parser.add_argument('--workspace', choices=['browser', 'watcher'], required=True)
     parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja'], default='zh-Hans')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--include-v321', action='store_true', help='Also exercise the integrated v3.2.1 controls')
     args = parser.parse_args()
+    args.output = args.output.resolve()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     sys.path.insert(0, str(ROOT / 'src'))
     (ROOT / 'build').mkdir(exist_ok=True)
@@ -50,6 +52,20 @@ def main():
         third = 'https://jable.tv/videos/test-003/'
         config._save_prefs(dict(lang=args.language, theme='dark'))
         manager = DownloadManager()
+        local_video = directory / '中文 old video.mp4'
+        local_calls = []
+        if args.include_v321:
+            from uav_downloader.core import task_queue
+            from uav_downloader.subtitles.engine import SubtitleResult
+            local_video.write_bytes(b'unchanged local video fixture')
+            def local_subtitles(path, mode, **kwargs):
+                local_calls.append((path, mode))
+                if len(local_calls) == 1:
+                    raise RuntimeError('Offline translation fixture failure')
+                srt = local_video.with_suffix('.en.srt')
+                srt.write_text('1\n00:00:00,000 --> 00:00:01,000\nHello\n', encoding='utf-8')
+                return SubtitleResult((str(srt),), (str(srt),))
+            task_queue.generate_subtitles = local_subtitles
         enqueued = []
         def enqueue(url, dest):
             enqueued.append(url)
@@ -256,6 +272,52 @@ def main():
                             self.capture('update')
                             self.object('updatePromptDialog').close()
                             self.ok('FP-013 update discovered -> visible prompt/notes -> later')
+                            phase[0] = 15 if args.include_v321 else 99
+                        elif phase[0] == 15:
+                            self.object('slowRequeueInput').setProperty('value', 512)
+                            self.object('subtitleModeChoice').setProperty('currentIndex', 2)
+                            self.object('settingsScroll').property('contentItem').setProperty('contentY', 200)
+                            phase[0] = 16
+                        elif phase[0] == 16:
+                            button = self.object('saveDownloadSettingsButton')
+                            position = button.mapToScene(QPointF(0, 0))
+                            if position.y() < 0 or position.y() + button.height() > window.height():
+                                content = self.object('settingsScroll').property('contentItem')
+                                content.setProperty('contentY', max(0, content.property('contentY') + position.y() - window.height() + 90))
+                                return
+                            self.click('saveDownloadSettingsButton'); phase[0] = 17
+                        elif phase[0] == 17:
+                            assert config.get_slow_requeue_kbps() == settings.values['slow_requeue_kbps'] == 512
+                            assert config.get_subtitle_pref() == 'en'
+                            self.ok('UP-002 QML slow-requeue threshold persisted; original defaults remain off')
+                            tabs.setProperty('currentIndex', 0)
+                            self.object('showMessages').setProperty('checked', False)
+                            tasks.selectTasks(True); self.click('removeSelectedButton'); phase[0] = 18
+                        elif phase[0] == 18:
+                            if manager.get_items(): return
+                            self.click('localSubtitleButton')
+                            dialog = self.object('localSubtitleDialog')
+                            dialog.setProperty('selectedFile', QUrl.fromLocalFile(str(local_video)))
+                            dialog.accepted.emit(); phase[0] = 19
+                        elif phase[0] == 19:
+                            if not manager.get_items() or manager.subtitle_active_count: return
+                            assert manager.get_items()[0].local and 'Offline translation fixture failure' in manager.get_items()[0].error
+                            assert enqueued == [video]
+                            dialog = self.object('localSubtitleDialog')
+                            if dialog.property('visible'): dialog.close()
+                            phase[0] = 20
+                        elif phase[0] == 20:
+                            self.capture('local-subtitle-error')
+                            self.click('retryTaskButton-' + str(local_video)); phase[0] = 21
+                        elif phase[0] == 21:
+                            if manager.subtitle_active_count: return
+                            assert len(local_calls) == 2 and not manager.get_items()[0].error
+                            assert local_video.read_bytes() == b'unchanged local video fixture'
+                            assert local_video.with_suffix('.en.srt').is_file()
+                            tasks.service.submit('save').result(2)
+                            assert str(local_video) not in (directory / 'queue.csv').read_text(encoding='utf-8')
+                            self.ok('UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV')
+                            self.capture('local-subtitle-completed')
                             phase[0] = 99
                     else:
                         if phase[0] == 0:
@@ -303,6 +365,19 @@ def main():
                         elif phase[0] == 9:
                             self.capture('activity')
                             self.ok('FP-010 configuration/activity folding')
+                            if args.include_v321:
+                                self.object('watchShowConfig').setProperty('checked', True)
+                                self.object('watchVersionChoice').setProperty('currentIndex', 5)
+                                self.click('watchSaveButton')
+                                phase[0] = 10
+                                return
+                            self.object('watchBaselineInput').setProperty('text', '2024-04-15')
+                            phase[0] = 99
+                        elif phase[0] == 10:
+                            assert monitor.service.store.load_config()['version_preference'] == 'all'
+                            assert monitor.config['first_run_done'] is False
+                            self.ok('UP-005 QML all-versions selection saved and requests baseline rescan')
+                            self.capture('all-versions')
                             self.object('watchBaselineInput').setProperty('text', '2024-04-15')
                             phase[0] = 99
                     if phase[0] == 99:

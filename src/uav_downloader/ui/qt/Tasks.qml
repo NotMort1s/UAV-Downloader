@@ -27,6 +27,13 @@ ApplicationWindow {
         nameFilters: ["TXT / CSV (*.txt *.csv)", "All files (*)"]
         onAccepted: controller.importFiles(selectedFiles, destinationInput.text)
     }
+    FileDialog {
+        id: subtitleDialog; objectName: "localSubtitleDialog"
+        fileMode: FileDialog.OpenFiles
+        title: i18n.strings.subtitle_local_files
+        nameFilters: [i18n.strings.subtitle_local_video_filter + " (*.mp4 *.mkv *.ts *.mov *.m4v *.webm *.avi)", i18n.strings.subtitle_local_all_filter + " (*)"]
+        onAccepted: controller.subtitleLocalFiles(selectedFiles)
+    }
     SystemPalette { id: systemColors }
     palette.window: color
     palette.windowText: dark ? "#f0f2f8" : "#202430"
@@ -186,6 +193,7 @@ ApplicationWindow {
             enabled: controller.ready && !controller.closing
             Button { objectName: "queueInputButton"; text: i18n.strings.add_to_queue; enabled: urls.text.trim().length > 0; onClicked: controller.queueUrls(urls.text, destinationInput.text) }
             Button { objectName: "importUrlsButton"; text: i18n.strings.qt_import_files; onClicked: importDialog.open() }
+            Button { objectName: "localSubtitleButton"; text: i18n.strings.subtitle_local_files; onClicked: subtitleDialog.open() }
             Button { text: i18n.strings.qt_select_tasks; onClicked: controller.selectTasks(true) }
             Button { text: i18n.strings.qt_deselect_tasks; onClicked: controller.selectTasks(false) }
             Button { objectName: "removeSelectedButton"; text: i18n.strings.qt_remove_selected; enabled: controller.selectedCount > 0; onClicked: controller.removeSelected() }
@@ -228,7 +236,7 @@ ApplicationWindow {
                         ProgressBar { value: progress / 100; Layout.preferredWidth: 140 }
                         Label { text: progress + "%  " + speed; color: "#8490a5" }
                     }
-                    Button { text: action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short; visible: action !== ""; enabled: !controller.closing; onClicked: controller.retry(url) }
+                    Button { objectName: "retryTaskButton-" + url; text: action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short; visible: action !== ""; enabled: !controller.closing; onClicked: controller.retry(url) }
                     Button { text: i18n.strings.qt_remove; enabled: !controller.closing; onClicked: controller.remove(url) }
                 }
             }

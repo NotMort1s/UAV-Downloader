@@ -23,6 +23,7 @@ import requests
 from PIL import Image
 
 from uav_downloader.core import config
+from uav_downloader.core.storage import StorageWriteError
 from uav_downloader import sites as M3U8Sites
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import updater
@@ -92,7 +93,8 @@ from uav_downloader.core.task_queue import (
     DownloadItem, DownloadManager, _DownloadTask,
     _visible_window, _select_persist, _download_row_action,
     DEFAULT_CONCURRENT, MAX_CONCURRENT, MAX_PERSIST_ROWS, HARD_LOAD_LIMIT,
-    ERR_BLOCKED,
+    ERR_BLOCKED, _LocalSubtitleJob,
+    SLOW_REQUEUE_GRACE_SECONDS, SLOW_REQUEUE_MAX_ATTEMPTS,
 )
 
 # ── Browse helper ────────────────────────────────────────────────────
@@ -117,6 +119,11 @@ from uav_downloader.core.thumbnails import (
 class ModernApp(ctk.CTk):
     def __init__(self, url: str = '', dest: str = 'download', lang: str = 'en'):
         super().__init__()
+        self._is_closing = False
+        self._startup_complete = False
+        self._close_requested = False
+        self._ui_queue = queue.SimpleQueue()
+        self.protocol('WM_DELETE_WINDOW', self._on_close)
 
         get_shared_ssl_context()
 
@@ -138,8 +145,6 @@ class ModernApp(ctk.CTk):
 
         self._dest = dest
         self._url_input = url
-        self._is_closing = False
-        self._ui_queue = queue.SimpleQueue()
         self._rebuilding = False
 
         # Browse state
@@ -212,6 +217,10 @@ class ModernApp(ctk.CTk):
         self._build_ui()
         self.bind('<Configure>', self._on_root_resize, add='+')
         self.protocol('WM_DELETE_WINDOW', self._on_close)
+        self._startup_complete = True
+        if self._close_requested:
+            self._on_close()
+            return
         # Start periodic refresh for downloads
         self._refresh_downloads()
         # Start clipboard monitor (main-thread safe)
@@ -833,6 +842,7 @@ class ModernApp(ctk.CTk):
                 'page_jump': self._var_get('_page_jump_var'),
                 'concurrency': self._dlmgr.max_concurrent,
                 'max_workers_per_video': self._commit_workers_preference(),
+                'slow_requeue_kbps': self._commit_slow_requeue_preference(),
                 'speed_mbps': self._speed_mbps,
                 'resolution_pref': get_resolution_pref(),
                 'site_key': self._site_key,
@@ -884,6 +894,7 @@ class ModernApp(ctk.CTk):
             self._page_jump_var.set(snapshot['page_jump'])
             self._conc_var.set(str(snapshot['concurrency']))
             self._workers_var.set(str(snapshot['max_workers_per_video']))
+            self._slow_requeue_var.set(str(snapshot['slow_requeue_kbps']))
             self._speed_var.set(self._speed_label())
             self._res_var.set(self._resolution_label())
             if snapshot['cf_host']:
@@ -1206,7 +1217,7 @@ class ModernApp(ctk.CTk):
         ctk.CTkFrame(tab, height=1, fg_color=BORDER, corner_radius=0).pack(fill='x')
 
         # ── Action bar ──────────────────────────────────────────────
-        bar = ctk.CTkFrame(tab, fg_color=BG_HEADER, corner_radius=0, height=58)
+        bar = ctk.CTkFrame(tab, fg_color=BG_HEADER, corner_radius=0, height=106)
         bar.pack(fill='x')
         bar.pack_propagate(False)
         bar.grid_columnconfigure(1, weight=1)
@@ -1224,6 +1235,14 @@ class ModernApp(ctk.CTk):
                       fg_color='transparent', border_width=1, border_color=BORDER_HOVER,
                       hover_color=BG_CARD_HOVER, text_color=TEXT_PRI,
                       command=self._download_all).pack(side='left', padx=(8, 0))
+        local_actions = ctk.CTkFrame(bar, fg_color='transparent')
+        local_actions.grid(row=1, column=0, columnspan=3,
+                           padx=16, pady=(0, 10), sticky='w')
+        ctk.CTkButton(local_actions, text=T('subtitle_local_files'), width=150, height=38,
+                      corner_radius=CONTROL_RADIUS,
+                      fg_color='transparent', border_width=1, border_color=BORDER_HOVER,
+                      hover_color=BG_CARD_HOVER, text_color=TEXT_PRI,
+                      command=self._subtitle_local_files).pack(side='left')
 
         speed = ctk.CTkFrame(bar, fg_color='transparent')
         speed.grid(row=0, column=1, pady=10)
@@ -1435,6 +1454,37 @@ class ModernApp(ctk.CTk):
             text=T(
                 'max_workers_per_video_desc',
                 n=config.MAX_WORKERS_PER_VIDEO),
+            text_color=TEXT_DIM, font=(ui_font(), 10),
+            wraplength=SETTINGS_INLINE_HELP_WRAP,
+            justify='left', anchor='w').pack(
+                anchor='w', padx=(136, 20), pady=(0, 10))
+
+        # Automatic requeue of downloads stuck below a speed threshold
+        row_slow_requeue = ctk.CTkFrame(grp, fg_color='transparent')
+        row_slow_requeue.pack(fill='x', padx=20, pady=(8, 2))
+        ctk.CTkLabel(
+            row_slow_requeue, text=T('slow_requeue_setting'),
+            text_color=TEXT_PRI, font=(ui_font(), 12, 'bold'),
+            width=116, anchor='w').pack(side='left')
+        self._slow_requeue_var = ctk.StringVar(
+            value=str(config.get_slow_requeue_kbps()))
+        self._slow_requeue_entry = ctk.CTkEntry(
+            row_slow_requeue, textvariable=self._slow_requeue_var, width=80,
+            height=34, corner_radius=8, fg_color=BG_INPUT,
+            border_color=BORDER, border_width=1,
+            text_color=TEXT_PRI, justify='center')
+        self._slow_requeue_entry.pack(side='left', padx=10)
+        self._slow_requeue_entry.bind('<Return>', self._on_slow_requeue_change)
+        self._slow_requeue_entry.bind('<FocusOut>', self._on_slow_requeue_change)
+        ctk.CTkLabel(
+            row_slow_requeue, text=T('slow_requeue_unit'),
+            text_color=TEXT_DIM, font=(ui_font(), 10)).pack(side='left')
+        ctk.CTkLabel(
+            grp,
+            text=T(
+                'slow_requeue_desc',
+                grace=SLOW_REQUEUE_GRACE_SECONDS,
+                n=SLOW_REQUEUE_MAX_ATTEMPTS),
             text_color=TEXT_DIM, font=(ui_font(), 10),
             wraplength=SETTINGS_INLINE_HELP_WRAP,
             justify='left', anchor='w').pack(
@@ -2790,6 +2840,9 @@ class ModernApp(ctk.CTk):
         dest = self._dest_var.get() or 'download'
         count = 0
         for item in self._dlmgr.get_items():
+            # Local subtitle-only rows are not downloads.
+            if item.local:
+                continue
             # Skip items that are already active or completed; queued ('等待中')
             # items still need enqueue() to (re)start them.
             if item.state in (
@@ -2800,9 +2853,39 @@ class ModernApp(ctk.CTk):
         if count:
             print(f'已加入 {count} 個下載任務')
 
+    def _subtitle_local_files(self):
+        """Generate subtitles for videos that are already on disk."""
+        mode = normalize_subtitle_mode(config.get_subtitle_pref())
+        if mode == 'none':
+            self._status_lbl.configure(text=T('subtitle_local_need_mode'))
+            return
+        paths = filedialog.askopenfilenames(
+            filetypes=[
+                (T('subtitle_local_video_filter'),
+                 '*.mp4 *.mkv *.ts *.mov *.m4v *.webm *.avi'),
+                (T('subtitle_local_all_filter'), '*.*'),
+            ])
+        if not paths:
+            return
+        count = sum(
+            1 for path in paths
+            if self._dlmgr.enqueue_local_subtitles(path, mode))
+        self._refresh_downloads(schedule=False)
+        self._status_lbl.configure(
+            text=T('subtitle_local_added', n=count))
+
     def _retry_download(self, url: str):
         item = next((i for i in self._dlmgr.get_items() if i.url == url), None)
         if item is None:
+            return
+        if item.local:
+            mode = normalize_subtitle_mode(config.get_subtitle_pref())
+            if mode == 'none':
+                self._status_lbl.configure(text=T('subtitle_local_need_mode'))
+                return
+            if not self._dlmgr.enqueue_local_subtitles(url, mode):
+                self._status_lbl.configure(
+                    text=T('subtitle_local_missing', path=url))
             return
         dest = item.dest or self._dest_var.get() or 'download'
         restart = getattr(self._dlmgr, 'restart', None)
@@ -2811,6 +2894,7 @@ class ModernApp(ctk.CTk):
         item.progress = 0
         item.speed = ''
         item.error = ''
+        item.auto_requeues = 0
         self._dlmgr.enqueue(url, dest)
 
     def _cancel_all(self):
@@ -2958,6 +3042,23 @@ class ModernApp(ctk.CTk):
 
     def _on_workers_change(self, _event=None):
         self._commit_workers_preference()
+
+    def _commit_slow_requeue_preference(self):
+        current = config.get_slow_requeue_kbps()
+        var = self.__dict__.get('_slow_requeue_var')
+        if var is None:
+            return current
+        try:
+            requested = int(var.get().strip())
+        except (AttributeError, TypeError, ValueError):
+            value = current
+        else:
+            value = config.set_slow_requeue_kbps(requested)
+        var.set(str(value))
+        return value
+
+    def _on_slow_requeue_change(self, _event=None):
+        self._commit_slow_requeue_preference()
 
     def _pick_dest(self):
         d = filedialog.askdirectory()
@@ -3333,13 +3434,14 @@ class ModernApp(ctk.CTk):
         display_name = item.name or item.url
         detail = item.url
         detail_color = TEXT_DIM
-        if item.error and item.state in ('未完成', '封鎖/解析失敗', '已下載'):
+        if item.error and item.state in (
+                '未完成', '封鎖/解析失敗', '已下載', '下載中'):
             err_text = T('blocked_vpn_hint') if item.error == ERR_BLOCKED else item.error
             err = err_text.replace('\n', ' ').strip()
             if len(err) > 110:
                 err = err[:107] + '...'
             detail = err
-            detail_color = WARNING if item.state == '已下載' else ERROR_C
+            detail_color = WARNING if item.state in ('已下載', '下載中') else ERROR_C
         if w['last_name'] != display_name:
             try:
                 w['name_lbl'].configure(text=display_name)
@@ -3450,9 +3552,14 @@ class ModernApp(ctk.CTk):
 
     # ── Close ────────────────────────────────────────────────────────
     def _on_close(self):
-        if self._is_closing:
+        if self._is_closing and not getattr(self, '_close_requested', False):
             return
         self._is_closing = True
+        if not getattr(self, '_startup_complete', True):
+            self._close_requested = True
+            return
+        self._close_requested = False
+        self._close_save_pending = True
         # Keep the event loop alive for the final disk result, while preventing
         # new UI actions from adding work after the final snapshot was taken.
         self.withdraw()
@@ -3482,6 +3589,7 @@ class ModernApp(ctk.CTk):
             try:
                 if future.result():
                     self._queue_writer.close()
+                    self._close_save_pending = False
                     self.destroy()
                     return
                 error = T('queue_save_pending')
@@ -3497,6 +3605,7 @@ class ModernApp(ctk.CTk):
                 deadline = time.monotonic() + 10
             else:
                 self._queue_writer.close(discard=True)
+                self._close_save_pending = False
                 self.destroy()
                 return
         self.after(100, lambda: self._poll_close_save(future, deadline))
@@ -3506,5 +3615,12 @@ def gui_modern_main(url: str = '', dest: str = 'download', lang: str = 'en'):
     _crumb("gui_modern_main: constructing ModernApp")
     app = ModernApp(url=url, dest=dest, lang=lang)
     _crumb("gui_modern_main: app constructed, entering mainloop")
-    app.mainloop()
+    try:
+        if not app._is_closing or getattr(app, '_close_save_pending', False):
+            app.mainloop()
+    except tk.TclError:
+        # CTk.mainloop calls update() while styling the Windows titlebar.
+        # A legitimate close handled during that update destroys the root.
+        if not app._is_closing:
+            raise
     _crumb("gui_modern_main: mainloop returned (normal exit)")

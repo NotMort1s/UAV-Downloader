@@ -8,6 +8,16 @@ three. Selected files use the same video stem with `.ja.srt`, `.en.srt`, and
 `.zh-TW.srt` suffixes. If translation fails while only English or Traditional
 Chinese was requested, an unrequested Japanese sidecar is not left behind.
 
+## Subtitling videos downloaded before this feature existed
+
+UAV Browser's Download tab has a "Subtitle Local Files" button for legacy MP4s
+that were downloaded before AI subtitles existed. Clicking it opens a file
+picker; each selected video is queued through the same subtitle pipeline a
+fresh download uses, at whatever output mode is currently selected in
+Settings. These local entries are never treated as downloads: they are not
+saved to the persisted queue, and their retry action simply reruns subtitle
+generation on the same file rather than re-downloading anything.
+
 ## Speech recognition
 
 The recommended automatic profile uses a pinned ReazonSpeech K2 v2 model with
@@ -52,6 +62,21 @@ short phrases. It deliberately avoids fuzzy matching that could reverse
 meaning in short commands.
 
 Google and other quota-limited public translation endpoints are not used.
+
+### Why Japanese → English → Traditional Chinese?
+
+For Traditional Chinese, recognition produces Japanese cues, FuguMT translates
+them into English, and OPUS-MT translates English into Chinese before OpenCC
+normalizes the script and local terminology is applied. English output stops
+after the first translation. Timing stays attached to the original cues.
+
+These compact, pinned INT8 models provide a reproducible CPU-only baseline and
+reuse the same English stage for both output languages. A pivot can accumulate
+translation errors; this is a practical packaging choice, not a claim that it
+outperforms every direct Japanese-to-Chinese model. A replacement requires
+comparable dialogue-quality, CPU-memory, licensing and timing validation.
+Users can already select a local OpenAI-compatible LLM such as Ollama, or an
+external LLM API, to translate directly into the requested language.
 
 ## Optional LLM APIs
 

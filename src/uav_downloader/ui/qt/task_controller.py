@@ -102,6 +102,12 @@ class TaskController(QObject):
         if paths and all(paths):
             self._command('import_files', paths, dest.strip() or 'download')
 
+    @Slot('QVariantList')
+    def subtitleLocalFiles(self, urls):
+        paths = [QUrl(value).toLocalFile() for value in urls]
+        if paths and all(paths):
+            self._command('local_subtitles', paths)
+
     def enqueueVideo(self, video, dest):
         self._command('enqueue_video', dict(video), dest.strip() or 'download')
 
@@ -167,6 +173,8 @@ class TaskController(QObject):
 
     @Slot()
     def requestClose(self):
+        if self._closing and self._close_deadline is not None:
+            return
         if not self._closing:
             self.preparingClose.emit()
             self._closing = True

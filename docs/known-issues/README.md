@@ -23,7 +23,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-009 | [直链下载保留进度与恢复](UAV-009-direct-resume.md) | P2 | OPEN | 004、005、008 |
 | UAV-010 | [字幕错误和阶段状态持久化](UAV-010-subtitle-persistence.md) | P2 | OPEN | 无 |
 | UAV-011 | [补齐 v3.1.4 的 Qt 功能遗漏](UAV-011-feature-migration-parity.md) | P1/P2 | DONE | 无 |
-| UAV-012 | [后续接入上游 v3.2.1](UAV-012-upstream-v3.2.1-integration.md) | P1/P2 | OPEN | 011 |
+| UAV-012 | [接入上游 v3.2.1](UAV-012-upstream-v3.2.1-integration.md) | P1/P2 | IN_PROGRESS | 011（已完成） |
 
 UAV-001 已实现布局复用、UI 回调队列、后台保存及滚动条递归刷新修复，全量 658 项测试通过；仍有重负载/主题/DPI 延迟，原生拖拽及完整视觉验收未完成，详见[验证记录](UAV-001-validation.md)。
 

@@ -7,6 +7,7 @@ from copy import deepcopy
 from uav_downloader.apps.watch_categories import SITES, find_target
 from uav_downloader.core import watcher
 from uav_downloader.core.watcher_store import WatcherStore
+from uav_downloader.core.storage import StorageWriteError
 
 
 class WatcherService:
@@ -81,8 +82,11 @@ class WatcherService:
             raise ValueError('Baseline date must use YYYY-MM-DD')
         if 'output_folder' in patch and not str(patch['output_folder']).strip():
             raise ValueError('An output folder is required')
-        if 'version_preference' in patch and patch['version_preference'] not in watcher.VALID_VERSION_PREFERENCES:
+        if 'version_preference' in patch and patch['version_preference'] not in {*watcher.VALID_VERSION_PREFERENCES, 'all'}:
             raise ValueError('Invalid version preference')
+        if ('version_preference' in patch and
+                patch['version_preference'] != self.store.load_config()['version_preference']):
+            patch['first_run_done'] = False
         if 'subtitle_mode' in patch and patch['subtitle_mode'] not in watcher._VALID_SUBTITLE_MODES:
             raise ValueError('Invalid subtitle mode')
         if 'resolution' in patch and patch['resolution'] not in watcher._VALID_RESOLUTION_PREFS:
@@ -134,7 +138,13 @@ class WatcherService:
                 raise ValueError('Select at least one Watcher category')
             for site in {target['site'] for target in cfg['selected_targets']}:
                 from pathlib import Path
-                Path(watcher._resolve_site_settings(cfg, site)['output_folder']).mkdir(parents=True, exist_ok=True)
+                destination = Path(watcher._resolve_site_settings(cfg, site)['output_folder'])
+                try:
+                    destination.mkdir(parents=True, exist_ok=True)
+                except OSError as error:
+                    failure = StorageWriteError(destination, error)
+                    self.worker._halt_for_storage_error(failure)
+                    raise failure from error
             if action == 'check' and self.worker.is_monitoring():
                 result = self.worker.request_scan_now()
             else:

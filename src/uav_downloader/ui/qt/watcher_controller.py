@@ -275,8 +275,9 @@ class WatcherController(QObject):
 
     def close(self):
         self.freeze()
-        if self._close_future is not None and not self._close_future.done():
-            return self._close_future
+        if self._close_future is not None:
+            if not self._close_future.done() or self._close_future.exception() is None:
+                return self._close_future
         retry = self._close_future is not None and self._close_future.exception() is not None
         if self._loaded and self._draft is not None and not self._draft_queued:
             self._draft_queued = True

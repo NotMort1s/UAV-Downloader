@@ -24,6 +24,7 @@ CHOICES = {
 LIMITS = {
     'download_concurrency': (config.MIN_DOWNLOAD_CONCURRENCY, config.MAX_DOWNLOAD_CONCURRENCY),
     'max_workers_per_video': (config.MIN_WORKERS_PER_VIDEO, config.MAX_WORKERS_PER_VIDEO),
+    'slow_requeue_kbps': (config.MIN_SLOW_REQUEUE_KBPS, config.MAX_SLOW_REQUEUE_KBPS),
 }
 
 
@@ -34,6 +35,7 @@ def read_preferences():
                 recognition_quality=config.get_recognition_quality(),
                 download_concurrency=config.get_download_concurrency(),
                 max_workers_per_video=config.get_max_workers_per_video(),
+                slow_requeue_kbps=config.get_slow_requeue_kbps(),
                 proxy_mode=config.get_proxy_mode(), proxy_url=config.get_proxy_url(),
                 theme=config.get_theme(), lang=config.get_ui_lang() or 'en')
 

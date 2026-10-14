@@ -151,7 +151,8 @@ class TaskService:
             from uav_downloader.i18n.locales import T
             folder = os.path.abspath(args[0] or 'download')
             if not os.path.isdir(folder):
-                raise OSError(T('open_folder_failed_title'))
+                from uav_downloader.i18n.qt_strings import translate as QT
+                raise OSError(QT('qt_directory_missing', path=folder))
             return folder
         elif action == 'set_preferences':
             return preferences.save_preferences(args[0], self.manager)
@@ -165,7 +166,10 @@ class TaskService:
             return preferences.save_cloudflare(args[0])
         elif action in {'enqueue_urls', 'queue_urls'}:
             text, dest = args
-            urls = input_urls(text, allow_listing=action == 'enqueue_urls')
+            urls = input_urls(text)
+            if action == 'queue_urls' and any(listing_site(url) for url in urls):
+                from uav_downloader.i18n.qt_strings import translate as QT
+                raise ValueError(QT('qt_link_listing_start'))
             for url in urls:
                 self._execute('enqueue' if action == 'enqueue_urls' else 'add_video',
                               (url if action == 'enqueue_urls' else dict(url=url), dest))

@@ -23,7 +23,9 @@ def main(argv=None):
     from uav_downloader.core import config
     from uav_downloader import sites as M3U8Sites
     parser = get_parser()
-    args = parser.parse_args() if argv is None else parser.parse_args(argv)
+    import sys
+    supplied = sys.argv[1:] if argv is None else list(argv)
+    args = parser.parse_args() if argv is None else parser.parse_args(supplied)
     url_arg = args.url or (av_recommand() or '' if args.random else '')
     if args.nogui:
         M3U8Sites.consoles_main(
@@ -31,8 +33,10 @@ def main(argv=None):
         return 0
     from uav_downloader.apps.qt_tasks import main as desktop_main
     options = ['--workspace', 'browser', '--update-channel', 'browse',
-               '--queue', args.queue or config.queue_csv_path(), '--dest', args.output,
+               '--queue', args.queue or config.queue_csv_path(),
                '--initial-url', url_arg]
+    if any(arg == '--output' or arg.startswith('--output=') or arg.startswith('-o') for arg in supplied):
+        options += ['--dest', args.output]
     if args.smoke_report:
         options += ['--smoke-report', args.smoke_report]
     return desktop_main(options)

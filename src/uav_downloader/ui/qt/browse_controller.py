@@ -1,6 +1,7 @@
 """Qt listing model, isolated background fetches and cached thumbnail provider."""
 import base64
 import json
+import time
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
@@ -88,6 +89,7 @@ class BrowseController(QObject):
     catalogChanging = Signal()
     catalogChanged = Signal()
     errorOccurred = Signal(str)
+    statusChanged = Signal()
 
     def __init__(self, tasks, parent=None, fetcher=fetch_listing, catalog_fetcher=Hanime1Browser.fetch_filter_catalog):
         super().__init__(parent)
@@ -102,6 +104,10 @@ class BrowseController(QObject):
         self._has_next = True
         self._categories = []
         self._loading = False
+        self._status = 'idle'
+        self._load_error = ''
+        self._load_started = 0
+        self._elapsed_seconds = 0
         self._catalog = Hanime1Browser.filter_catalog()
         self._catalog_fetcher = catalog_fetcher
         self._catalog_worker = LatestJob()
@@ -119,6 +125,27 @@ class BrowseController(QObject):
 
     @Property(bool, notify=changed)
     def loading(self): return self._loading
+
+    @Property(str, notify=changed)
+    def query(self): return self._filters['query'] if self._site == 'Hanime1' else self._query
+
+    @Property(int, notify=changed)
+    def categoryIndex(self):
+        if self.query:
+            return -1
+        return next((i for i, row in enumerate(self._categories) if row.get('url') == self._base), -1)
+
+    @Property(str, notify=statusChanged)
+    def status(self): return self._status
+
+    @Property(str, notify=statusChanged)
+    def loadError(self): return self._load_error
+
+    @Property(int, notify=statusChanged)
+    def elapsedSeconds(self): return self._elapsed_seconds
+
+    @Property(int, notify=changed)
+    def requestedPage(self): return self._requested_page
 
     @Property('QVariantList', notify=changed)
     def categories(self): return self._categories
@@ -262,14 +289,28 @@ class BrowseController(QObject):
         self._requested_page = max(1, page)
         language = T('missav_lang') if site == 'MissAV' else T('supjav_lang') if site == 'SupJav' else ''
         self._loading = True
+        self._status, self._load_error = 'loading', ''
+        self._load_started = time.monotonic()
+        self._elapsed_seconds = 0
         # Clear obsolete cards immediately; they must not enqueue under a new site.
-        if changed_context or page == 1:
+        if changed_context or (page == 1 and not self.model.rows):
             self.model.replace([], site)
             self._has_next = True
             self._page = 1
         fetcher = self._fetcher
         self._future = self._worker.submit(lambda: fetcher(site, base, query.strip(), max(1, page), language))
         self.changed.emit()
+        self.statusChanged.emit()
+
+    @Slot()
+    def refresh(self):
+        if not self._loading:
+            self.load(self._site, self._base, self._query, self._page)
+
+    @Slot()
+    def retryLoad(self):
+        if not self._loading:
+            self.load(self._site, self._base, self._query, self._requested_page)
 
     @Slot(int)
     def turnPage(self, delta):
@@ -309,6 +350,11 @@ class BrowseController(QObject):
     def poll(self):
         if self._closed:
             return
+        if self._loading:
+            elapsed = int(time.monotonic() - self._load_started)
+            if elapsed != self._elapsed_seconds:
+                self._elapsed_seconds = elapsed
+                self.statusChanged.emit()
         if self._catalog_future is not None and self._catalog_future.done():
             future, self._catalog_future = self._catalog_future, None
             try:
@@ -325,12 +371,15 @@ class BrowseController(QObject):
             self._base = data['base']
             self._categories = data['categories']
             self._has_next = bool(data['videos'])
+            self._status = 'success' if data['videos'] else 'empty' if self._requested_page == 1 else 'end'
             if data['videos'] or self._requested_page == 1:
                 self.model.replace(data['videos'], self._site)
                 self._page = self._requested_page
         except Exception as error:
+            self._status, self._load_error = 'error', str(error)
             self.errorOccurred.emit(str(error))
         self.changed.emit()
+        self.statusChanged.emit()
 
     @Slot()
     def close(self):

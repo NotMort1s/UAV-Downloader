@@ -1,5 +1,5 @@
 """Preference editing through the same ordered worker/close barrier as tasks."""
-from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
+from PySide6.QtCore import QObject, Property, QTimer, QUrl, Signal, Slot
 from uav_downloader.core.futures import all_completed
 
 
@@ -67,6 +67,10 @@ class SettingsController(QObject):
     @Slot(str, 'QVariantMap')
     def saveGroup(self, group, values):
         self._submit('set_preferences', dict(values), group=group)
+
+    @Slot(QUrl)
+    def saveDownloadDirectory(self, folder):
+        self.saveGroup('destination', dict(download_directory=folder.toLocalFile()))
 
     @Slot()
     def refreshSystemProxy(self): self._submit('get_system_proxy', group='proxy-detect')

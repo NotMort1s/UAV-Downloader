@@ -1,0 +1,45 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+
+ColumnLayout {
+    id: info
+    property var row
+    Layout.preferredWidth: 270
+    spacing: 4
+    function size(value) {
+        if (value < 0) return i18n.strings.qt_size_unknown
+        const units = ["B", "KiB", "MiB", "GiB", "TiB"]
+        let amount = value, unit = 0
+        while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; ++unit }
+        return (unit === 0 ? amount.toFixed(0) : amount.toFixed(2)) + " " + units[unit]
+    }
+    function description() {
+        if (!row) return ""
+        const prefix = row.size_recorded ? i18n.strings.qt_size_recorded : ""
+        if (row.file_bytes >= 0) return prefix + i18n.strings.qt_size_file + size(row.file_bytes)
+        if (row.downloaded_bytes < 0) return ["已下載", "未偵測到日語語音", "未完成", "已取消"].indexOf(row.state) >= 0 ? i18n.strings.qt_size_unknown : i18n.strings.qt_size_pending
+        if (row.size_kind === "segments") return prefix + i18n.strings.qt_size_stored + size(row.downloaded_bytes) + " · " + i18n.strings.qt_size_unknown
+        return prefix + size(row.downloaded_bytes) + " / " + size(row.total_bytes)
+    }
+    function progressText() {
+        if (!row) return ""
+        const parts = []
+        if (row.state === "下載中" && row.size_kind === "segments") parts.push(row.segments_done + "/" + row.segments_total + " " + i18n.strings.qt_segments)
+        if (!(row.state === "下載中" && row.size_kind !== "segments" && row.total_bytes < 0)) parts.push(row.progress + "%")
+        if (row.speed) parts.push(row.speed.replace(" MB/s", " MiB/s").replace(" KB/s", " KiB/s"))
+        return parts.join(" · ")
+    }
+    ProgressBar {
+        Layout.fillWidth: true
+        palette.dark: palette.highlight
+        value: info.row ? info.row.progress / 100 : 0
+        indeterminate: !!info.row && info.row.state === "下載中" && info.row.size_kind !== "segments" && info.row.total_bytes < 0 && info.row.file_bytes < 0
+    }
+    Label { objectName: "taskSizeLabel"; text: info.description(); wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12 }
+    Label {
+        text: info.progressText()
+        visible: text.length > 0
+        wrapMode: Text.Wrap; Layout.fillWidth: true; color: palette.placeholderText; font.pixelSize: 12
+    }
+}

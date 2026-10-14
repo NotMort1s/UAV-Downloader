@@ -6,9 +6,20 @@ ColumnLayout {
     id: pane
     property bool dark: true
     property string destination: "download"
+    signal chooseDirectoryRequested()
+    signal openDirectoryRequested()
+    property bool syncing: false
+    function syncFilters() {
+        syncing = true
+        site.currentIndex = site.model.indexOf(browser.site)
+        category.currentIndex = browser.categoryIndex
+        query.text = browser.query
+        syncing = false
+    }
+    Component.onCompleted: syncFilters()
     Connections {
         target: browser
-        function onChanged() { site.currentIndex = site.model.indexOf(browser.site) }
+        function onChanged() { pane.syncFilters() }
     }
     spacing: 10
     Dialog {
@@ -18,7 +29,14 @@ ColumnLayout {
         width: Math.min(850, parent.width - 40); height: Math.min(650, parent.height - 40)
         onOpened: { browser.openFilters(); filtersForm.restore() }
         onRejected: browser.cancelFilters()
-        contentItem: HanimeFilters { id: filtersForm }
+        contentItem: ColumnLayout {
+            RowLayout {
+                visible: browser.catalogLoading
+                BusyIndicator { running: browser.catalogLoading; palette.dark: palette.highlight; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
+                Label { text: i18n.strings.qt_catalog_loading; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            }
+            HanimeFilters { id: filtersForm; Layout.fillWidth: true; Layout.fillHeight: true }
+        }
         footer: DialogButtonBox {
             Button { text: i18n.strings.hanime_filter_apply; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
             Button { text: i18n.strings.st_calendar_cancel; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
@@ -49,26 +67,43 @@ ColumnLayout {
             }
         }
     }
-    RowLayout {
-        ComboBox { id: site; model: ["JableTV", "MissAV", "SupJav", "Hanime1"]; onActivated: browser.loadSite(currentText) }
-        ComboBox {
-            id: category; Layout.preferredWidth: 220
-            model: browser.categories; textRole: "name"
-            enabled: !browser.loading && count > 0
-            onActivated: browser.chooseCategory(currentIndex)
+    Frame {
+        Layout.fillWidth: true; padding: 10
+        contentItem: Flow {
+            spacing: 8
+            Row {
+                spacing: 6
+                Label { text: i18n.strings.qt_browse_site; height: site.height; verticalAlignment: Text.AlignVCenter }
+                ComboBox { id: site; objectName: "browseSiteChoice"; width: 110; palette.dark: palette.buttonText; model: ["JableTV", "MissAV", "SupJav", "Hanime1"]; onActivated: browser.loadSite(currentText) }
+            }
+            Row {
+                spacing: 6
+                Label { text: i18n.strings.qt_browse_category; height: category.height; verticalAlignment: Text.AlignVCenter }
+                ComboBox { id: category; objectName: "browseCategoryChoice"; width: 155; palette.dark: palette.buttonText; model: browser.categories; textRole: "name"; displayText: currentIndex >= 0 ? currentText : browser.query ? i18n.strings.qt_browse_site_search : count > 0 ? i18n.strings.qt_browse_all_categories : i18n.strings.qt_browse_no_categories; enabled: !browser.loading && count > 0; onActivated: browser.chooseCategory(currentIndex) }
+            }
+            TextField { id: query; objectName: "browseSearchInput"; width: pane.width >= 1120 ? 280 : 230; placeholderText: i18n.strings.search_placeholder; enabled: !browser.loading; onAccepted: browser.search(text) }
+            Button { objectName: "browseSearchButton"; implicitWidth: Math.max(70, contentItem.implicitWidth + leftPadding + rightPadding); text: i18n.strings.search_btn; enabled: !browser.loading; onClicked: browser.search(query.text) }
+            Button { objectName: "browseRefreshButton"; implicitWidth: Math.max(70, contentItem.implicitWidth + leftPadding + rightPadding); text: i18n.strings.qt_refresh; enabled: !browser.loading; onClicked: browser.refresh() }
+            Button { text: i18n.strings.sidebar_title; visible: site.currentText === "JableTV"; onClicked: tagsDialog.open() }
+            Button { text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; visible: site.currentText === "Hanime1"; onClicked: filtersDialog.open() }
         }
-        TextField { id: query; placeholderText: i18n.strings.search_placeholder; Layout.fillWidth: true; onAccepted: browser.search(text) }
-        Button { text: i18n.strings.search_btn; onClicked: browser.search(query.text) }
-        Button { text: i18n.strings.qt_load_site; onClicked: browser.loadSite(site.currentText) }
-        Button { text: i18n.strings.sidebar_title; visible: site.currentText === "JableTV"; onClicked: tagsDialog.open() }
-        Button { text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; visible: site.currentText === "Hanime1"; onClicked: filtersDialog.open() }
     }
+    DestinationBar { directory: pane.destination; onChooseRequested: pane.chooseDirectoryRequested(); onOpenRequested: pane.openDirectoryRequested() }
     RowLayout {
-        enabled: !browser.loading
-        Button { text: i18n.strings.select_all_btn; onClicked: browser.selectAll(true) }
-        Button { text: i18n.strings.qt_deselect_visible; onClicked: browser.selectAll(false) }
-        Button { text: i18n.strings.add_to_queue; enabled: controller.ready && !controller.closing; onClicked: browser.queueSelected(pane.destination) }
-        Label { visible: browser.filtersActive; text: i18n.strings.hanime_filter_result; Layout.fillWidth: true; elide: Text.ElideRight }
+        Layout.fillWidth: true
+        BusyIndicator { objectName: "browseLoadingIndicator"; running: browser.loading; visible: running; padding: 2; palette.dark: palette.highlight; Layout.preferredWidth: 32; Layout.preferredHeight: 32 }
+        Label {
+            objectName: "browseLoadStatus"; Layout.fillWidth: true; wrapMode: Text.Wrap
+            text: browser.loading ? i18n.strings.qt_browse_loading.replace("{site}", browser.site).replace("{page}", browser.requestedPage).replace("{seconds}", browser.elapsedSeconds)
+                  : browser.status === "error" ? i18n.strings.qt_browse_failed.replace("{error}", browser.loadError)
+                  : browser.status === "empty" ? i18n.strings.qt_browse_empty
+                  : browser.status === "end" ? i18n.strings.qt_browse_end
+                  : browser.status === "success" ? i18n.strings.qt_browse_loaded.replace("{n}", cards.count) : i18n.strings.qt_browse_idle
+        }
+        Button { objectName: "browseRetryButton"; visible: browser.status === "error"; text: i18n.strings.retry_short; onClicked: browser.retryLoad() }
+        Button { text: i18n.strings.select_all_btn; enabled: !browser.loading; onClicked: browser.selectAll(true) }
+        Button { text: i18n.strings.qt_deselect_visible; enabled: !browser.loading; onClicked: browser.selectAll(false) }
+        Button { text: i18n.strings.add_to_queue; enabled: controller.ready && !controller.closing && !browser.loading; onClicked: browser.queueSelected(pane.destination) }
     }
     RowLayout {
         Button { text: i18n.strings.prev_page; enabled: browser.page > 1 && !browser.loading; onClicked: browser.turnPage(-1) }
@@ -76,7 +111,6 @@ ColumnLayout {
         Button { objectName: "nextPageButton"; text: i18n.strings.next_page; enabled: !browser.loading && browser.hasNext; onClicked: browser.turnPage(1) }
         TextField { id: jump; objectName: "jumpPageInput"; Layout.preferredWidth: 70; validator: IntValidator { bottom: 1; top: 1000000 } onAccepted: if (acceptableInput) { browser.jumpPage(Number(text)); clear() } }
         Button { objectName: "jumpPageButton"; text: i18n.strings.qt_go_page; enabled: jump.acceptableInput && !browser.loading; onClicked: { browser.jumpPage(Number(jump.text)); jump.clear() } }
-        BusyIndicator { running: browser.loading; visible: running; Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
         Item { Layout.fillWidth: true }
         Button { text: i18n.strings.download_selected; enabled: controller.ready && !controller.closing && !browser.loading; onClicked: browser.downloadSelected(pane.destination) }
     }
@@ -85,7 +119,7 @@ ColumnLayout {
         Layout.fillWidth: true; Layout.fillHeight: true
         clip: true; model: videos; reuseItems: true
         cellWidth: width / (width >= 1450 ? 4 : width >= 1050 ? 3 : 2)
-        cellHeight: 285
+        cellHeight: Math.min(285, Math.max(210, height))
         ScrollBar.vertical: ScrollBar {}
         Label {
             anchors.centerIn: parent
@@ -108,7 +142,8 @@ ColumnLayout {
                 border.color: selected ? "#4da6ff" : "transparent"; border.width: 2
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 12
-                    Image { source: imageSource; asynchronous: true; fillMode: Image.PreserveAspectFit; Layout.fillWidth: true; Layout.preferredHeight: 165 }
+                    Image { id: cover; source: imageSource; asynchronous: true; fillMode: Image.PreserveAspectFit; Layout.fillWidth: true; Layout.preferredHeight: Math.max(70, cards.cellHeight - 120) }
+                    Label { visible: cover.status === Image.Loading; text: i18n.strings.qt_cover_loading; font.pixelSize: 12; Layout.fillWidth: true }
                     Label { text: title; textFormat: Text.PlainText; color: pane.dark ? "white" : "#202430"; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
                     RowLayout {
                         Label {

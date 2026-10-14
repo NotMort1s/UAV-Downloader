@@ -11,7 +11,7 @@ from pathlib import Path
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--queue', type=Path, required=True)
-    parser.add_argument('--dest', default='download')
+    parser.add_argument('--dest', default=None)
     parser.add_argument('--watch-state', type=Path, help='Directory containing Watcher config.json and seen.json')
     parser.add_argument('--smoke-report', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--update-channel', choices=['browse', 'watch'], help=argparse.SUPPRESS)
@@ -79,7 +79,7 @@ def main(argv=None):
     context.setContextProperty('i18n', i18n)
     context.setContextProperty('updates', updates)
     engine.addImageProvider('thumbnails', ThumbnailProvider())
-    context.setContextProperty('initialDestination', str(Path(args.dest).resolve()))
+    context.setContextProperty('initialDestination', str(Path(args.dest or config.get_download_directory()).resolve()))
     engine.load(QUrl.fromLocalFile(str(Path(__file__).parents[1] / 'ui' / 'qt' / 'Tasks.qml')))
     if not engine.rootObjects():
         controller.service.abandon()

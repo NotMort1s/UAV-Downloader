@@ -270,7 +270,7 @@ def test_clear_then_save_writes_header_only(tmp_path):
         rows = list(csv.reader(f))
     assert rows == [[
         '狀態', '名稱', '進度', '速度', '網址', '目標',
-        '字幕來源證據',
+        '字幕來源證據', '已保存位元組', '總位元組', '檔案位元組', '大小類型', '已完成片段', '總片段',
     ]]
 
 

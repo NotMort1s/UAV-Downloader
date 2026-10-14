@@ -985,6 +985,14 @@ class M3U8Crawler:
         self._bytes_downloaded = 0
         total = len(self._tsList)
         self._job_total = len(self._pending_set)
+        self._cached_bytes = 0
+        pending_indices = {index for index, _ in self._pending_set}
+        for index in range(total):
+            if index not in pending_indices:
+                try:
+                    self._cached_bytes += os.path.getsize(self._seg_savename(index))
+                except OSError:
+                    pass
         print(f'共 {total} 片段，已完成 {total - self._job_total}，剩餘 {self._job_total}...', flush=True)
 
         max_rounds = max(1, int(getattr(

@@ -39,6 +39,13 @@ class DownloadSnapshot:
     action: str
     local: bool = False
     auto_requeues: int = 0
+    downloaded_bytes: int = -1
+    total_bytes: int = -1
+    file_bytes: int = -1
+    size_kind: str = 'unknown'
+    segments_done: int = -1
+    segments_total: int = -1
+    size_recorded: bool = False
 
 _STATE_PRIORITY = {
     '下載中': 0,
@@ -110,6 +117,8 @@ class DownloadItem:
     __slots__ = (
         'url', 'name', 'state', 'progress', 'speed', 'error', 'dest',
         'source_subtitle_evidence', 'local', 'auto_requeues',
+        'downloaded_bytes', 'total_bytes', 'file_bytes', 'size_kind',
+        'segments_done', 'segments_total', 'size_recorded',
     )
 
     def __init__(
@@ -130,6 +139,13 @@ class DownloadItem:
         # An existing local video queued for subtitles only: never
         # downloaded, requeued or persisted.
         self.local = local
+        self.reset_sizes()
+
+    def reset_sizes(self):
+        self.downloaded_bytes = self.total_bytes = self.file_bytes = -1
+        self.segments_done = self.segments_total = -1
+        self.size_kind = 'unknown'
+        self.size_recorded = False
 
 
 class _DownloadTask:
@@ -238,7 +254,9 @@ class DownloadManager:
         with self._lock:
             return tuple(DownloadSnapshot(
                 item.url, item.name, item.state, item.progress, item.speed,
-                item.error, item.dest, _download_row_action(item), item.local, item.auto_requeues)
+                item.error, item.dest, _download_row_action(item), item.local, item.auto_requeues,
+                item.downloaded_bytes, item.total_bytes, item.file_bytes, item.size_kind,
+                item.segments_done, item.segments_total, item.size_recorded)
                 for item in self._items.values())
 
     def remove_item(self, url: str):
@@ -344,6 +362,7 @@ class DownloadManager:
             self._items[url] = DownloadItem(url, dest=dest)
             item = self._items[url]
         item.auto_requeues = 0
+        item.reset_sizes()
         task = _DownloadTask(url, dest, self._cancel_epoch, item.source_subtitle_evidence)
         if len(self._active) < self._max_concurrent:
             self._active[url] = task
@@ -476,6 +495,7 @@ class DownloadManager:
             if job._cancel_job or self._context_cancelled(task):
                 self._complete_download(task, '已取消')
                 return
+            self._record_file_size(task)
             mode = normalize_subtitle_mode(self._subtitle_mode_getter())
             if mode != 'none':
                 if self._queue_subtitle(task, mode):
@@ -556,6 +576,8 @@ class DownloadManager:
 
     def _run_subtitle(self, task: _DownloadTask):
         job = task.job
+        if isinstance(job, _LocalSubtitleJob):
+            self._record_file_size(task)
         warning = ''
         completion_state = '已下載'
 
@@ -688,6 +710,7 @@ class DownloadManager:
                 replacement = _DownloadTask(
                     task.url, restart[1], self._cancel_epoch,
                     item.source_subtitle_evidence)
+                item.reset_sizes()
                 self._pending.insert(0, replacement)
                 self._set_state(
                     task.url, '等待中', progress=0, error='')
@@ -755,9 +778,7 @@ class DownloadManager:
                     item.speed = ''
 
     def _on_progress(self, url: str, done: int, total: int, speed_bps: float):
-        if total <= 0:
-            return
-        pct = int(done * 100 / total)
+        pct = min(100, max(0, int(done * 100 / total))) if total > 0 else 0
         spd = (f'{speed_bps / 1024:.0f} KB/s' if speed_bps < 1024 * 1024
                else f'{speed_bps / 1024 / 1024:.1f} MB/s')
         with self._lock:
@@ -772,7 +793,25 @@ class DownloadManager:
             if (self._active.get(task.url) is not task or
                     self._context_cancelled_locked(task)):
                 return
-            self._on_progress(task.url, done, total, speed_bps)
+            item = self._items.get(task.url)
+            job = task.job
+            unit = getattr(job, '_progress_unit', 'unknown')
+            if item and unit in ('bytes', 'segments'):
+                if item.size_kind != unit or done < task.last_done:
+                    item.reset_sizes()
+                item.size_kind = unit
+                if unit == 'bytes':
+                    item.downloaded_bytes = max(0, int(done))
+                    item.total_bytes = int(total) if total > 0 else -1
+                    self._on_progress(task.url, done, total, speed_bps)
+                else:
+                    full = max(int(total), len(getattr(job, '_tsList', ())))
+                    item.segments_done = max(0, full - int(total) + int(done))
+                    item.segments_total = full
+                    item.downloaded_bytes = max(0, int(getattr(job, '_bytes_downloaded', 0)) + int(getattr(job, '_cached_bytes', 0)))
+                    self._on_progress(task.url, item.segments_done, full, speed_bps)
+            else:
+                self._on_progress(task.url, done, total, speed_bps)
             now = time.monotonic()
             if task.download_started is None:
                 task.download_started = now
@@ -812,6 +851,20 @@ class DownloadManager:
                 target=self._restart_slow_download, args=(task,),
                 daemon=True).start()
 
+    def _record_file_size(self, task):
+        # Completed output only; range downloads preallocate their .part file.
+        try:
+            size = os.path.getsize(task.job._get_video_savename())
+        except (AttributeError, OSError, TypeError, ValueError):
+            return
+        with self._lock:
+            if self._context_cancelled_locked(task):
+                return
+            item = self._items.get(task.url)
+            if item:
+                item.file_bytes = size
+                item.size_recorded = False
+
     def snapshot_csv(self):
         """Copy all persisted values under the lock, without doing disk I/O."""
         with self._lock:
@@ -819,10 +872,13 @@ class DownloadManager:
             header = (
                 '狀態', '名稱', '進度', '速度', '網址', '目標',
                 '字幕來源證據',
+                '已保存位元組', '總位元組', '檔案位元組', '大小類型', '已完成片段', '總片段',
             )
             return (header,) + tuple(
                 (item.state, item.name, f'{item.progress}%', item.speed,
-                 item.url, item.dest, '|'.join(item.source_subtitle_evidence))
+                 item.url, item.dest, '|'.join(item.source_subtitle_evidence),
+                 item.downloaded_bytes, item.total_bytes, item.file_bytes, item.size_kind,
+                 item.segments_done, item.segments_total)
                 for item in items)
 
     def save_csv(self, path: str):
@@ -853,6 +909,17 @@ class DownloadManager:
                         except (TypeError, ValueError):
                             pass
                         item.speed = row.get('速度', '') or ''
+                        for field, column in [('downloaded_bytes', '已保存位元組'), ('total_bytes', '總位元組'),
+                                              ('file_bytes', '檔案位元組'), ('segments_done', '已完成片段'),
+                                              ('segments_total', '總片段')]:
+                            try:
+                                value = int(row.get(column, -1))
+                                setattr(item, field, value if 0 <= value <= 2**63 - 1 else -1)
+                            except (TypeError, ValueError):
+                                pass
+                        kind = row.get('大小類型', 'unknown')
+                        item.size_kind = kind if kind in ('bytes', 'segments') else 'unknown'
+                        item.size_recorded = item.file_bytes >= 0 or item.downloaded_bytes >= 0
             # Keep load memory bounded after the safety read limit. Python 3.7+
             # dict insertion order is the recency proxy for terminal items.
             kept = _select_persist(self.get_items(), MAX_PERSIST_ROWS)

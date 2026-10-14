@@ -1,0 +1,1491 @@
+{
+  "issue": "UAV-014",
+  "status": "DONE",
+  "date": "2026-10-14",
+  "base": "b257ee3a98dd722be9721e6610e8cfe6f37294b4",
+  "branch": "fix/browser-workflow-and-task-sizes",
+  "python": "3.12.10",
+  "pyside6": "6.10.2",
+  "unit": {
+    "tests": 880,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "time_seconds": 15.536
+  },
+  "workflow_checks": 56,
+  "workflow_ui": [
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "en",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-en-100.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-en-100-loading.png",
+        "workflow-en-100-wide.png",
+        "workflow-en-100-failure.png",
+        "workflow-en-100-narrow.png",
+        "workflow-en-100-tasks.png"
+      ],
+      "active_size_samples": 102,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "en",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-en-100-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "en",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-en-100-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "en",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-en-200.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-en-200-loading.png",
+        "workflow-en-200-wide.png",
+        "workflow-en-200-failure.png",
+        "workflow-en-200-narrow.png",
+        "workflow-en-200-tasks.png"
+      ],
+      "active_size_samples": 102,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "en",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-en-200-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "en",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-en-200-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "zh",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-100.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-zh-100-loading.png",
+        "workflow-zh-100-wide.png",
+        "workflow-zh-100-failure.png",
+        "workflow-zh-100-narrow.png",
+        "workflow-zh-100-tasks.png"
+      ],
+      "active_size_samples": 103,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-100-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-100-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "zh",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-200.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-zh-200-loading.png",
+        "workflow-zh-200-wide.png",
+        "workflow-zh-200-failure.png",
+        "workflow-zh-200-narrow.png",
+        "workflow-zh-200-tasks.png"
+      ],
+      "active_size_samples": 102,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-200-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-200-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "zh-Hans",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-Hans-100.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-zh-Hans-100-loading.png",
+        "workflow-zh-Hans-100-wide.png",
+        "workflow-zh-Hans-100-failure.png",
+        "workflow-zh-Hans-100-narrow.png",
+        "workflow-zh-Hans-100-tasks.png"
+      ],
+      "active_size_samples": 103,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh-Hans",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-Hans-100-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh-Hans",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-Hans-100-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-Hans-200.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-zh-Hans-200-loading.png",
+        "workflow-zh-Hans-200-wide.png",
+        "workflow-zh-Hans-200-failure.png",
+        "workflow-zh-Hans-200-narrow.png",
+        "workflow-zh-Hans-200-tasks.png"
+      ],
+      "active_size_samples": 104,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-Hans-200-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-zh-Hans-200-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-ja-100.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-ja-100-loading.png",
+        "workflow-ja-100-wide.png",
+        "workflow-ja-100-failure.png",
+        "workflow-ja-100-narrow.png",
+        "workflow-ja-100-tasks.png"
+      ],
+      "active_size_samples": 102,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-ja-100-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 1.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-ja-100-override.json"
+    },
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-ja-200.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-ja-200-loading.png",
+        "workflow-ja-200-wide.png",
+        "workflow-ja-200-failure.png",
+        "workflow-ja-200-narrow.png",
+        "workflow-ja-200-tasks.png"
+      ],
+      "active_size_samples": 102,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-ja-200-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-ja-200-override.json"
+    }
+  ],
+  "final_category_display_recheck": [
+    {
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-final-ja.json",
+      "rendered_loading_frames": 8,
+      "distinct_loading_frames": 8,
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "captures": [
+        "workflow-final-ja-loading.png",
+        "workflow-final-ja-wide.png",
+        "workflow-final-ja-failure.png",
+        "workflow-final-ja-narrow.png",
+        "workflow-final-ja-tasks.png"
+      ],
+      "active_size_samples": 104,
+      "active_byte_growth_observed": true
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-final-ja-reload.json"
+    },
+    {
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "language": "ja",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99,
+      "report": "build/workflow-final-ja-override.json"
+    }
+  ],
+  "media_outputs_in_eight_cases": 24,
+  "original_feature_checks": 88,
+  "original_features": [
+    {
+      "report": "build/workflow-parity-browser-en.json",
+      "workspace": "browser",
+      "language": "en",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-browser-zh.json",
+      "workspace": "browser",
+      "language": "zh",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-browser-zh-Hans.json",
+      "workspace": "browser",
+      "language": "zh-Hans",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-browser-ja.json",
+      "workspace": "browser",
+      "language": "ja",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-watcher-en.json",
+      "workspace": "watcher",
+      "language": "en",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-watcher-zh.json",
+      "workspace": "watcher",
+      "language": "zh",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-watcher-zh-Hans.json",
+      "workspace": "watcher",
+      "language": "zh-Hans",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "exit_code": 0,
+      "errors": []
+    },
+    {
+      "report": "build/workflow-parity-watcher-ja.json",
+      "workspace": "watcher",
+      "language": "ja",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "exit_code": 0,
+      "errors": []
+    }
+  ],
+  "early_close": [
+    {
+      "report": "build/workflow-close-browser.json",
+      "workspace": "browser",
+      "errors": [],
+      "closed_during_queue_load": true,
+      "save_barrier_pending": true,
+      "close_ready": true,
+      "exit_code": 0,
+      "queue_preserved": true,
+      "qml_errors": []
+    },
+    {
+      "report": "build/workflow-close-watcher.json",
+      "workspace": "watcher",
+      "errors": [],
+      "closed_during_queue_load": true,
+      "save_barrier_pending": true,
+      "close_ready": true,
+      "exit_code": 0,
+      "queue_preserved": true,
+      "qml_errors": []
+    }
+  ],
+  "settings_regression_checks": 14,
+  "settings_regression": [
+    {
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "exit_code": 0,
+      "startup_tab": 1,
+      "initial_url_present": true,
+      "report": "build/workflow-settings-regression.json"
+    },
+    {
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "exit_code": 0,
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "report": "build/workflow-settings-regression-reload.json"
+    }
+  ],
+  "stress": {
+    "report": "build/workflow-stress.json",
+    "states": [
+      "未完成",
+      "已下載"
+    ],
+    "attempts": 5,
+    "phase": 3,
+    "errors": [],
+    "restored": "已下載",
+    "restored_count": 1000,
+    "stress_steps": 261,
+    "graphics_api": "GraphicsApi.Direct3D11",
+    "screenshots": [],
+    "heartbeat_max_ms": 52.79,
+    "heartbeat_p95_ms": 16.91,
+    "page_heartbeat_p95_ms": {
+      "0": 13.32,
+      "1": 22.14,
+      "2": 13.78,
+      "3": 13.58
+    },
+    "action_max_ms": 45.35,
+    "poll_max_ms": 14.64,
+    "stalls": [],
+    "render_loop": "default",
+    "python": "3.12.10",
+    "device_pixel_ratio": 2.0,
+    "capture_enabled": false,
+    "small_window": true,
+    "language": "ja",
+    "watcher": {
+      "seen_records": 1,
+      "first_run_done": true
+    },
+    "cloudflare": {
+      "cookie_saved_updated_cleared": true,
+      "raw_cookie_exposed": false
+    },
+    "browse_tools": {
+      "tags_filters_pagination_queue_only": true,
+      "late_listing_after_cancel_ignored": true
+    },
+    "actual_media": {
+      "outputs": [
+        {
+          "kind": "MP4",
+          "bytes": 6249967,
+          "decoded": true,
+          "checksum_matches": true
+        },
+        {
+          "kind": "MP4",
+          "bytes": 6249967,
+          "decoded": true,
+          "checksum_matches": true
+        },
+        {
+          "kind": "MP4",
+          "bytes": 6249967,
+          "decoded": true,
+          "checksum_matches": true
+        },
+        {
+          "kind": "HLS",
+          "bytes": 6249967,
+          "decoded": true,
+          "checksum_matches": null
+        }
+      ],
+      "range_requests": 15,
+      "segment_requests": 16,
+      "source_bytes": 6249967,
+      "loopback_only": true,
+      "cpu_load": false,
+      "cpu_filter_threads": 0
+    },
+    "actual_subtitle_pipeline": null,
+    "hanime_popup_delegates": null,
+    "native_window": null,
+    "actual_subtitle_load": null,
+    "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+  },
+  "frozen_startup_checks": 12,
+  "frozen": [
+    {
+      "report": "build/workflow-exe-browser.json",
+      "artifact": "UAV_Browser.exe",
+      "bytes": 149004332,
+      "sha256": "de0751ff6834b6d28bb06bdddf77a4d0b06d8a49117dc2c74afb5d40e730e41a",
+      "file_version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.41,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.3,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 7.83,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.95,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        }
+      ]
+    },
+    {
+      "report": "build/workflow-exe-watcher.json",
+      "artifact": "UAV_Watcher.exe",
+      "bytes": 149001953,
+      "sha256": "a9c750eee62d05568312269ca20f51e0427275f3b2a21906def595675f0f1cdc",
+      "file_version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 7.56,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.95,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.95,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.89,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        }
+      ]
+    },
+    {
+      "report": "build/workflow-exe-portable.json",
+      "artifact": "UAV_Watcher_portable/UAV_Watcher.exe",
+      "bytes": 8635931,
+      "sha256": "2107a2c15305ec84d367f6084e65e80eb53efbed1ad3d10b63713f2ce9b223aa",
+      "file_version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 2.14,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 1.83,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 1.81,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 1.94,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        }
+      ]
+    }
+  ],
+  "artifacts": {
+    "hashes": {
+      "UAV_Browser.exe": "de0751ff6834b6d28bb06bdddf77a4d0b06d8a49117dc2c74afb5d40e730e41a",
+      "UAV_Watcher.exe": "a9c750eee62d05568312269ca20f51e0427275f3b2a21906def595675f0f1cdc",
+      "UAV_Watcher_portable.zip": "aa2c189beb9e500a912a1dc872f1a64e1ed41c5db4dcefdfafc82a5cd1300bd2",
+      "UAV_Watcher_portable/UAV_Watcher.exe": "2107a2c15305ec84d367f6084e65e80eb53efbed1ad3d10b63713f2ce9b223aa"
+    },
+    "packaged_qml": {
+      "UAV_Browser.exe": 12,
+      "UAV_Watcher.exe": 12,
+      "UAV_Watcher_portable/UAV_Watcher.exe": 12
+    }
+  },
+  "source_files": {
+    "src/uav_downloader/apps/qt_tasks.py": {
+      "sha256_at_build": "3a43bfddf17026b2ca58ea7e1a1160bb43a2d1402d883f67b41f40d09f165f29",
+      "git_blob": "8e2f9286f8d6f9800968b86fbbbc283d4ccc669e"
+    },
+    "src/uav_downloader/core/config.py": {
+      "sha256_at_build": "198f663bb551403c3b93a2b8441d404c71bf2e8271e217e2d6bf26fa31369234",
+      "git_blob": "3219b00297add2577549bb2da560c90f61a1864e"
+    },
+    "src/uav_downloader/core/preferences.py": {
+      "sha256_at_build": "9468413942585c7e4da2e9e7f370146ca480ffb1e68160deb7f911bc649d18d5",
+      "git_blob": "12c2bd1511ef473af47f5891eca455afc3fbb363"
+    },
+    "src/uav_downloader/core/task_queue.py": {
+      "sha256_at_build": "10a8245a8cc70dbaa2b8a3b0a27f4169676537b7453454947d09e5d1a746defb",
+      "git_blob": "db2700e0b3c72338eec1595bf358fe5fbc49b57e"
+    },
+    "src/uav_downloader/core/task_service.py": {
+      "sha256_at_build": "3772476babff9c8135df8ab47a40a4ecf7f1b625eceed8c2ed4f3b73df3e5202",
+      "git_blob": "9175cbfb4a13ccafdf9f65ba114c7ea35740a95d"
+    },
+    "src/uav_downloader/entrypoints/browse.py": {
+      "sha256_at_build": "faaba687fd0e9ee161bacdf7e59939046f6ad0a90d9485a80a92f9a55b91e8b5",
+      "git_blob": "6c2ed6ea67ba63e69ffe2d0e537f032bcbcbf8bc"
+    },
+    "src/uav_downloader/i18n/qt_strings.py": {
+      "sha256_at_build": "bf03d6665cc883330597479534896df9da2c7f76ba35a5d922b363bd489e6b72",
+      "git_blob": "3f270ee0058ce169362d73c62a071c7383db8ad2"
+    },
+    "src/uav_downloader/sites/base.py": {
+      "sha256_at_build": "ce5fb8722ccf8cf5bf0e46fe2e2d7fea003d20f8cbc9797159cbdebcdf9021da",
+      "git_blob": "8857d90702d989324b71b26b0a3105963b3a8c8b"
+    },
+    "src/uav_downloader/ui/qt/BrowsePane.qml": {
+      "sha256_at_build": "57daa72fa1acc13ef0847960612ac2204896ac65b3d2348483b71afcc390db9f",
+      "git_blob": "1723526996816b19bc3df496b94e8de91cff1bf9"
+    },
+    "src/uav_downloader/ui/qt/DestinationBar.qml": {
+      "sha256_at_build": "e1419a74afdce575de85477f4433e71f92c35175133dfaf8f2ada978cfacc90e",
+      "git_blob": "8486b214e0fcbaafede3dd4df253afb4fcda6115"
+    },
+    "src/uav_downloader/ui/qt/TaskTransfer.qml": {
+      "sha256_at_build": "cf0927b9c68d3bcdfaf310515c9535b606e57ee6607e0a9e07593f95778574e8",
+      "git_blob": "836e5a0057a2a7a6a8e729dea7e2e65b65a10fdc"
+    },
+    "src/uav_downloader/ui/qt/Tasks.qml": {
+      "sha256_at_build": "baa4d70bfd31361b17de1df4d79d8dc07485e50ede99bdca80262ef70fc66173",
+      "git_blob": "ce50285ca60ba3235575045f527b76194479168b"
+    },
+    "src/uav_downloader/ui/qt/browse_controller.py": {
+      "sha256_at_build": "51dfd46016e8b80b3a63ec44b3fb11838fcca788af11dee91d05c5b9e6083958",
+      "git_blob": "30ab3a2201a14dab501d09117a9da341d9949a9c"
+    },
+    "src/uav_downloader/ui/qt/settings_controller.py": {
+      "sha256_at_build": "6a5fcac10e04e7e03d1a20cc549d26c13b70baae34377e1b3e89028b7d8b8f84",
+      "git_blob": "c07589c606402eb29598e05a245c8efc0d70ceec"
+    },
+    "src/uav_downloader/ui/qt/task_model.py": {
+      "sha256_at_build": "ade942b8faf0dd844c79ba73df748daaad0cec84b5a833779b779e5b683d0e75",
+      "git_blob": "1bc157fa967ecc6ac8151a29e37c11a0e371aa84"
+    },
+    "tests/test_browser_workflow_sizes.py": {
+      "sha256_at_build": "d32a9d8eee66e1180d9a14d96830db5dbffcc6d64baad9d07f76189f5f59037e",
+      "git_blob": "9779d0fa727623b708049fc066aee212c6f28232"
+    },
+    "tests/test_persistence.py": {
+      "sha256_at_build": "c23ea005ce4e6b491775be4a7efa6ea3f819ab80d4db9ecadd43c15d903eaf83",
+      "git_blob": "f109d491b96d1644b05f46770745b894dc54bb18"
+    },
+    "tools/manual/check_browser_workflow.py": {
+      "sha256_at_build": "47e270ec796332bcd68dc7e1e80da90965049c2076f779be5e7e7413f299af80",
+      "git_blob": "9205a31bab4b738409e6e9046616e9ad4c992d52"
+    },
+    "tools/manual/qt_media_fixture.py": {
+      "sha256_at_build": "342ecaac0a644a688f4d62e4c2af0a91ce38070649e030bd2606412a064d703f",
+      "git_blob": "7bd60db757dd5e3dba32b7d1046ced68cb59db2b"
+    }
+  },
+  "scope": [
+    "Isolated site/update/catalog/picker-result fixtures; real Qt pointer events and rendering, ordered settings saves, validated folder handoff, loopback HTTP, disk writes, FFmpeg, CSV and fresh process reload.",
+    "DPR 1 and 2 obtained using QT_SCALE_FACTOR 0.5 and 1 on the same DPR-2 system; no system display change.",
+    "HLS committed segment bytes can differ from final MP4 bytes. Unknown totals remain unknown. Historical size fields are labeled last record.",
+    "Loading frame capture is visual evidence only; the separate 1000-row stress run disables capture.",
+    "Native Windows folder picker interaction, live adapted websites, original-device physical tearing, cross-monitor DPI, segment integrity and download pause/resume are not claimed.",
+    "Local build artifacts retained separately; no GitHub release publication."
+  ]
+}

@@ -14,7 +14,7 @@ from uav_downloader.sites.supjav import SiteSupJav
 
 
 class MediaFixture:
-    def __init__(self, directory, speech_file=None):
+    def __init__(self, directory, speech_file=None, unknown_length=False):
         self.root = Path(directory) / 'media-fixture'
         self.root.mkdir()
         self.ffmpeg = locate_ffmpeg()
@@ -41,6 +41,9 @@ class MediaFixture:
                         '-movflags', '+faststart', str(self.direct)], check=True, timeout=30,
                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, **_no_window_kwargs())
         self.digest = hashlib.sha256(self.direct.read_bytes()).hexdigest()
+        self.unknown_length = unknown_length
+        if unknown_length:
+            (self.root / 'unknown.mp4').write_bytes(self.direct.read_bytes())
         self._lock, self._stop = threading.Lock(), threading.Event()
         self.range_requests, self.segment_requests = 0, 0
         self.jobs = []
@@ -56,6 +59,9 @@ class MediaFixture:
                 size = path.stat().st_size
                 start, end = 0, size - 1
                 bounds = re.fullmatch(r'bytes=(\d+)-(\d*)', self.headers.get('Range', ''))
+                unknown = fixture.unknown_length and path.name == 'unknown.mp4'
+                if unknown:
+                    bounds = None
                 if bounds:
                     start, end = int(bounds[1]), int(bounds[2]) if bounds[2] else end
                     if not 0 <= start <= end < size:
@@ -65,7 +71,8 @@ class MediaFixture:
                     fixture.range_requests += bool(bounds)
                     fixture.segment_requests += path.suffix == '.ts'
                 self.send_response(206 if bounds else 200)
-                self.send_header('Content-Length', str(end - start + 1))
+                if not unknown:
+                    self.send_header('Content-Length', str(end - start + 1))
                 self.send_header('Accept-Ranges', 'bytes')
                 if bounds:
                     self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
@@ -99,6 +106,8 @@ class MediaFixture:
                 self._imageUrl = None
                 self._direct_referer = fixture.url + '/'
                 self._direct_url = None if hls else fixture.url + '/direct.mp4'
+                if 'UNKNOWN' in url:
+                    self._direct_url = fixture.url + '/unknown.mp4'
                 self._m3u8url = fixture.url + '/stream.m3u8' if hls else None
         job = Job(url, savepath=dest, silence=silence, max_workers=max_workers)
         with self._lock:

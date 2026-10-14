@@ -5,6 +5,7 @@ runtime settings are changed only after the entire preference file is saved.
 Run these operations on the desktop command worker, never the render thread.
 """
 import math
+import os
 import re
 
 from uav_downloader.core import config
@@ -30,6 +31,7 @@ LIMITS = {
 
 def read_preferences():
     return dict(resolution=config.get_resolution_pref(),
+                download_directory=config.get_download_directory(),
                 subtitle_mode=config.get_subtitle_pref(),
                 filename_mode=config.get_filename_mode(),
                 recognition_quality=config.get_recognition_quality(),
@@ -43,9 +45,14 @@ def read_preferences():
 
 def save_preferences(values, manager):
     values = dict(values)
-    unknown = values.keys() - (CHOICES.keys() | LIMITS.keys() | {'proxy_url', 'speed_limit_mbps'})
+    unknown = values.keys() - (CHOICES.keys() | LIMITS.keys() | {'proxy_url', 'speed_limit_mbps', 'download_directory'})
     if unknown:
         raise ValueError('Unknown preference')
+    if 'download_directory' in values:
+        value = str(values['download_directory']).strip()
+        if not value or '\x00' in value:
+            raise ValueError('Invalid download directory')
+        values['download_directory'] = os.path.abspath(os.path.expanduser(value))
     for field, choices in CHOICES.items():
         if field in values and values[field] not in choices:
             raise ValueError(f'Invalid {field}')

@@ -65,6 +65,11 @@ def queue_csv_path():
     return os.path.join(os.path.dirname(_ui_prefs_path()), 'download_queue.csv')
 
 
+def get_download_directory():
+    value = _load_prefs().get('download_directory')
+    return value if isinstance(value, str) and value.strip() else 'download'
+
+
 def _load_prefs():
     try:
         with open(_ui_prefs_path(), 'r', encoding='utf-8') as f:

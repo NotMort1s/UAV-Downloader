@@ -11,6 +11,8 @@ core:
 
 Supporting references:
 
+- [Known issues and agent repair tasks (中文)](./known-issues/README.md) —
+  tracked issues, implementation plans, dependencies, and acceptance criteria.
 - [AI subtitles](./ai-subtitles.md)
 - [Architecture and source layout](./architecture.md)
 - [Migrating to UAV Downloader](./migration-to-uav.md)

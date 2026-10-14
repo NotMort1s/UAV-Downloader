@@ -7,6 +7,7 @@ from uav_downloader.apps import browse as gui_modern
 from uav_downloader.apps import watch as jable_smalltool
 from uav_downloader.i18n import locales
 from uav_downloader.ui import theme as ui_theme
+from uav_downloader.core import thumbnails
 
 
 def _rgb(hex_color):
@@ -100,7 +101,9 @@ def test_windows_version_resources_match_app_version():
         assert "StringStruct('ProductName', 'UAV Downloader')" in resource
     for name in ('UAV_Browser.spec', 'UAV_Watcher.spec'):
         spec = (packaging / name).read_text(encoding='utf-8')
-        assert "'numpy._core._exceptions'" in spec
+        assert 'qt_runtime(SPECPATH)' in spec
+    runtime = (packaging / 'qt_runtime.py').read_text(encoding='utf-8')
+    assert "'numpy._core._exceptions'" in runtime
 
 
 def test_windows_distribution_is_hardened_and_verifiable():
@@ -119,10 +122,13 @@ def test_windows_distribution_is_hardened_and_verifiable():
         assert 'upx=False' in spec
         assert 'upx=True' not in spec
 
-    # SmallTool has no update UI.  Do not bundle Modern's executable
-    # downloader/self-replacement helper into its archive.
-    assert "'uav_downloader.core.updater'" in browse_spec
-    assert "'uav_downloader.core.updater'" not in watch_spec
+    # Both native Qt workspaces expose updates and share the pinned runtime.
+    runtime = (root / 'packaging' / 'windows' / 'qt_runtime.py').read_text(encoding='utf-8')
+    assert "'uav_downloader.core.updater'" in runtime
+    for spec in (browse_spec, watch_spec):
+        assert 'qt_runtime(SPECPATH)' in spec
+        assert "excludes=['tkinter', 'customtkinter']" in spec
+    assert "'PySide6_Essentials'" in runtime
 
     # Keep the convenient one-file build, but also ship a SmallTool onedir
     # fallback that does not self-extract through a _MEI directory.
@@ -622,9 +628,9 @@ def test_stale_supjav_thumbnail_override_retries_without_credentials(
         def thumbnail(self, _size, _resample):
             pass
 
-    monkeypatch.setattr(gui_modern, '_get_thumb_session', lambda: _Session())
+    monkeypatch.setattr(thumbnails, '_get_thumb_session', lambda: _Session())
     monkeypatch.setattr(gui_modern.Image, 'open', lambda _stream: _Image())
-    monkeypatch.setattr(gui_modern, '_thumb_cache', {})
+    monkeypatch.setattr(thumbnails, '_thumb_cache', {})
     monkeypatch.setattr(
         gui_modern.config, 'get_cf_override',
         lambda _host: {'cookie': 'stale', 'ua': 'Stale UA'})

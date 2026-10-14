@@ -116,15 +116,8 @@ def translation_provider_summary(*, short: bool = False) -> str:
 
 def translation_failure_message(error: object) -> str:
     """Add a localized Local fallback hint without exposing profile details."""
-    message = str(error or "").strip()
-    try:
-        uses_api = get_translation_settings().uses_api
-    except Exception:
-        uses_api = False
-    if not uses_api:
-        return message
-    hint = T("translation_api_failure_local_hint")
-    return f"{message} {hint}".strip()
+    from uav_downloader.subtitles.errors import translation_failure_message as format_error
+    return format_error(error, get_translation_settings)
 
 
 def _provider_labels() -> list[str]:

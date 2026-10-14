@@ -39,7 +39,7 @@ _stub_runtime_dependency('cloudscraper', _cloudscraper_stub)
 _stub_runtime_dependency('m3u8', _m3u8_stub)
 _stub_runtime_dependency('customtkinter', _customtkinter_stub)
 
-from uav_downloader.core import config
+from uav_downloader.core import config, task_queue
 from uav_downloader.apps import browse as gui_modern
 from uav_downloader.apps.browse import (
     DownloadItem,
@@ -203,7 +203,7 @@ def test__select_persist_never_drops_resumable_over_cap():
 
 
 def test_save_csv_caps_with_monkeypatched_max(monkeypatch, tmp_path):
-    monkeypatch.setattr(gui_modern, 'MAX_PERSIST_ROWS', 4)
+    monkeypatch.setattr(task_queue, 'MAX_PERSIST_ROWS', 4)
     path = tmp_path / 'download_queue.csv'
     mgr = DownloadManager()
     for idx in range(2):
@@ -224,7 +224,7 @@ def test_save_csv_caps_with_monkeypatched_max(monkeypatch, tmp_path):
 
 
 def test_load_csv_caps_large_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(gui_modern, 'MAX_PERSIST_ROWS', 4)
+    monkeypatch.setattr(task_queue, 'MAX_PERSIST_ROWS', 4)
     path = tmp_path / 'large_queue.csv'
     with open(path, 'w', encoding='utf-8', newline='') as f:
         writer = csv.writer(f)

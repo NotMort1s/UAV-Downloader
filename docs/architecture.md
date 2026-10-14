@@ -36,6 +36,34 @@ Both Windows entrypoints install shared runtime guards before importing GUI or
 subtitle dependencies. This keeps SSL certificate setup, crash reporting, and
 the frozen translation diagnostic consistent.
 
+## Desktop rendering and command boundary
+
+The Browser and Watcher entrypoints now launch the shared Qt Quick workspace
+in `apps/qt_tasks.py`, with separate Browser and Watcher views in `ui/qt`.
+PySide6 6.10.2 connects the Python controllers to Qt's native rendering runtime.
+The Python site parsers, downloader and subtitle pipelines remain shared with
+the headless CLI; the CLI does not import a GUI framework.
+
+`core/task_service.py` serializes queue and preference commands in the
+background. The GUI reads immutable task snapshots and publishes changes to a
+virtualized list model. CSV persistence uses `core/queue_store.py` for ordered,
+atomic background writes. `core/watcher_service.py` owns monitoring commands
+and the existing worker; `core/watcher_store.py` stores configuration and seen
+records in an explicit directory. Shutdown waits for command/save barriers,
+and a failed save is surfaced for retry or an explicit discard.
+
+Browser retains the migrated product download queue. Watcher uses its own
+`.uav-watcher` state and a separate settings-command queue, and does not load
+or save Browser's download queue. The old Tk implementations in `apps/browse.py`
+and `apps/watch.py` remain for comparison and compatibility imports; they are
+excluded from the new Windows GUI bundles.
+
+The Windows specifications share `packaging/windows/qt_runtime.py` and a
+restricted QML hook. CI verifies each executable's four-language startup,
+configuration/queue loading, QML warnings and normal shutdown before uploading
+artifacts. See the [UAV-001 migration and acceptance record](./known-issues/UAV-001-qt-evaluation.md)
+for measurements and the remaining physical-display checks.
+
 ## Site boundary
 
 `uav_downloader.sites` owns the current registry and exposes canonical

@@ -1,0 +1,52 @@
+# UAV-002：下载任务暂停与继续
+
+状态：`OPEN`。优先级：P2，本轮必做。完成前依赖：UAV-005、006、007、008、009、010（间接依赖 004）。范围：Browser 任务操作，以及共享下载器对暂停所需的停止/恢复能力；不把 Watcher 的停止监控改名为暂停下载。
+
+**问题与定位**
+
+当前 `_DownloadTask` 只有 cancelled；管理器无 pause/resume；“重新排队”会取消旧实例并清理文件，不能保留下载进度。源码确认功能缺失。
+
+- [browse.py](../../src/uav_downloader/apps/browse.py)：`DownloadItem`、`_DownloadTask`、`DownloadManager`、`restart`、`_complete_download`、`_run_subtitle`、`_download_row_action`、`_build_download_tab`、`_build_dl_row`、`_update_dl_row`、`_download_all`、`_on_close`。
+- [base.py](../../src/uav_downloader/sites/base.py)：`_prepareCrawl`、`_startCrawl`、`_mergeMp4Chunks`；[supjav.py](../../src/uav_downloader/sites/supjav.py)：直链下载；[engine.py](../../src/uav_downloader/subtitles/engine.py)：`SubtitleCancelled`、`cancel_check`。
+- [locales.py](../../src/uav_downloader/i18n/locales.py)：按钮、阶段和状态文案；持久化沿用 UAV-010。
+
+**目标行为**
+
+| 阶段 | 暂停行为 | 继续行为 |
+| --- | --- | --- |
+| 等待 | 从可运行队列移除，立即标记 paused | 重新加入队尾，按原目的地执行 |
+| 准备/下载 | 标记 pausing，停止新请求；等待旧实例退出 | 校验资源与缓存，只下载缺失内容 |
+| 合并 | 终止本次合并，保留有效分片；标记 pausing 直到进程回收 | 重新合并，不重新下载完整分片 |
+| 字幕准备/推理/翻译 | 在引擎支持的检查点停止；未退出前保持 pausing | 复用已验证输出，必要时重做未完成阶段，并显示说明 |
+| 已暂停 | 重复暂停无副作用 | 旧实例完全退出后只启动一次 |
+| 成功/失败/已取消 | 暂停不可用；失败/取消用重试入口 | 不与“继续暂停任务”混用 |
+
+“全部暂停”关闭自动派发，已有列表生产者停在安全边界；此时手动新增项也保持等待，不自动运行。“全部继续”打开派发，恢复 paused 任务及生产者；单项继续在全局暂停时只解除该项暂停并等待派发，界面应明确提示。可调整这套产品默认，但须在任务中记录决定并提供对应测试。
+
+**实施步骤**
+
+1. 复用 UAV-008 的停止协议，区分暂停、显式取消和程序退出等原因；不要直接用会清理缓存的 cancel_download 模拟暂停。
+2. 建立与显示文案分离的内部状态与受锁保护的转移方法，下载阶段和字幕结果独立。至少覆盖 queued/preparing/downloading/merging/pausing/paused/cancelling/cancelled/failed/completed。
+3. 对调度队列、运行实例、字幕队列和列表生产者统一管理；暂停中的任务仍占原槽位，直到 worker/future/文件句柄/子进程已回收。
+4. 提供幂等的 pause/resume/pause_all/resume_all；快速交替操作通过任务实例身份及 generation 防止旧回调复活任务。继续复用原目的地和选择的媒体身份，不能悄然切清晰度。
+5. 持久化 paused、阶段和恢复信息。重启保持暂停；未完成的停止过程按实际文件和记录恢复成安全状态，不自动派发。修改 `_download_all` 避免意外启动暂停项。
+6. HLS 总进度按“有效分片/完整播放列表”计算；直链按已验证区间字节计算，已下载进度不因重建实例归零。合并与字幕单独显示阶段进度。
+7. 增加单项暂停/继续和全部暂停/继续按钮、可用条件及所有现有语言文案；取消、重试和清除按钮保持明确语义。
+
+**离线复现与回归设计**
+
+使用伪造任务将执行停在准备、HTTP 读取、限速、重试、合并、字幕回调处。先在现有实现上建立缺少暂停行为的失败测试，再逐阶段验证目标行为。用 Event/Barrier 控制暂停→继续→取消顺序，不靠随机 sleep 猜测竞争窗口。
+
+扩展 [test_persistence.py](../../tests/test_persistence.py)、[test_subtitle_integration.py](../../tests/test_subtitle_integration.py)、[test_locales.py](../../tests/test_locales.py)，新增任务状态机行为测试；复用 007/009 的媒体恢复 fixture。
+
+**验收清单**
+
+- [ ] 排队、准备、HLS、直链、合并、字幕阶段均有暂停/继续用例；无法立刻中断的阶段明确保持 pausing。
+- [ ] 暂停完成后不再发请求、写文件或占执行槽；有资格运行的其他任务按并发上限推进。
+- [ ] 快速连续点击不会重复启动、提前释放槽位、覆盖新状态或删除有效缓存。
+- [ ] 继续仅补缺失内容；完成文件与一次性下载的受控样本一致。
+- [ ] 全部暂停涵盖列表生产者和新增任务；全部继续不复活失败、取消或成功记录。
+- [ ] 暂停状态及进度重启后保留，按钮和字幕状态一致；所有语言有对应文案。
+- [ ] Browser 实机确认各阶段操作反馈；Watcher/CLI 共用下载行为回归通过。
+
+执行记录：未开始；依赖项和状态机接口尚未实现。

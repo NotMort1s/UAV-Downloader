@@ -1,0 +1,45 @@
+# UAV-010：字幕错误和阶段状态持久化
+
+状态：`OPEN`。优先级：P2。依赖：无。范围：Browser 队列 CSV、字幕结果、重试入口及统一完成判定。证据：已离线复现保存/重载后字幕错误与重试动作丢失。
+
+**问题与定位**
+
+视频成功、字幕异常时，任务可处于 state=已下載 且 error 非空；UI 依赖 error 显示重试。CSV 不保存 error，重启后该任务被呈现为无警告成功。增加清除已完成会放大误删历史的问题，因此 UAV-003 必须依赖此项。
+
+- [browse.py](../../src/uav_downloader/apps/browse.py)：`DownloadItem`、`_run_subtitle`、`_complete_subtitle`、`_set_state`、`_download_row_action`、`_select_persist`、`save_csv`、`load_csv`、`_on_close`。
+- [domain.py](../../src/uav_downloader/subtitles/domain.py)、[engine.py](../../src/uav_downloader/subtitles/engine.py)：字幕结果语义；[locales.py](../../src/uav_downloader/i18n/locales.py)：错误与状态显示。
+
+**离线复现**
+
+1. 新建 `DownloadManager`，加入 state=已下載 的任务，设置 error 为合成字幕失败信息。
+2. 确认 `_download_row_action(item)` 返回 retry；save_csv 到 tmp_path。
+3. 新建管理器 load_csv，检查 error 和 row action。基线分别变为空字符串，字幕失败提示与重试入口消失。
+4. 同时覆盖字幕空结果、未检测到语音、由源字幕满足需求和显式取消等不同终态。
+
+**实施步骤**
+
+1. 为队列增加版本化持久化字段：视频结果、字幕结果、当前阶段、稳定错误码和必要的可显示错误信息。沿用旧 CSV 可读性；此任务不要求立即迁移数据库。
+2. 定义并复用 `is_completed_successfully` 或等价纯判定：所有请求阶段已终结且无错误；视频成功但字幕失败不满足。无语音作为现有非错误终态保留，源字幕满足需求仍视为成功。
+3. 保存时在锁内构造不可变快照，序列化不读取仍在变更的 item 对象；避免状态与错误来自不同时刻。保持临时文件+原子替换；若与 UAV-001 的后台写入同时实现，增加单写入者和修订号防止旧快照覆盖。
+4. 旧 CSV 缺字段时按旧状态推导安全默认，不能凭空恢复已丢失的错误；未知阶段、坏字段、缺失列应可控降级并保留可恢复任务。
+5. 统一恢复映射覆盖所有非终态，包括“字幕模型准备中”等当前映射容易遗漏的状态。活动任务重启后可恢复，不能伪装仍有后台实例；暂停字段随后由 UAV-002 扩展。
+6. 恢复后保留字幕失败提示与重试入口；重试已成功的视频只补必要字幕阶段，不无故重新下载视频。保持目的地及可信字幕来源证据。
+7. 清理/持久化历史上限使用同一成功判定，失败但可恢复的字幕记录不因伪成功被优先裁剪。错误文本不得持久化认证信息或敏感请求内容。
+
+**测试与验收**
+
+扩展 [test_persistence.py](../../tests/test_persistence.py)、[test_subtitle_integration.py](../../tests/test_subtitle_integration.py)、[test_locales.py](../../tests/test_locales.py)。
+
+- [ ] 字幕失败保存/重载后仍有阶段、错误提示和 retry 动作；视频文件保持成功结果。
+- [ ] 空字幕结果、无日语语音、源字幕已满足和取消各自语义保持正确。
+- [ ] 旧 CSV、缺失/新增列、未知状态和错误字段正常迁移或安全降级，不破坏目的地/来源证据。
+- [ ] 每种字幕非终态重启后归入可恢复状态，不残留虚假的运行中实例。
+- [ ] 错误任务不会被统一成功判定或历史裁剪误清除；后续 UAV-003 可直接复用判定。
+- [ ] 保存快照内部一致、原子替换有效；已保存错误不包含认证秘密。
+- [ ] 记录最终 schema、默认值和阶段恢复表，供 UAV-001/002/003 使用。
+
+执行记录：未开始；持久化 schema 与完成判定待实现。
+
+2026-10-14 新增实际失败样本：UAV-001 的 Qt 源码媒体/字幕检查中，快速 Whisper 对合成英文 MP4/HLS 返回无效时间轴。DownloadManager 保留视频，以“已下载”状态携带字幕失败错误；当前 CSV 仍不持久化这个错误，恢复后会丢失失败提示。详见 [正式 Qt 证据](evidence/UAV-001-qt-formal-2026-10-14.json) 中两个失败的 `actual_subtitle_pipeline.final_rows`。不得将其计为字幕成功；本任务应覆盖错误保存/恢复和只补字幕的 retry。这是本机合成样本，不证明真实日文素材必然出现同类识别失败；UAV-010 仍为 `OPEN`。
+
+2026-10-08 接口更新：UAV-001 已引入 `DownloadManager.snapshot_csv()` 和 `core.queue_store.QueueSnapshotWriter`，GUI 保存已移至串行后台写入；CSV schema 尚未改变。本任务应扩展现有快照/加载接口并复用写入器，具体发布顺序和边界见 [UAV-001 执行记录](UAV-001-window-rendering.md)。

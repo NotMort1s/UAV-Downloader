@@ -7,6 +7,7 @@ import sys
 import re
 import io
 import csv
+import queue
 import time
 import shutil
 import webbrowser
@@ -25,6 +26,7 @@ from uav_downloader.core import config
 from uav_downloader import sites as M3U8Sites
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import updater
+from uav_downloader.core.queue_store import QueueSnapshotWriter, write_csv_snapshot
 from uav_downloader.core.ssl import SharedSSLAdapter, get_shared_ssl_context
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
@@ -61,6 +63,8 @@ from uav_downloader.ui.theme import (
     browse_columns_for_width,
 )
 from uav_downloader.metadata import APP_DISPLAY_NAMES, PRODUCT_NAME, VERSION
+from uav_downloader.ui.scrolling import ScrollableFrame
+from uav_downloader.ui.rendering import configure_changed, fit_image_size, window_size
 
 APP_VERSION = VERSION
 
@@ -71,15 +75,10 @@ except Exception:
     def _crumb(msg):
         pass
 
-DEFAULT_CONCURRENT = 2
-MAX_CONCURRENT = 32
 SETTINGS_INLINE_HELP_WRAP = 620
 MAX_VISIBLE_ROWS = 200
 ROW_BUILD_BUDGET = 40
-MAX_PERSIST_ROWS = 1000
-HARD_LOAD_LIMIT = 5000
 CSV_PATH = config.queue_csv_path()
-ERR_BLOCKED = '__cf_blocked__'
 
 SITES = {
     'JableTV': {'browser': JableTVBrowser},
@@ -89,711 +88,12 @@ SITES = {
 }
 
 
-_STATE_PRIORITY = {
-    '下載中': 0,
-    '字幕準備中': 1,
-    '字幕辨識中': 2,
-    '字幕翻譯中': 3,
-    '準備中': 4,
-    '等待中': 5,
-    '未完成': 6,
-    '封鎖/解析失敗': 7,
-    '網址錯誤': 8,
-    '未偵測到日語語音': 9,
-    '已下載': 9,
-    '已取消': 10,
-}
-
-_SUBTITLE_STATE_BY_STAGE = {
-    'queued': '字幕準備中',
-    'runtime': '字幕準備中',
-    'model': '字幕準備中',
-    'translation_model': '字幕模型準備中',
-    'audio': '字幕準備中',
-    'transcribe_ja': '字幕辨識中',
-    'translate_en': '字幕翻譯中',
-    'translate_zh': '字幕翻譯中',
-}
-
-
-def _visible_window(items, cap):
-    ordered = sorted(
-        enumerate(items),
-        key=lambda pair: (_STATE_PRIORITY.get(pair[1].state, 8), pair[0]))
-    return [item for _, item in ordered[:cap]]
-
-
-def _select_persist(items, cap):
-    terminal = {'已下載', '未偵測到日語語音', '已取消', '網址錯誤'}
-    resumable = [i for i in items if i.state not in terminal]
-    terminal_items = [i for i in items if i.state in terminal]
-    budget = max(0, cap - len(resumable))
-    kept_terminal = terminal_items[-budget:] if budget > 0 else []
-    keep_ids = {id(i) for i in resumable} | {id(i) for i in kept_terminal}
-    return [i for i in items if id(i) in keep_ids]
-
-
-def _download_row_action(item):
-    """Return the retry action exposed by a download-row button."""
-    if item.state in {'準備中', '下載中'}:
-        return 'requeue'
-    if (item.state in {'未完成', '封鎖/解析失敗', '已取消'} or
-            (item.state == '已下載' and bool(item.error))):
-        return 'retry'
-    return ''
-
-
-# ── Download Manager ────────────────────────────────────────────────
-class DownloadItem:
-    __slots__ = (
-        'url', 'name', 'state', 'progress', 'speed', 'error', 'dest',
-        'source_subtitle_evidence',
-    )
-
-    def __init__(
-            self, url: str, name: str = '', state: str = '', dest: str = '',
-            source_subtitle_evidence=()):
-        self.url = url
-        self.name = name or url.rstrip('/').split('/')[-1]
-        self.state = state
-        self.progress = 0
-        self.speed = ''
-        self.error = ''
-        self.dest = dest or ''
-        self.source_subtitle_evidence = trusted_chinese_subtitle_evidence({
-            'url': url,
-            '_source_subtitle_evidence': source_subtitle_evidence,
-        })
-
-
-class _DownloadTask:
-    """One URL moving through the download and optional subtitle queues."""
-
-    __slots__ = (
-        'url', 'dest', 'epoch', 'job', 'subtitle_mode',
-        'source_subtitle_evidence', 'cancelled',
-    )
-
-    def __init__(
-            self, url: str, dest: str, epoch: int,
-            source_subtitle_evidence=()):
-        self.url = url
-        self.dest = dest
-        self.epoch = epoch
-        self.job = None
-        self.subtitle_mode = 'none'
-        self.source_subtitle_evidence = (
-            normalize_source_subtitle_evidence(
-                source_subtitle_evidence))
-        self.cancelled = threading.Event()
-
-
-class DownloadManager:
-    """Thread-safe manager with separate download and subtitle queues."""
-
-    def __init__(self, on_update=None, max_concurrent: int = DEFAULT_CONCURRENT,
-                 subtitle_mode_getter=None):
-        self._on_update = on_update
-        self._subtitle_mode_getter = subtitle_mode_getter or config.get_subtitle_pref
-        self._pending: list[_DownloadTask] = []
-        self._active: dict[str, _DownloadTask] = {}
-        self._subtitle_pending: list[_DownloadTask] = []
-        self._subtitle_active: dict[str, _DownloadTask] = {}
-        self._items: dict[str, DownloadItem] = {}
-        # Active tasks requested for restart stay registered until their old
-        # worker reaches _complete_download().  Only then is the replacement
-        # inserted at the front of the queue, preventing two workers from
-        # touching the same temporary files at once.
-        self._restart_pending: dict[
-            str, tuple[_DownloadTask, str, threading.Event]] = {}
-        # RLock: enqueue() and cancel_all() call _set_state() while holding
-        # the lock — a plain Lock would deadlock the caller (often the main
-        # GUI thread, freezing the app).
-        self._lock = threading.RLock()
-        self._max_concurrent = max(
-            1, min(int(max_concurrent), MAX_CONCURRENT))
-        self._prep_sem = threading.Semaphore(1)
-        self._cancel_epoch = 0
-
-    @property
-    def max_concurrent(self) -> int:
-        return self._max_concurrent
-
-    @max_concurrent.setter
-    def max_concurrent(self, value: int):
-        self._max_concurrent = max(1, min(value, MAX_CONCURRENT))
-        for _ in range(self._max_concurrent):
-            self._try_next()
-
-    def add_item(
-            self, url: str, name: str = '', state: str = '', dest: str = '',
-            source_subtitle_evidence=()):
-        with self._lock:
-            if url not in self._items:
-                self._items[url] = DownloadItem(
-                    url, name, state, dest, source_subtitle_evidence)
-            else:
-                item = self._items[url]
-                if dest:
-                    item.dest = dest
-                evidence = set(item.source_subtitle_evidence)
-                evidence.update(trusted_chinese_subtitle_evidence({
-                    'url': url,
-                    '_source_subtitle_evidence':
-                        source_subtitle_evidence,
-                }))
-                item.source_subtitle_evidence = (
-                    normalize_source_subtitle_evidence(evidence))
-            return self._items[url]
-
-    def get_items(self) -> list[DownloadItem]:
-        with self._lock:
-            return list(self._items.values())
-
-    def remove_item(self, url: str):
-        with self._lock:
-            self._items.pop(url, None)
-            restart = self._restart_pending.pop(url, None)
-            if restart is not None:
-                restart[2].set()
-            removed = [task for task in self._pending if task.url == url]
-            self._pending = [task for task in self._pending if task.url != url]
-            removed_subtitles = [
-                task for task in self._subtitle_pending if task.url == url]
-            self._subtitle_pending = [
-                task for task in self._subtitle_pending if task.url != url]
-            active = self._active.get(url)
-            active_subtitle = self._subtitle_active.get(url)
-            contexts = removed + removed_subtitles
-            if active is not None:
-                contexts.append(active)
-            if active_subtitle is not None:
-                contexts.append(active_subtitle)
-            for task in contexts:
-                task.cancelled.set()
-        self._cancel_contexts(contexts)
-        if removed_subtitles:
-            self._try_next_subtitle()
-
-    def restart(self, url: str, dest: str) -> bool:
-        """Cancel one active video and safely put a fresh task first in line."""
-        with self._lock:
-            item = self._items.get(url)
-            task = self._active.get(url)
-            if item is None or task is None:
-                return False
-
-            restart_dest = dest or task.dest or item.dest
-            existing = self._restart_pending.get(url)
-            if existing is not None and existing[0] is task:
-                self._restart_pending[url] = (
-                    task, restart_dest, existing[2])
-                return True
-
-            item.dest = restart_dest
-            cleanup_done = threading.Event()
-            self._restart_pending[url] = (
-                task, restart_dest, cleanup_done)
-            task.cancelled.set()
-            self._set_state(url, '等待中', progress=0, error='')
-
-        # Keep cleanup outside the manager lock.  The replacement is created
-        # by _complete_download only after start_download() has returned.
-        try:
-            self._cancel_contexts([task], cleanup=True)
-        finally:
-            # The old worker can finish as soon as its cancel flag changes.
-            # This gate also waits for temporary-file cleanup to finish before
-            # a replacement is allowed to touch the same destination.
-            cleanup_done.set()
-        return True
-
-    def enqueue(self, url: str, dest: str):
-        start_task = None
-        with self._lock:
-            if self._url_inflight_locked(url):
-                return
-            item = self._items.get(url)
-            if item:
-                item.dest = dest or item.dest
-            else:
-                self._items[url] = DownloadItem(url, dest=dest)
-                item = self._items[url]
-            task = _DownloadTask(
-                url, dest, self._cancel_epoch,
-                item.source_subtitle_evidence)
-            if len(self._active) < self._max_concurrent:
-                self._active[url] = task
-                start_task = task
-            else:
-                self._pending.append(task)
-                self._set_state(url, '等待中')
-        if start_task is not None:
-            self._start_download_thread(start_task)
-
-    def cancel_all(self, cleanup: bool = True):
-        with self._lock:
-            self._cancel_epoch += 1
-            for _task, _dest, cleanup_done in self._restart_pending.values():
-                cleanup_done.set()
-            self._restart_pending.clear()
-            pending = list(self._pending)
-            pending_subtitles = list(self._subtitle_pending)
-            self._pending.clear()
-            self._subtitle_pending.clear()
-            active = list(self._active.values())
-            active_subtitles = list(self._subtitle_active.values())
-            contexts = pending + pending_subtitles + active + active_subtitles
-            for task in contexts:
-                task.cancelled.set()
-                self._set_state(task.url, '已取消')
-        self._cancel_contexts(contexts, cleanup=cleanup)
-
-    def clear_all(self):
-        self.cancel_all()
-        with self._lock:
-            self._items.clear()
-
-    def _run(self, url: str, dest: str, epoch: int | None = None):
-        """Compatibility entry point used by focused tests and older callers."""
-        with self._lock:
-            task = self._active.get(url)
-            if task is None:
-                item = self._items.get(url)
-                task = _DownloadTask(
-                    url, dest, self._cancel_epoch if epoch is None else epoch,
-                    (
-                        item.source_subtitle_evidence
-                        if item is not None else ()))
-                self._active[url] = task
-        self._run_download(task)
-
-    def _run_download(self, task: _DownloadTask):
-        url = task.url
-        self._set_context_state(task, '準備中')
-        try:
-            self._prep_sem.acquire()
-            try:
-                if self._context_cancelled(task):
-                    self._complete_download(task, '已取消')
-                    return
-                job = M3U8Sites.CreateSite(url, task.dest)
-                if (
-                        job is not None
-                        and hasattr(job, 'add_source_subtitle_evidence')):
-                    job.add_source_subtitle_evidence(
-                        task.source_subtitle_evidence)
-                with self._lock:
-                    if self._active.get(url) is task:
-                        task.job = job
-            finally:
-                self._prep_sem.release()
-            if self._context_cancelled(task):
-                if job is not None:
-                    try:
-                        job._cancel_job = True
-                    except Exception:
-                        pass
-                self._complete_download(task, '已取消')
-                return
-            if not job:
-                self._complete_download(task, '網址錯誤')
-                return
-            if not job.is_url_vaildate():
-                err = getattr(job, '_last_error', None)
-                if isinstance(err, MirrorsBlockedError):
-                    error = ERR_BLOCKED
-                else:
-                    error = str(err) if err else T('parse_failed_short')
-                self._complete_download(
-                    task, '封鎖/解析失敗', error=error)
-                return
-            if self._context_cancelled(task):
-                try:
-                    job._cancel_job = True
-                except Exception:
-                    pass
-                self._complete_download(task, '已取消')
-                return
-            name = job.target_name() or ''
-            self._set_context_state(task, '下載中', name=name)
-            job._progress_callback = (
-                lambda d, t, s: self._on_context_progress(task, d, t, s))
-            if self._context_cancelled(task):
-                try:
-                    job._cancel_job = True
-                except Exception:
-                    pass
-                self._complete_download(task, '已取消')
-                return
-            ok = job.start_download()
-            if ok is False and not job._cancel_job:
-                raise Exception(T('parse_failed_short'))
-            if job._cancel_job or self._context_cancelled(task):
-                self._complete_download(task, '已取消')
-                return
-            mode = normalize_subtitle_mode(self._subtitle_mode_getter())
-            if mode != 'none':
-                if self._queue_subtitle(task, mode):
-                    return
-                if self._context_cancelled(task):
-                    self._complete_download(task, '已取消')
-                    return
-            self._complete_download(task, '已下載', progress=100)
-        except Exception as exc:
-            print(f'[下載失敗] {url}\n  {exc}', flush=True)
-            if self._context_cancelled(task):
-                self._complete_download(task, '已取消')
-            elif isinstance(exc, MirrorsBlockedError):
-                self._complete_download(
-                    task, '封鎖/解析失敗', error=ERR_BLOCKED)
-            else:
-                self._complete_download(task, '未完成', error=str(exc))
-
-    def _try_next(self):
-        task = None
-        with self._lock:
-            while self._pending and len(self._active) < self._max_concurrent:
-                candidate = self._pending.pop(0)
-                if (candidate.cancelled.is_set() or
-                        candidate.epoch != self._cancel_epoch):
-                    candidate.cancelled.set()
-                    self._set_state(candidate.url, '已取消')
-                    continue
-                self._active[candidate.url] = candidate
-                task = candidate
-                break
-        if task is not None:
-            self._start_download_thread(task)
-
-    def _queue_subtitle(self, task: _DownloadTask, mode: str) -> bool:
-        with self._lock:
-            if (self._active.get(task.url) is not task or
-                    self._context_cancelled_locked(task)):
-                return False
-            task.subtitle_mode = mode
-            self._active.pop(task.url, None)
-            self._subtitle_pending.append(task)
-            self._set_state(task.url, '字幕準備中', progress=0)
-        # The video download slot is free before any subtitle work starts.
-        self._try_next()
-        self._try_next_subtitle()
-        return True
-
-    def _try_next_subtitle(self):
-        task = None
-        with self._lock:
-            if self._subtitle_active:
-                return
-            while self._subtitle_pending:
-                candidate = self._subtitle_pending.pop(0)
-                if (candidate.cancelled.is_set() or
-                        candidate.epoch != self._cancel_epoch):
-                    candidate.cancelled.set()
-                    self._set_state(candidate.url, '已取消')
-                    continue
-                self._subtitle_active[candidate.url] = candidate
-                task = candidate
-                break
-        if task is not None:
-            threading.Thread(
-                target=self._run_subtitle, args=(task,), daemon=True).start()
-
-    def _run_subtitle(self, task: _DownloadTask):
-        job = task.job
-        warning = ''
-        completion_state = '已下載'
-
-        def _subtitle_progress(stage, percent):
-            state = _SUBTITLE_STATE_BY_STAGE.get(stage)
-            if state:
-                self._set_context_state(
-                    task, state,
-                    progress=percent if percent is not None else -1)
-
-        try:
-            if self._context_cancelled(task):
-                raise SubtitleCancelled()
-            evidence = set(task.source_subtitle_evidence)
-            evidence_getter = getattr(
-                job, 'source_subtitle_evidence', None)
-            if callable(evidence_getter):
-                evidence.update(normalize_source_subtitle_evidence(
-                    evidence_getter()))
-            evidence = normalize_source_subtitle_evidence(evidence)
-            subtitle_kwargs = {
-                'progress_callback': _subtitle_progress,
-                'cancel_check': lambda: (
-                    self._context_cancelled(task) or bool(job._cancel_job)),
-            }
-            if evidence:
-                subtitle_kwargs['source_subtitle_evidence'] = evidence
-            subtitle_result = generate_subtitles(
-                job._get_video_savename(), task.subtitle_mode,
-                **subtitle_kwargs)
-            if (
-                    subtitle_result.satisfied_by_source
-                    and not subtitle_result.files):
-                completion_state = '已下載'
-                print(T('subtitle_source_chinese_skip'), flush=True)
-            elif subtitle_result.no_speech:
-                completion_state = '未偵測到日語語音'
-            elif (
-                    not subtitle_result.files
-                    and not subtitle_result.satisfied_by_source):
-                completion_state = '未完成'
-                warning = T(
-                    'subtitle_failed', error=T('subtitle_empty_result'))
-        except SubtitleCancelled:
-            task.cancelled.set()
-        except Exception as exc:
-            warning = T(
-                'subtitle_failed',
-                error=translation_failure_message(exc))
-
-        if (task.cancelled.is_set() or self._context_cancelled(task) or
-                bool(getattr(job, '_cancel_job', False))):
-            self._complete_subtitle(task, '已取消')
-        else:
-            self._complete_subtitle(
-                task, completion_state, progress=100,
-                error=warning if warning else None)
-
-    def _start_download_thread(self, task: _DownloadTask):
-        threading.Thread(
-            target=self._run_download, args=(task,), daemon=True).start()
-
-    def _url_inflight_locked(self, url: str) -> bool:
-        return (
-            url in self._active
-            or url in self._subtitle_active
-            or any(task.url == url for task in self._pending)
-            or any(task.url == url for task in self._subtitle_pending)
-        )
-
-    def _context_inflight_locked(self, task: _DownloadTask) -> bool:
-        return (
-            self._active.get(task.url) is task
-            or self._subtitle_active.get(task.url) is task
-            or any(candidate is task for candidate in self._pending)
-            or any(candidate is task for candidate in self._subtitle_pending)
-        )
-
-    def _context_cancelled_locked(self, task: _DownloadTask) -> bool:
-        return (
-            task.cancelled.is_set()
-            or task.epoch != self._cancel_epoch
-            or not self._context_inflight_locked(task)
-        )
-
-    def _context_cancelled(self, task: _DownloadTask) -> bool:
-        with self._lock:
-            return self._context_cancelled_locked(task)
-
-    def _set_context_state(self, task: _DownloadTask, state: str,
-                           name: str = '', progress: int = -1, error=None):
-        with self._lock:
-            if self._context_cancelled_locked(task):
-                return
-            self._set_state(
-                task.url, state, name=name, progress=progress, error=error)
-
-    def _complete_download(self, task: _DownloadTask, state: str,
-                           progress: int = -1, error=None):
-        with self._lock:
-            restart = self._restart_pending.get(task.url)
-            cleanup_done = (
-                restart[2]
-                if restart is not None and restart[0] is task
-                else None)
-        if cleanup_done is not None:
-            cleanup_done.wait()
-
-        with self._lock:
-            if self._active.get(task.url) is not task:
-                return
-            restart = self._restart_pending.get(task.url)
-            restart_requested = (
-                restart is not None
-                and restart[0] is task
-                and task.epoch == self._cancel_epoch
-                and task.url in self._items)
-            context_cancelled = self._context_cancelled_locked(task)
-            self._active.pop(task.url, None)
-            if restart_requested:
-                self._restart_pending.pop(task.url, None)
-                item = self._items[task.url]
-                replacement = _DownloadTask(
-                    task.url, restart[1], self._cancel_epoch,
-                    item.source_subtitle_evidence)
-                self._pending.insert(0, replacement)
-                self._set_state(
-                    task.url, '等待中', progress=0, error='')
-            else:
-                self._restart_pending.pop(task.url, None)
-                if context_cancelled and state != '已取消':
-                    state, progress, error = '已取消', -1, None
-                self._set_state(
-                    task.url, state, progress=progress, error=error)
-        self._try_next()
-
-    def _complete_subtitle(self, task: _DownloadTask, state: str,
-                           progress: int = -1, error=None):
-        with self._lock:
-            if self._subtitle_active.get(task.url) is not task:
-                return
-            if self._context_cancelled_locked(task) and state != '已取消':
-                state, progress, error = '已取消', -1, None
-            self._set_state(
-                task.url, state, progress=progress, error=error)
-            self._subtitle_active.pop(task.url, None)
-        self._try_next_subtitle()
-
-    @staticmethod
-    def _cancel_contexts(contexts, cleanup: bool = True):
-        seen = set()
-        for task in contexts:
-            if id(task) in seen:
-                continue
-            seen.add(id(task))
-            task.cancelled.set()
-            job = task.job
-            if not job or not hasattr(job, 'cancel_download'):
-                continue
-            try:
-                job.cancel_download(cleanup=cleanup)
-            except TypeError:
-                try:
-                    job.cancel_download()
-                except Exception:
-                    pass
-            except Exception:
-                pass
-            if cleanup and hasattr(job, 'cleanup_temp'):
-                try:
-                    job.cleanup_temp()
-                except Exception:
-                    pass
-
-    def _set_state(self, url: str, state: str, name: str = '', progress: int = -1, error=None):
-        with self._lock:
-            item = self._items.get(url)
-            if item:
-                item.state = state
-                if name:
-                    item.name = name
-                if progress >= 0:
-                    item.progress = progress
-                if error is not None:
-                    item.error = error
-                elif state not in ('未完成', '封鎖/解析失敗'):
-                    item.error = ''
-                if state != '下載中':
-                    item.speed = ''
-
-    def _on_progress(self, url: str, done: int, total: int, speed_bps: float):
-        if total <= 0:
-            return
-        pct = int(done * 100 / total)
-        spd = (f'{speed_bps / 1024:.0f} KB/s' if speed_bps < 1024 * 1024
-               else f'{speed_bps / 1024 / 1024:.1f} MB/s')
-        with self._lock:
-            item = self._items.get(url)
-            if item:
-                item.progress = pct
-                item.speed = spd
-
-    def _on_context_progress(self, task: _DownloadTask, done: int,
-                             total: int, speed_bps: float):
-        with self._lock:
-            if (self._active.get(task.url) is not task or
-                    self._context_cancelled_locked(task)):
-                return
-            self._on_progress(task.url, done, total, speed_bps)
-
-    def save_csv(self, path: str):
-        with self._lock:
-            items = list(self._items.values())
-        # Python 3.7+ dict insertion order is used as the recency proxy for
-        # capped terminal history; resumable items are never dropped.
-        items = _select_persist(items, MAX_PERSIST_ROWS)
-        folder = os.path.dirname(path)
-        if folder:
-            os.makedirs(folder, exist_ok=True)
-        tmp = path + '.tmp'
-        with open(tmp, 'w', encoding='utf-8', newline='') as f:
-            w = csv.writer(f)
-            w.writerow([
-                '狀態', '名稱', '進度', '速度', '網址', '目標',
-                '字幕來源證據',
-            ])
-            for item in items:
-                w.writerow([item.state, item.name, f'{item.progress}%',
-                            item.speed, item.url, item.dest,
-                            '|'.join(item.source_subtitle_evidence)])
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-
-    def load_csv(self, path: str):
-        try:
-            if not os.path.exists(path):
-                return
-            with open(path, 'r', encoding='utf-8') as f:
-                for idx, row in enumerate(csv.DictReader(f)):
-                    if idx >= HARD_LOAD_LIMIT:
-                        break
-                    url = row.get('網址', '')
-                    if url:
-                        state = row.get('狀態', '')
-                        if state in (
-                                '下載中', '準備中', '等待中',
-                                '字幕準備中', '字幕辨識中', '字幕翻譯中'):
-                            state = '未完成'
-                        item = self.add_item(
-                            url, row.get('名稱', ''), state,
-                            row.get('目標', ''),
-                            row.get('字幕來源證據', ''))
-                        progress = (row.get('進度', '') or '').rstrip('%')
-                        try:
-                            item.progress = int(float(progress))
-                        except (TypeError, ValueError):
-                            pass
-                        item.speed = row.get('速度', '') or ''
-            # Keep load memory bounded after the safety read limit. Python 3.7+
-            # dict insertion order is the recency proxy for terminal items.
-            kept = _select_persist(self.get_items(), MAX_PERSIST_ROWS)
-            keep_urls = {item.url for item in kept}
-            with self._lock:
-                for url in list(self._items.keys()):
-                    if url not in keep_urls:
-                        self._items.pop(url, None)
-        except (OSError, UnicodeDecodeError, csv.Error):
-            try:
-                os.replace(path, path + '.bak')
-            except Exception:
-                pass
-
-    @property
-    def active_count(self) -> int:
-        with self._lock:
-            return len(self._active)
-
-    @property
-    def pending_count(self) -> int:
-        with self._lock:
-            return len(self._pending)
-
-    @property
-    def subtitle_active_count(self) -> int:
-        with self._lock:
-            return len(self._subtitle_active)
-
-    @property
-    def subtitle_pending_count(self) -> int:
-        with self._lock:
-            return len(self._subtitle_pending)
-
+from uav_downloader.core.task_queue import (
+    DownloadItem, DownloadManager, _DownloadTask,
+    _visible_window, _select_persist, _download_row_action,
+    DEFAULT_CONCURRENT, MAX_CONCURRENT, MAX_PERSIST_ROWS, HARD_LOAD_LIMIT,
+    ERR_BLOCKED,
+)
 
 # ── Browse helper ────────────────────────────────────────────────────
 def fetch_page_data(browser_cls, url: str) -> dict:
@@ -809,104 +109,9 @@ def fetch_page_data(browser_cls, url: str) -> dict:
 
 
 # ── Thumbnail loader ────────────────────────────────────────────────
-_thumb_session: Optional[requests.Session] = None
-_thumb_lock = threading.Lock()
-_thumb_cache: dict = {}   # url -> PIL.Image (raw, not CTkImage; Tk root needed)
-_thumb_cache_lock = threading.Lock()   # guards _thumb_cache mutation across the 4 worker threads
-_THUMB_SIZE = (300, 169)  # readable 16:9 cards at the default three-column layout
-
-
-def _get_thumb_session() -> requests.Session:
-    global _thumb_session
-    if _thumb_session is None:
-        with _thumb_lock:
-            if _thumb_session is None:
-                s = requests.Session()
-                s.mount('http://', requests.adapters.HTTPAdapter(pool_connections=8,
-                                                                 pool_maxsize=32))
-                s.mount('https://', SharedSSLAdapter(pool_connections=8,
-                                                     pool_maxsize=32))
-                _thumb_session = s
-    return _thumb_session
-
-
-def _thumbnail_request_context(url: str, site_key: str = ''):
-    """Build thumbnail headers and a domain-scoped SupJav clearance jar."""
-    request_headers = dict(headers)
-    cookies = None
-    try:
-        parsed = urlsplit(str(url or ''))
-        host = (parsed.hostname or '').lower().rstrip('.')
-    except (TypeError, ValueError):
-        return request_headers, cookies
-
-    trusted_supjav = (
-        str(site_key or '').lower() == 'supjav'
-        and parsed.scheme.lower() == 'https'
-        and host in {'supjav.com', 'www.supjav.com', 'img.supjav.com'}
-    )
-    if not trusted_supjav:
-        return request_headers, cookies
-
-    request_headers['Referer'] = 'https://supjav.com/'
-    override = config.get_cf_override('supjav.com') or {}
-    if override.get('ua'):
-        request_headers['User-Agent'] = override['ua']
-    if override.get('cookie'):
-        cookies = requests.cookies.RequestsCookieJar()
-        cookies.set(
-            'cf_clearance', override['cookie'], domain='.supjav.com',
-            path='/', secure=True)
-    return request_headers, cookies
-
-
-def _fetch_thumbnail(url: str, site_key: str = '') -> Optional[Image.Image]:
-    """Download and decode a thumbnail; cached per-URL."""
-    if not url:
-        return None
-    cached = _thumb_cache.get(url)
-    if cached is not None:
-        return cached
-    request_headers, cookies = _thumbnail_request_context(url, site_key)
-    attempts = [(request_headers, cookies)]
-    if request_headers != headers or cookies is not None:
-        # A saved browser context can expire.  Match the listing fetcher's
-        # behavior by trying one ordinary request before declaring failure.
-        attempts.append((dict(headers), None))
-
-    for attempt_headers, attempt_cookies in attempts:
-        request_kwargs = {
-            'headers': attempt_headers,
-            'timeout': 12,
-            **config.proxy_request_kwargs(),
-        }
-        if attempt_cookies is not None:
-            request_kwargs['cookies'] = attempt_cookies
-        response = None
-        try:
-            response = _get_thumb_session().get(url, **request_kwargs)
-            if response.status_code != 200:
-                continue
-            img = Image.open(io.BytesIO(response.content)).convert('RGB')
-            img.thumbnail(_THUMB_SIZE, Image.LANCZOS)
-        except Exception:
-            continue
-        finally:
-            if response is not None:
-                try:
-                    response.close()
-                except Exception:
-                    pass
-        with _thumb_cache_lock:
-            _thumb_cache[url] = img
-            # Limit cache growth — under the lock so a concurrent insert can't resize the
-            # dict mid-iteration (RuntimeError: dictionary changed size during iteration).
-            if len(_thumb_cache) > 200:
-                for k in list(_thumb_cache.keys())[:40]:
-                    _thumb_cache.pop(k, None)
-        return img
-    return None
-
+from uav_downloader.core.thumbnails import (
+    _fetch_thumbnail, _thumbnail_request_context, _get_thumb_session, _THUMB_SIZE,
+)
 
 # ── Main App ─────────────────────────────────────────────────────────
 class ModernApp(ctk.CTk):
@@ -934,6 +139,7 @@ class ModernApp(ctk.CTk):
         self._dest = dest
         self._url_input = url
         self._is_closing = False
+        self._ui_queue = queue.SimpleQueue()
         self._rebuilding = False
 
         # Browse state
@@ -954,6 +160,9 @@ class ModernApp(ctk.CTk):
         self._grid_gen: int = 0  # bumps on each page refresh so stale thumbs are dropped
         self._grid_columns = browse_columns_for_width(1280)
         self._resize_after_id = None
+        self._last_window_size = None
+        self._grid_viewport_width = None
+        self._applied_grid_columns = 0
         self._page_req: int = 0
         self._build_gen: int = 0
         self._active_tab_idx: int = 0
@@ -995,6 +204,7 @@ class ModernApp(ctk.CTk):
                 except Exception:
                     pass
         self._dlmgr.load_csv(CSV_PATH)
+        self._queue_writer = QueueSnapshotWriter(CSV_PATH)
 
         from uav_downloader.sites.base import set_resolution_pref
         set_resolution_pref(config.get_resolution_pref())
@@ -1008,8 +218,8 @@ class ModernApp(ctk.CTk):
         self._clp_text = ''
         self._clipboard_poll()
 
-        # Tk rejects worker-thread ``after`` calls before mainloop starts.  Defer
-        # every worker that can complete quickly until the event loop is active.
+        # Workers only enqueue callbacks; Tk scheduling stays on the main thread.
+        self.after(20, self._drain_ui_queue)
         self.after_idle(self._start_initial_background_tasks)
         if self._needs_lang_prompt:
             self.after(250, self._first_run_language_prompt)
@@ -1099,20 +309,30 @@ class ModernApp(ctk.CTk):
         if gen is not None and gen != self._build_gen:
             return
 
-        def _run():
-            if self._is_closing:
-                return
-            if gen is not None and gen != self._build_gen:
-                return
-            try:
-                fn()
-            except tk.TclError:
-                pass
+        self._ui_queue.put((fn, gen))
 
+    def _drain_ui_queue(self):
+        if self._is_closing:
+            return
+        started = time.monotonic()
         try:
-            self.after(0, _run)
-        except tk.TclError:
-            pass
+            for _ in range(32):
+                try:
+                    fn, gen = self._ui_queue.get_nowait()
+                except queue.Empty:
+                    break
+                if self._is_closing:
+                    break
+                if gen is None or gen == self._build_gen:
+                    try:
+                        fn()
+                    except tk.TclError:
+                        pass
+                if time.monotonic() - started >= .008:
+                    break
+        finally:
+            if not self._is_closing:
+                self.after(20, self._drain_ui_queue)
 
     def _short_update_note(self, info):
         notes = (info or {}).get('notes') or ''
@@ -1371,21 +591,27 @@ class ModernApp(ctk.CTk):
     def _on_root_resize(self, event):
         if event.widget is not self or self._is_closing:
             return
-        try:
-            logical_width = event.width / max(self._get_window_scaling(), 1.0)
-        except Exception:
-            logical_width = event.width
-        columns = browse_columns_for_width(logical_width)
-        if columns == self._grid_columns:
+        size = window_size(self, event)
+        if size == self._last_window_size:
             return
-        self._grid_columns = columns
-        if self._resize_after_id is not None:
-            try:
-                self.after_cancel(self._resize_after_id)
-            except tk.TclError:
-                pass
+        self._last_window_size = size
+        self._grid_columns = browse_columns_for_width(size[0])
+        self._schedule_grid_layout()
+
+    def _on_grid_resize(self, event):
+        # The scroll viewport can change after the root event or tab switch.
+        if self._is_closing or event.width == self._grid_viewport_width:
+            return
+        self._grid_viewport_width = event.width
+        self._schedule_grid_layout()
+
+    def _schedule_grid_layout(self):
+        # One bounded, trailing update uses the latest dimensions even during
+        # a continuous drag. Do not repeatedly cancel and starve the last frame.
+        if self._resize_after_id is not None or self._is_closing:
+            return
         try:
-            self._resize_after_id = self.after(180, self._apply_responsive_grid)
+            self._resize_after_id = self.after(80, self._apply_responsive_grid)
         except tk.TclError:
             self._resize_after_id = None
 
@@ -1394,7 +620,54 @@ class ModernApp(ctk.CTk):
         if (self._is_closing or not self._videos or
                 getattr(self, '_grid_scroll', None) is None):
             return
-        self._refresh_grid()
+        self._layout_cards(preserve_scroll=True)
+
+    def _layout_cards(self, preserve_scroll=False):
+        columns = max(2, self._grid_columns)
+        canvas = getattr(self._grid_scroll, '_parent_canvas', None)
+        top = canvas.yview()[0] if canvas and preserve_scroll else None
+        old_columns = getattr(self, '_applied_grid_columns', 0)
+        if columns != old_columns:
+            for column in range(max(4, columns, old_columns)):
+                self._grid_scroll.grid_columnconfigure(
+                    column, weight=1 if column < columns else 0,
+                    uniform='cards' if column < columns else '', minsize=0)
+        width = self._grid_scroll.winfo_width() / max(
+            self._grid_scroll._get_widget_scaling(), 0.01)
+        if width <= 1:
+            width = self.winfo_width() / max(self._get_window_scaling(), 0.01) - 220
+        card_width = max(120, int(width / columns) - 28)
+        thumb_width = min(_THUMB_SIZE[0], max(80, card_width - 24))
+        for index, widgets in enumerate(self._card_widgets.values()):
+            if columns != old_columns:
+                widgets['card'].grid_configure(
+                    row=index // columns, column=index % columns,
+                    padx=14, pady=14, sticky='nsew')
+            wrap = max(60, card_width - 24 - widgets['badge_width'])
+            if widgets.get('wrap') != wrap:
+                widgets['title_lbl'].configure(wraplength=wrap)
+                widgets['wrap'] = wrap
+            bounds = (thumb_width, _THUMB_SIZE[1])
+            label = widgets['thumb_lbl']
+            img = getattr(label, '_ctk_img_ref', None)
+            if img is not None:
+                size = fit_image_size(img.cget('light_image').size, bounds)
+                if img.cget('size') != size:
+                    img.configure(size=size)
+            label._thumb_bounds = bounds
+        self._applied_grid_columns = columns
+        if top is not None:
+            gen = self._grid_gen
+
+            def restore_scroll():
+                if not self._is_closing and gen == self._grid_gen:
+                    try:
+                        canvas.configure(scrollregion=canvas.bbox('all'))
+                        canvas.yview_moveto(top)
+                    except tk.TclError:
+                        pass
+
+            self.after_idle(restore_scroll)
 
     def _current_tab_index(self):
         return self._active_tab_idx
@@ -1419,6 +692,8 @@ class ModernApp(ctk.CTk):
             except tk.TclError:
                 pass
         self._active_tab_idx = self._tab_keys.index(key)
+        if key == 'download':
+            self.after_idle(lambda: self._refresh_downloads(schedule=False))
 
     def _speed_values(self):
         return [T('unlimited'), '1 MB/s', '2 MB/s', '5 MB/s',
@@ -1819,7 +1094,7 @@ class ModernApp(ctk.CTk):
         content.pack(fill='both', expand=True)
 
         # Sidebar
-        self._sidebar = ctk.CTkScrollableFrame(
+        self._sidebar = ScrollableFrame(
             content, width=176, fg_color=BG_SIDEBAR,
             corner_radius=0, scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER_HOVER)
@@ -1829,11 +1104,12 @@ class ModernApp(ctk.CTk):
         grid_area = ctk.CTkFrame(content, fg_color=BG_DARK, corner_radius=0)
         grid_area.pack(side='left', fill='both', expand=True)
 
-        self._grid_scroll = ctk.CTkScrollableFrame(
+        self._grid_scroll = ScrollableFrame(
             grid_area, fg_color=BG_DARK, corner_radius=0,
             scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER_HOVER)
         self._grid_scroll.pack(fill='both', expand=True)
+        self._grid_scroll.bind('<Configure>', self._on_grid_resize, add='+')
 
         # ── Navigation bar ──────────────────────────────────────────
         nav = ctk.CTkFrame(tab, fg_color=BG_HEADER, corner_radius=0, height=44)
@@ -1980,7 +1256,7 @@ class ModernApp(ctk.CTk):
         ctk.CTkFrame(tab, height=1, fg_color=BORDER, corner_radius=0).pack(fill='x')
 
         # ── Download list ───────────────────────────────────────────
-        self._dl_scroll = ctk.CTkScrollableFrame(
+        self._dl_scroll = ScrollableFrame(
             tab, fg_color=BG_DARK, corner_radius=0,
             scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER_HOVER)
@@ -2038,7 +1314,7 @@ class ModernApp(ctk.CTk):
     def _build_settings_tab(self):
         tab = self._tab_frames['settings']
 
-        outer = ctk.CTkScrollableFrame(
+        outer = ScrollableFrame(
             tab, fg_color=BG_DARK, corner_radius=0,
             scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER_HOVER)
@@ -2633,6 +1909,7 @@ class ModernApp(ctk.CTk):
         except (AttributeError, tk.TclError):
             return
         self._card_widgets = {}
+        self._applied_grid_columns = 0
         self._grid_gen += 1
         gen = self._grid_gen
         build_gen = self._build_gen
@@ -2647,32 +1924,18 @@ class ModernApp(ctk.CTk):
                          font=(ui_font(), 14)).pack(pady=40)
             return
 
-        # Responsive card density: 2 compact / 3 default / 4 wide.
-        columns = max(2, self._grid_columns)
-        try:
-            logical_width = self.winfo_width() / max(self._get_window_scaling(), 1.0)
-        except Exception:
-            logical_width = self.winfo_width()
-        estimated_card_width = max(
-            240, int((max(logical_width, 980) - 240) / columns) - 24)
-        title_wrap = max(180, min(330, estimated_card_width - 34))
-        row_frame = None
-        for i, v in enumerate(self._videos):
-            if i % columns == 0:
-                row_frame = ctk.CTkFrame(self._grid_scroll, fg_color='transparent')
-                row_frame.pack(fill='x', padx=14, pady=7)
-
+        for v in self._videos:
             url = v.get('url', '')
             title = v.get('title', '')
             dur = v.get('duration', '')
             thumb_url = v.get('thumbnail', '')
             is_sel = url in self._selected_urls
 
-            card = ctk.CTkFrame(row_frame, fg_color=ACCENT_DIM if is_sel else BG_CARD,
+            card = ctk.CTkFrame(self._grid_scroll, width=1,
+                                fg_color=ACCENT_DIM if is_sel else BG_CARD,
                                 corner_radius=CARD_RADIUS,
                                 border_width=2 if is_sel else 1,
                                 border_color=ACCENT if is_sel else BORDER_CARD)
-            card.pack(side='left', padx=7, pady=7, fill='x', expand=True)
 
             # Thumbnail placeholder (16:9)
             thumb_holder = ctk.CTkFrame(card, fg_color=BG_SIDEBAR,
@@ -2699,7 +1962,7 @@ class ModernApp(ctk.CTk):
             title_row = ctk.CTkFrame(card, fg_color='transparent')
             title_row.pack(fill='x', padx=12, pady=(10, 5))
             version_badge = self._video_version_badge(url, title)
-            wrap = title_wrap - 44 if version_badge else title_wrap
+            wrap = 180
             if version_badge:
                 badge_text, badge_color = version_badge
                 ctk.CTkLabel(title_row, text=badge_text,
@@ -2707,10 +1970,10 @@ class ModernApp(ctk.CTk):
                              corner_radius=4, width=34, height=18,
                              font=(ui_font(), 9, 'bold')).pack(
                     side='left', padx=(0, 6), anchor='n')
-            ctk.CTkLabel(title_row, text=title_text, text_color=TEXT_PRI,
-                         font=(ui_font(), 11),
-                         wraplength=wrap, justify='left').pack(
-                side='left', fill='x', expand=True, anchor='w')
+            title_lbl = ctk.CTkLabel(
+                title_row, text=title_text, text_color=TEXT_PRI, width=1,
+                font=(ui_font(), 11), wraplength=wrap, justify='left')
+            title_lbl.pack(side='left', fill='x', expand=True, anchor='w')
 
             # Bottom row
             bottom = ctk.CTkFrame(card, fg_color='transparent')
@@ -2730,7 +1993,10 @@ class ModernApp(ctk.CTk):
             )
             sel_btn.pack(side='right')
 
-            self._card_widgets[url] = {'card': card, 'sel_btn': sel_btn}
+            self._card_widgets[url] = {
+                'card': card, 'sel_btn': sel_btn, 'title_lbl': title_lbl,
+                'thumb_lbl': thumb_lbl, 'badge_width': 44 if version_badge else 0,
+            }
 
             # Clickable card
             def _bind_click(widget, video_url=url):
@@ -2747,10 +2013,12 @@ class ModernApp(ctk.CTk):
             else:
                 thumb_lbl.configure(text=T('no_thumbnail'))
 
+        self._layout_cards()
+
     def _load_thumb_async(self, thumb_url: str, label: ctk.CTkLabel,
                           gen: int, build_gen: int, site_key: str = ''):
         """Fetch thumbnail in a background thread; marshal result back to the
-        main thread via .after() so Tk widget updates stay thread-safe.
+        main thread via the UI queue so workers never call Tk.
         The gen counter prevents stale thumbs from polluting a newer page."""
         def _worker():
             if self._is_closing or gen != self._grid_gen or build_gen != self._build_gen:
@@ -2775,13 +2043,17 @@ class ModernApp(ctk.CTk):
                 try:
                     if not label.winfo_exists():
                         return
-                    ctk_img = ctk.CTkImage(light_image=img, dark_image=img,
-                                            size=img.size)
+                    ctk_img = ctk.CTkImage(
+                        light_image=img, dark_image=img,
+                        size=fit_image_size(
+                            img.size, getattr(label, '_thumb_bounds', img.size)))
                     label.configure(image=ctk_img, text='')
                     # Keep a reference on the widget so GC doesn't reclaim it
                     label._ctk_img_ref = ctk_img
-                except Exception:
-                    pass
+                except tk.TclError:
+                    pass  # A language/page change may have destroyed this label.
+                except Exception as error:
+                    print(f'[thumbnail display failed] {error}', flush=True)
             self._ui(_apply, gen=build_gen)
         try:
             self._thumb_executor.submit(_worker)
@@ -3079,7 +2351,7 @@ class ModernApp(ctk.CTk):
             border_color=BORDER, border_width=1, text_color=TEXT_PRI,
             font=(ui_font(), 10)).pack(side='right')
 
-        tag_scroll = ctk.CTkScrollableFrame(
+        tag_scroll = ScrollableFrame(
             tags_card, fg_color='transparent', corner_radius=0,
             scrollbar_button_color=BORDER,
             scrollbar_button_hover_color=BORDER_HOVER)
@@ -3548,10 +2820,7 @@ class ModernApp(ctk.CTk):
         self._dlmgr.clear_all()
         self._dl_gen += 1
         self._last_download_save_sig = None
-        try:
-            self._dlmgr.save_csv(CSV_PATH)
-        except Exception as e:
-            print(f'[clear queue save failed] {e}', flush=True)
+        self._save_queue_async()
         self._refresh_downloads(schedule=False)
 
     def _on_cf_host_change(self, host):
@@ -3735,15 +3004,8 @@ class ModernApp(ctk.CTk):
         self._dlmgr.clear_all()
         self._dl_gen += 1
         self._last_download_save_sig = None
-        try:
-            self._dlmgr.save_csv(CSV_PATH)
-            if getattr(self, '_status_lbl', None) is not None:
-                self._status_lbl.configure(text=T('clear_saved_queue_done'))
-            messagebox.showinfo(T('clear_saved_queue'), T('clear_saved_queue_done'))
-        except Exception as e:
-            messagebox.showerror(T('clear_saved_queue_failed'), str(e))
-        finally:
-            self._refresh_downloads(schedule=False)
+        self._save_queue_async(notify=True)
+        self._refresh_downloads(schedule=False)
 
     # ── Download list refresh (incremental — no destroy/rebuild storm) ──
     _STATE_COLORS = {
@@ -3785,6 +3047,8 @@ class ModernApp(ctk.CTk):
             self._dl_footer_lbl = None
 
     def _build_visible_rows(self, visible: list[DownloadItem]) -> bool:
+        if self._active_tab_idx != 1:
+            return False
         built = 0
         more_to_build = False
         for item in visible:
@@ -3816,6 +3080,7 @@ class ModernApp(ctk.CTk):
     def _drain_dl_rows(self, gen: int):
         self._dl_drain_id = None
         if (self._is_closing or self._rebuilding or gen != self._dl_gen
+                or self._active_tab_idx != 1
                 or getattr(self, '_dl_scroll', None) is None):
             return
         try:
@@ -3909,7 +3174,8 @@ class ModernApp(ctk.CTk):
                 if i.state in {'已下載', '未偵測到日語語音'})
             if done:
                 parts.append(f'{state_label("已下載")} {done}')
-            self._status_lbl.configure(text='  |  '.join(parts) if parts else T('status_ready'))
+            configure_changed(self._status_lbl,
+                              text='  |  '.join(parts) if parts else T('status_ready'))
             self._autosave_downloads(items)
         except Exception as e:
             print(f'[download refresh failed] {e}', flush=True)
@@ -3925,17 +3191,36 @@ class ModernApp(ctk.CTk):
         if self._download_autosave_ticks < 10:
             return
         self._download_autosave_ticks = 0
-        sig = tuple((
-            i.url, i.name, i.state, i.progress, i.dest,
-            i.source_subtitle_evidence,
-        ) for i in items)
+        sig = self._dlmgr.snapshot_csv()
         if sig == self._last_download_save_sig:
             return
-        try:
-            self._dlmgr.save_csv(CSV_PATH)
-            self._last_download_save_sig = sig
-        except Exception:
-            pass
+        self._save_queue_async(snapshot=sig)
+
+    def _save_queue_async(self, snapshot=None, notify=False):
+        snapshot = self._dlmgr.snapshot_csv() if snapshot is None else snapshot
+        future = self._queue_writer.submit(snapshot)
+        self._last_download_save_sig = snapshot
+
+        def check():
+            if self._is_closing:
+                return
+            if not future.done():
+                self.after(100, check)
+                return
+            try:
+                published = future.result()
+            except Exception as error:
+                # A later successful revision must not be invalidated by an
+                # earlier failure. Failed current snapshots are retried later.
+                if self._last_download_save_sig == snapshot:
+                    self._last_download_save_sig = None
+                    messagebox.showerror(T('queue_save_failed'), str(error))
+                return
+            if published and notify:
+                messagebox.showinfo(T('clear_saved_queue'), T('clear_saved_queue_done'))
+
+        self.after(100, check)
+        return future
 
     def _build_dl_row(self, item: DownloadItem) -> dict:
         """Build one download row once; return widget handles for in-place updates."""
@@ -4165,7 +3450,12 @@ class ModernApp(ctk.CTk):
 
     # ── Close ────────────────────────────────────────────────────────
     def _on_close(self):
+        if self._is_closing:
+            return
         self._is_closing = True
+        # Keep the event loop alive for the final disk result, while preventing
+        # new UI actions from adding work after the final snapshot was taken.
+        self.withdraw()
         if self._dl_drain_id:
             try:
                 self.after_cancel(self._dl_drain_id)
@@ -4176,17 +3466,40 @@ class ModernApp(ctk.CTk):
             self._thumb_executor.shutdown(wait=False, cancel_futures=True)
         except Exception:
             pass
-        try:
-            with self._dlmgr._lock:
-                for item in self._dlmgr._items.values():
-                    if item.state in ('準備中', '下載中', '等待中'):
-                        item.state = '未完成'
-                        item.speed = ''
-                self._dlmgr.save_csv(CSV_PATH)
-        except Exception:
-            pass
+        with self._dlmgr._lock:
+            for item in self._dlmgr._items.values():
+                if item.state in ('準備中', '下載中', '等待中'):
+                    item.state = '未完成'
+                    item.speed = ''
+            self._close_snapshot = self._dlmgr.snapshot_csv()
+        final_save = self._queue_writer.submit(self._close_snapshot)
         self._dlmgr.cancel_all(cleanup=False)
-        self.destroy()
+        self._poll_close_save(final_save, time.monotonic() + 10)
+
+    def _poll_close_save(self, future, deadline):
+        error = None
+        if future.done():
+            try:
+                if future.result():
+                    self._queue_writer.close()
+                    self.destroy()
+                    return
+                error = T('queue_save_pending')
+            except Exception as exc:
+                error = str(exc)
+        elif time.monotonic() >= deadline:
+            error = T('queue_save_pending')
+        if error is not None:
+            if messagebox.askretrycancel(
+                    T('queue_save_failed'), T('queue_save_close_failed', error=error)):
+                if future.done():
+                    future = self._queue_writer.submit(self._close_snapshot)
+                deadline = time.monotonic() + 10
+            else:
+                self._queue_writer.close(discard=True)
+                self.destroy()
+                return
+        self.after(100, lambda: self._poll_close_save(future, deadline))
 
 
 def gui_modern_main(url: str = '', dest: str = 'download', lang: str = 'en'):

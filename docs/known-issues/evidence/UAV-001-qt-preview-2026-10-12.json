@@ -1,0 +1,12 @@
+{
+  "artifact": "dist/qt-preview/UAV_Qt_Preview.exe",
+  "bytes": 252663748,
+  "sha256": "b2293ab7de7f491f5ccff54e8eca5d62dcdf77cb361eb993b9da7c8c190c0e78",
+  "python": "3.12.10",
+  "pyinstaller": "6.13.0",
+  "pyside": "6.10.2",
+  "exit_code": 0,
+  "smoke_report": {"ready": true, "errors": []},
+  "scope": "Isolated profile and queue; QML startup, preferences load, queue save, clean shutdown. No real network/media/subtitle validation.",
+  "release_status": "Migration preview only; UAV-001 remains IN_PROGRESS."
+}

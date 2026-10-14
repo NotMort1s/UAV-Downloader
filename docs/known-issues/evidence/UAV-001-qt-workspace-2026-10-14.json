@@ -1,0 +1,210 @@
+{
+  "date": "2026-10-14",
+  "tests": {
+    "passed": 698,
+    "seconds": 10.2
+  },
+  "cases": {
+    "en": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 3,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 30.81,
+      "heartbeat_p95_ms": 14.22,
+      "page_heartbeat_p95_ms": {
+        "0": 17.22,
+        "1": 14.22,
+        "2": 11.61,
+        "3": 12.21
+      },
+      "action_max_ms": 20.87,
+      "poll_max_ms": 14.09,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": true,
+      "language": "en",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "zh": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 3,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 30.38,
+      "heartbeat_p95_ms": 14.69,
+      "page_heartbeat_p95_ms": {
+        "0": 20.12,
+        "1": 19.98,
+        "2": 11.91,
+        "3": 12.48
+      },
+      "action_max_ms": 21.18,
+      "poll_max_ms": 12.66,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": true,
+      "language": "zh",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "zh-Hans": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 3,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 35.94,
+      "heartbeat_p95_ms": 15.84,
+      "page_heartbeat_p95_ms": {
+        "0": 16.52,
+        "1": 19.98,
+        "2": 12.03,
+        "3": 12.7
+      },
+      "action_max_ms": 22.88,
+      "poll_max_ms": 12.43,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": true,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "ja": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 3,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 31.19,
+      "heartbeat_p95_ms": 16.22,
+      "page_heartbeat_p95_ms": {
+        "0": 19.48,
+        "1": 17.56,
+        "2": 13.84,
+        "3": 11.81
+      },
+      "action_max_ms": 22.53,
+      "poll_max_ms": 4.69,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": true,
+      "language": "ja",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    }
+  },
+  "scope": "Offline GUI integration; fake site responses/media jobs, real services and state persistence. Programmatic combined geometry; no physical tearing verification.",
+  "final_workspace": {
+    "states": [
+      "未完成",
+      "已下載"
+    ],
+    "attempts": 3,
+    "phase": 3,
+    "errors": [],
+    "restored": "已下載",
+    "restored_count": 1000,
+    "stress_steps": 261,
+    "graphics_api": "GraphicsApi.Direct3D11",
+    "screenshots": [],
+    "heartbeat_max_ms": 42.52,
+    "heartbeat_p95_ms": 21.79,
+    "page_heartbeat_p95_ms": {
+      "0": 22.14,
+      "1": 17.81,
+      "2": 17.34,
+      "3": 19.02
+    },
+    "action_max_ms": 25.23,
+    "poll_max_ms": 15.24,
+    "stalls": [],
+    "render_loop": "default",
+    "python": "3.12.10",
+    "device_pixel_ratio": 2.0,
+    "capture_enabled": false,
+    "small_window": false,
+    "language": "zh-Hans",
+    "watcher": {
+      "seen_records": 1,
+      "first_run_done": true
+    },
+    "cloudflare": {
+      "cookie_saved_updated_cleared": true,
+      "raw_cookie_exposed": false
+    },
+    "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+  }
+}

@@ -653,19 +653,24 @@ def load_cf_overrides():
         CF_OVERRIDES = parsed
 
 
+def _write_cf_snapshot(snapshot):
+    """Atomic disk publish; callers choose whether failures are recoverable."""
+    path = _cf_store_path()
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    tmp = path + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(snapshot, f, ensure_ascii=False, indent=2, sort_keys=True)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
 def save_cf_overrides():
     try:
-        path = _cf_store_path()
-        folder = os.path.dirname(path)
-        os.makedirs(folder, exist_ok=True)
         with _cf_lock:
             snapshot = dict(CF_OVERRIDES)
-        tmp = path + '.tmp'
-        with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(snapshot, f, ensure_ascii=False, indent=2, sort_keys=True)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
+        _write_cf_snapshot(snapshot)
     except Exception:
         pass
 

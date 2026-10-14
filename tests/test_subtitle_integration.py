@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from uav_downloader.apps import browse as gui_modern
-from uav_downloader.apps import watch as jable_smalltool
+from uav_downloader.core import task_queue as gui_modern
+from uav_downloader.core import watcher as jable_smalltool
 from uav_downloader import core, subtitles
 from uav_downloader.core import bootstrap
 from uav_downloader.i18n import locales

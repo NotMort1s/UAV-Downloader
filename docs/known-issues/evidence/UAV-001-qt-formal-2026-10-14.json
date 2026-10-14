@@ -1,0 +1,2364 @@
+{
+  "schema": 1,
+  "issue": "UAV-001",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-14",
+  "base_commit": "f7332e8639e81af4a3e6efa990887abfd21c3a98",
+  "source_state": "uncommitted worktree",
+  "tests": {
+    "passed": 727,
+    "summary": "727 passed in 8.81s"
+  },
+  "assets": [
+    {
+      "artifact": "UAV_Browser.exe",
+      "bytes": 148940454,
+      "sha256": "6adea1f89c57f070c49548f25b86cad16f5641b42ee4aae149743f91ff26bad6"
+    },
+    {
+      "artifact": "UAV_Watcher.exe",
+      "bytes": 148938579,
+      "sha256": "a40fe94ad4dd90812a5f0fa8e2efa397bf98bfaf335ac15c1acddea6cc9c7f2f"
+    },
+    {
+      "artifact": "UAV_Watcher_portable.zip",
+      "bytes": 153831155,
+      "sha256": "b2957cf50b0a59b56ab5cacfaf59ca10f4cb1e67ace17d2cd1839c94c5500869"
+    }
+  ],
+  "executable_checks": [
+    {
+      "artifact": "UAV_Browser.exe",
+      "bytes": 148940454,
+      "sha256": "6adea1f89c57f070c49548f25b86cad16f5641b42ee4aae149743f91ff26bad6",
+      "cases": [
+        {
+          "profile_language": "en",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "browser",
+            "title": "UAV Browser",
+            "initial_tab": 1,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "en",
+            "watcher_enabled": false,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 6.0
+        },
+        {
+          "profile_language": "zh",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "browser",
+            "title": "UAV Browser",
+            "initial_tab": 1,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "zh",
+            "watcher_enabled": false,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 5.84
+        },
+        {
+          "profile_language": "zh-Hans",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "browser",
+            "title": "UAV Browser",
+            "initial_tab": 1,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "zh-Hans",
+            "watcher_enabled": false,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 5.94
+        },
+        {
+          "profile_language": "ja",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "browser",
+            "title": "UAV Browser",
+            "initial_tab": 1,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "ja",
+            "watcher_enabled": false,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 6.08
+        }
+      ],
+      "subtitle": {
+        "exit_code": 0,
+        "diagnostic": {
+          "actual_engine": "whisper",
+          "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+          "actual_runtime_version": "v1.9.1",
+          "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+          "audio_duration_ms": 21491,
+          "cue_count": 4,
+          "fallback_used": false,
+          "first_cue_start_ms": 0,
+          "frozen": true,
+          "kind": "uav_whisper_diagnostic",
+          "last_cue_end_ms": 21200,
+          "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+          "no_speech": false,
+          "profile": "fast",
+          "real_time_factor": 0.0802,
+          "runtime_version": "v1.9.1",
+          "schema": 1,
+          "timing_monotonic": true,
+          "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+          "transcript_characters": 251,
+          "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+          "wall_milliseconds": 1723
+        },
+        "scope": "Actual frozen fast-profile ASR on synthetic speech; no GUI or transcript-quality measurement."
+      },
+      "scope": "Isolated four-language QML startup/save/shutdown; optional actual frozen ASR is reported separately; no real-site media test.",
+      "expected_workspace": "browser",
+      "release_status": "Local validation build; not published. UAV-001 visual acceptance remains IN_PROGRESS."
+    },
+    {
+      "artifact": "UAV_Watcher.exe",
+      "bytes": 148938579,
+      "sha256": "a40fe94ad4dd90812a5f0fa8e2efa397bf98bfaf335ac15c1acddea6cc9c7f2f",
+      "cases": [
+        {
+          "profile_language": "en",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "en",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 5.91
+        },
+        {
+          "profile_language": "zh",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "zh",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 5.95
+        },
+        {
+          "profile_language": "zh-Hans",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "zh-Hans",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 5.91
+        },
+        {
+          "profile_language": "ja",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "ja",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 5.94
+        }
+      ],
+      "subtitle": {
+        "exit_code": 0,
+        "diagnostic": {
+          "actual_engine": "whisper",
+          "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+          "actual_runtime_version": "v1.9.1",
+          "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+          "audio_duration_ms": 21491,
+          "cue_count": 4,
+          "fallback_used": false,
+          "first_cue_start_ms": 0,
+          "frozen": true,
+          "kind": "uav_whisper_diagnostic",
+          "last_cue_end_ms": 21200,
+          "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+          "no_speech": false,
+          "profile": "fast",
+          "real_time_factor": 0.078,
+          "runtime_version": "v1.9.1",
+          "schema": 1,
+          "timing_monotonic": true,
+          "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+          "transcript_characters": 251,
+          "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+          "wall_milliseconds": 1675
+        },
+        "scope": "Actual frozen fast-profile ASR on synthetic speech; no GUI or transcript-quality measurement."
+      },
+      "scope": "Isolated four-language QML startup/save/shutdown; optional actual frozen ASR is reported separately; no real-site media test.",
+      "expected_workspace": "watcher",
+      "release_status": "Local validation build; not published. UAV-001 visual acceptance remains IN_PROGRESS."
+    },
+    {
+      "artifact": "UAV_Watcher.exe",
+      "bytes": 8581613,
+      "sha256": "0c1fe6a6a15125dc59b8d2ad1080c787e7363cf36638d2737a8c2b4dbab298bf",
+      "cases": [
+        {
+          "profile_language": "en",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "en",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 1.72
+        },
+        {
+          "profile_language": "zh",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "zh",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 1.62
+        },
+        {
+          "profile_language": "zh-Hans",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "zh-Hans",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 1.62
+        },
+        {
+          "profile_language": "ja",
+          "exit_code": 0,
+          "smoke_report": {
+            "ready": true,
+            "errors": [],
+            "workspace": "watcher",
+            "title": "UAV Watcher",
+            "initial_tab": 3,
+            "queue_path": "<isolated-profile>/queue.csv",
+            "watch_state": "<isolated-profile>/watcher",
+            "language": "ja",
+            "watcher_enabled": true,
+            "initial_url": "",
+            "graphics_api": "GraphicsApi.Direct3D11",
+            "device_pixel_ratio": 2.0
+          },
+          "queue_saved": true,
+          "elapsed_seconds": 1.59
+        }
+      ],
+      "subtitle": null,
+      "scope": "Isolated four-language QML startup/save/shutdown; optional actual frozen ASR is reported separately; no real-site media test.",
+      "expected_workspace": "watcher",
+      "release_status": "Local validation build; not published. UAV-001 visual acceptance remains IN_PROGRESS."
+    }
+  ],
+  "additional_frozen_default_asr": {
+    "artifact": "UAV_Watcher.exe",
+    "exit_code": 0,
+    "diagnostic": {
+      "actual_engine": "reazonspeech",
+      "actual_model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+      "actual_runtime_version": "v1.13.4",
+      "asr_signature": "7c3647f9877aafa161d1c54209be7ab0dc3792f59a1cf4e6a04439176a9ddebb",
+      "audio_duration_ms": 21491,
+      "cue_count": 2,
+      "fallback_used": false,
+      "first_cue_start_ms": 0,
+      "frozen": true,
+      "kind": "uav_whisper_diagnostic",
+      "last_cue_end_ms": 21200,
+      "model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+      "no_speech": false,
+      "profile": "auto",
+      "real_time_factor": 0.2223,
+      "runtime_version": "v1.13.4",
+      "schema": 1,
+      "timing_monotonic": true,
+      "timing_sha256": "fb662bf20adb674fba295d03f3514830551952f7c6bbd53300e83971c0eb590c",
+      "transcript_characters": 3,
+      "transcript_sha256": "714271812e1ba80776b090c0e95c55f14a7f3d3ea790b8e81689aa1fbbf2099b",
+      "wall_milliseconds": 4778
+    },
+    "scope": "Actual frozen default auto-profile ReazonSpeech inference on synthetic English speech; no transcript-quality claim, no GUI measurement."
+  },
+  "runtime_inventory": {
+    "browser": {
+      "forbidden_modules_found": [],
+      "qt_dlls": [
+        "PySide6\\Qt6Core.dll",
+        "PySide6\\Qt6Gui.dll",
+        "PySide6\\Qt6LabsFolderListModel.dll",
+        "PySide6\\Qt6LabsPlatform.dll",
+        "PySide6\\Qt6LabsSettings.dll",
+        "PySide6\\Qt6Network.dll",
+        "PySide6\\Qt6OpenGL.dll",
+        "PySide6\\Qt6Pdf.dll",
+        "PySide6\\Qt6Qml.dll",
+        "PySide6\\Qt6QmlCore.dll",
+        "PySide6\\Qt6QmlMeta.dll",
+        "PySide6\\Qt6QmlModels.dll",
+        "PySide6\\Qt6QmlWorkerScript.dll",
+        "PySide6\\Qt6Quick.dll",
+        "PySide6\\Qt6Quick3DUtils.dll",
+        "PySide6\\Qt6QuickControls2.dll",
+        "PySide6\\Qt6QuickControls2Basic.dll",
+        "PySide6\\Qt6QuickControls2BasicStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2FluentWinUI3StyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Fusion.dll",
+        "PySide6\\Qt6QuickControls2FusionStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Imagine.dll",
+        "PySide6\\Qt6QuickControls2ImagineStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Impl.dll",
+        "PySide6\\Qt6QuickControls2Material.dll",
+        "PySide6\\Qt6QuickControls2MaterialStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Universal.dll",
+        "PySide6\\Qt6QuickControls2UniversalStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2WindowsStyleImpl.dll",
+        "PySide6\\Qt6QuickDialogs2.dll",
+        "PySide6\\Qt6QuickDialogs2QuickImpl.dll",
+        "PySide6\\Qt6QuickDialogs2Utils.dll",
+        "PySide6\\Qt6QuickLayouts.dll",
+        "PySide6\\Qt6QuickTemplates2.dll",
+        "PySide6\\Qt6Svg.dll",
+        "PySide6\\Qt6Widgets.dll"
+      ]
+    },
+    "watcher": {
+      "forbidden_modules_found": [],
+      "qt_dlls": [
+        "PySide6\\Qt6Core.dll",
+        "PySide6\\Qt6Gui.dll",
+        "PySide6\\Qt6LabsFolderListModel.dll",
+        "PySide6\\Qt6LabsPlatform.dll",
+        "PySide6\\Qt6LabsSettings.dll",
+        "PySide6\\Qt6Network.dll",
+        "PySide6\\Qt6OpenGL.dll",
+        "PySide6\\Qt6Pdf.dll",
+        "PySide6\\Qt6Qml.dll",
+        "PySide6\\Qt6QmlCore.dll",
+        "PySide6\\Qt6QmlMeta.dll",
+        "PySide6\\Qt6QmlModels.dll",
+        "PySide6\\Qt6QmlWorkerScript.dll",
+        "PySide6\\Qt6Quick.dll",
+        "PySide6\\Qt6Quick3DUtils.dll",
+        "PySide6\\Qt6QuickControls2.dll",
+        "PySide6\\Qt6QuickControls2Basic.dll",
+        "PySide6\\Qt6QuickControls2BasicStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2FluentWinUI3StyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Fusion.dll",
+        "PySide6\\Qt6QuickControls2FusionStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Imagine.dll",
+        "PySide6\\Qt6QuickControls2ImagineStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Impl.dll",
+        "PySide6\\Qt6QuickControls2Material.dll",
+        "PySide6\\Qt6QuickControls2MaterialStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2Universal.dll",
+        "PySide6\\Qt6QuickControls2UniversalStyleImpl.dll",
+        "PySide6\\Qt6QuickControls2WindowsStyleImpl.dll",
+        "PySide6\\Qt6QuickDialogs2.dll",
+        "PySide6\\Qt6QuickDialogs2QuickImpl.dll",
+        "PySide6\\Qt6QuickDialogs2Utils.dll",
+        "PySide6\\Qt6QuickLayouts.dll",
+        "PySide6\\Qt6QuickTemplates2.dll",
+        "PySide6\\Qt6Svg.dll",
+        "PySide6\\Qt6Widgets.dll"
+      ]
+    }
+  },
+  "window_and_load_checks": {
+    "qt-native-layout-fixed-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 3,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 58.58,
+      "heartbeat_p95_ms": 27.99,
+      "page_heartbeat_p95_ms": {
+        "0": 33.08,
+        "1": 27.02,
+        "2": 26.0,
+        "3": 32.32
+      },
+      "action_max_ms": 23.24,
+      "poll_max_ms": 3.27,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": null,
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 231,
+          "move_events": 230
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 642.82
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 634.87
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-realmedia-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 47.36,
+      "heartbeat_p95_ms": 26.4,
+      "page_heartbeat_p95_ms": {
+        "0": 27.82,
+        "1": 27.39,
+        "2": 25.73,
+        "3": 24.83
+      },
+      "action_max_ms": 23.56,
+      "poll_max_ms": 3.43,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": true,
+        "cpu_filter_threads": 8
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 229,
+          "move_events": 228
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 655.61
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 633.72
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-asr-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 60.36,
+      "heartbeat_p95_ms": 27.72,
+      "page_heartbeat_p95_ms": {
+        "0": 30.9,
+        "1": 27.88,
+        "2": 33.15,
+        "3": 19.76
+      },
+      "action_max_ms": 34.37,
+      "poll_max_ms": 5.73,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 230,
+          "move_events": 229
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 655.06
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 634.52
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "actual_subtitle_load": {
+        "runs": [
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1551,
+            "real_time_factor": 0.0722
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1515,
+            "real_time_factor": 0.0705
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1520,
+            "real_time_factor": 0.0707
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1509,
+            "real_time_factor": 0.0702
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1533,
+            "real_time_factor": 0.0713
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1521,
+            "real_time_factor": 0.0708
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1504,
+            "real_time_factor": 0.07
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1478,
+            "real_time_factor": 0.0688
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1463,
+            "real_time_factor": 0.0681
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1526,
+            "real_time_factor": 0.071
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.9.1",
+            "profile": "fast",
+            "model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "actual_engine": "whisper",
+            "actual_runtime_version": "v1.9.1",
+            "actual_model_sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+            "fallback_used": false,
+            "asr_signature": "0dd5ea49965cba0fc5799a2d5ef51703af7743fc91073cc5af354dd3283550eb",
+            "audio_duration_ms": 21491,
+            "cue_count": 4,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "0738ffeb5cc3a4c509d4575ce3f52b66f3fd70777f9b49a2da53367728386ebe",
+            "transcript_characters": 251,
+            "transcript_sha256": "5b5d1f676460fc5840caa1b21beb6d2101a417cd7e17931f158874216a164048",
+            "wall_milliseconds": 1510,
+            "real_time_factor": 0.0702
+          }
+        ],
+        "errors": [],
+        "overlapping_heartbeat_samples": 470,
+        "heartbeat_max_ms": 60.36,
+        "scope": "Actual fast-profile Whisper inference on synthetic speech; no transcript-quality claim; downloaded media still uses subtitle mode none."
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-auto-asr-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 44.12,
+      "heartbeat_p95_ms": 28.63,
+      "page_heartbeat_p95_ms": {
+        "0": 36.21,
+        "1": 27.25,
+        "2": 27.26,
+        "3": 29.57
+      },
+      "action_max_ms": 32.24,
+      "poll_max_ms": 9.21,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 230,
+          "move_events": 229
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 656.25
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 630.98
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "actual_subtitle_load": {
+        "runs": [
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.13.4",
+            "profile": "auto",
+            "model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "actual_engine": "reazonspeech",
+            "actual_runtime_version": "v1.13.4",
+            "actual_model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "fallback_used": false,
+            "asr_signature": "7c3647f9877aafa161d1c54209be7ab0dc3792f59a1cf4e6a04439176a9ddebb",
+            "audio_duration_ms": 21491,
+            "cue_count": 2,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "fb662bf20adb674fba295d03f3514830551952f7c6bbd53300e83971c0eb590c",
+            "transcript_characters": 3,
+            "transcript_sha256": "714271812e1ba80776b090c0e95c55f14a7f3d3ea790b8e81689aa1fbbf2099b",
+            "wall_milliseconds": 4207,
+            "real_time_factor": 0.1958
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.13.4",
+            "profile": "auto",
+            "model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "actual_engine": "reazonspeech",
+            "actual_runtime_version": "v1.13.4",
+            "actual_model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "fallback_used": false,
+            "asr_signature": "7c3647f9877aafa161d1c54209be7ab0dc3792f59a1cf4e6a04439176a9ddebb",
+            "audio_duration_ms": 21491,
+            "cue_count": 2,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "fb662bf20adb674fba295d03f3514830551952f7c6bbd53300e83971c0eb590c",
+            "transcript_characters": 3,
+            "transcript_sha256": "714271812e1ba80776b090c0e95c55f14a7f3d3ea790b8e81689aa1fbbf2099b",
+            "wall_milliseconds": 4220,
+            "real_time_factor": 0.1963
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.13.4",
+            "profile": "auto",
+            "model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "actual_engine": "reazonspeech",
+            "actual_runtime_version": "v1.13.4",
+            "actual_model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "fallback_used": false,
+            "asr_signature": "7c3647f9877aafa161d1c54209be7ab0dc3792f59a1cf4e6a04439176a9ddebb",
+            "audio_duration_ms": 21491,
+            "cue_count": 2,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "fb662bf20adb674fba295d03f3514830551952f7c6bbd53300e83971c0eb590c",
+            "transcript_characters": 3,
+            "transcript_sha256": "714271812e1ba80776b090c0e95c55f14a7f3d3ea790b8e81689aa1fbbf2099b",
+            "wall_milliseconds": 4081,
+            "real_time_factor": 0.1899
+          },
+          {
+            "schema": 1,
+            "kind": "uav_whisper_diagnostic",
+            "frozen": false,
+            "runtime_version": "v1.13.4",
+            "profile": "auto",
+            "model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "actual_engine": "reazonspeech",
+            "actual_runtime_version": "v1.13.4",
+            "actual_model_sha256": "dceb4ab39275828596eebe6148243ef12cd88a8e2c9a9bef7c9f69a1d61b652c",
+            "fallback_used": false,
+            "asr_signature": "7c3647f9877aafa161d1c54209be7ab0dc3792f59a1cf4e6a04439176a9ddebb",
+            "audio_duration_ms": 21491,
+            "cue_count": 2,
+            "no_speech": false,
+            "timing_monotonic": true,
+            "first_cue_start_ms": 0,
+            "last_cue_end_ms": 21200,
+            "timing_sha256": "fb662bf20adb674fba295d03f3514830551952f7c6bbd53300e83971c0eb590c",
+            "transcript_characters": 3,
+            "transcript_sha256": "714271812e1ba80776b090c0e95c55f14a7f3d3ea790b8e81689aa1fbbf2099b",
+            "wall_milliseconds": 4144,
+            "real_time_factor": 0.1928
+          }
+        ],
+        "errors": [],
+        "overlapping_heartbeat_samples": 471,
+        "heartbeat_max_ms": 44.12,
+        "scope": "Actual auto-profile ASR on synthetic speech; no transcript-quality claim; downloaded media still uses subtitle mode none."
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-subtitle-pipeline-diagnostic-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [
+        "Automatic SRT verification failed: FileNotFoundError",
+        "Automatic SRT verification failed: FileNotFoundError"
+      ],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 60.99,
+      "heartbeat_p95_ms": 33.19,
+      "page_heartbeat_p95_ms": {
+        "0": 34.92,
+        "1": 31.71,
+        "2": 33.56,
+        "3": 28.05
+      },
+      "action_max_ms": 22.38,
+      "poll_max_ms": 5.26,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6246802,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6246802,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6246802,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6246802,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 16,
+        "source_bytes": 6246802,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "actual_subtitle_pipeline": {
+        "profile": "fast",
+        "outputs": [
+          {
+            "kind": "MP4",
+            "cue_count": 0,
+            "sidecar": true
+          },
+          {
+            "kind": "HLS",
+            "cue_count": 0,
+            "sidecar": true
+          }
+        ],
+        "states": [
+          "下載中",
+          "字幕準備中",
+          "字幕辨識中",
+          "已下載"
+        ],
+        "final_rows": [
+          {
+            "state": "已下載",
+            "error": "字幕失败：Speech recognition runtime returned invalid timing（视频已保留）"
+          },
+          {
+            "state": "已下載",
+            "error": "字幕失败：Speech recognition runtime returned invalid timing（视频已保留）"
+          }
+        ],
+        "synthetic_speech": true
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 229,
+          "move_events": 228
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 668.15
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 641.33
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "actual_subtitle_load": {
+        "runs": [],
+        "errors": [],
+        "overlapping_heartbeat_samples": 83,
+        "heartbeat_max_ms": 60.99,
+        "scope": "Actual fast-profile ASR on synthetic speech; no transcript-quality claim; automatic download-to-SRT queue"
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-subtitle-pipeline-fullspeech-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [
+        "Automatic SRT verification failed: FileNotFoundError",
+        "Automatic SRT verification failed: FileNotFoundError"
+      ],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 56.82,
+      "heartbeat_p95_ms": 28.29,
+      "page_heartbeat_p95_ms": {
+        "0": 31.39,
+        "1": 27.6,
+        "2": 32.68,
+        "3": 28.29
+      },
+      "action_max_ms": 27.93,
+      "poll_max_ms": 4.91,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 23,
+        "source_bytes": 8900188,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "actual_subtitle_pipeline": {
+        "profile": "fast",
+        "outputs": [
+          {
+            "kind": "MP4",
+            "cue_count": 0,
+            "sidecar": false
+          },
+          {
+            "kind": "HLS",
+            "cue_count": 0,
+            "sidecar": false
+          }
+        ],
+        "states": [
+          "下載中",
+          "字幕準備中",
+          "字幕辨識中",
+          "已下載"
+        ],
+        "final_rows": [
+          {
+            "state": "已下載",
+            "error": "字幕失败：Speech recognition runtime returned invalid timing（视频已保留）"
+          },
+          {
+            "state": "已下載",
+            "error": "字幕失败：Speech recognition runtime returned invalid timing（视频已保留）"
+          }
+        ],
+        "synthetic_speech": true
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 231,
+          "move_events": 230
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 648.36
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 626.98
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "actual_subtitle_load": {
+        "runs": [],
+        "errors": [],
+        "overlapping_heartbeat_samples": 94,
+        "heartbeat_max_ms": 56.82,
+        "scope": "Actual fast-profile ASR on synthetic speech; no transcript-quality claim; automatic download-to-SRT queue"
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-subtitle-pipeline-auto-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 50.17,
+      "heartbeat_p95_ms": 24.69,
+      "page_heartbeat_p95_ms": {
+        "0": 21.83,
+        "1": 16.69,
+        "2": 25.12,
+        "3": 26.31
+      },
+      "action_max_ms": 22.57,
+      "poll_max_ms": 3.84,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 23,
+        "source_bytes": 8900188,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "actual_subtitle_pipeline": {
+        "profile": "auto",
+        "outputs": [
+          {
+            "kind": "MP4",
+            "cue_count": 2,
+            "sidecar": true
+          },
+          {
+            "kind": "HLS",
+            "cue_count": 2,
+            "sidecar": true
+          }
+        ],
+        "states": [
+          "下載中",
+          "字幕準備中",
+          "字幕辨識中",
+          "已下載"
+        ],
+        "final_rows": [
+          {
+            "state": "已下載",
+            "error": ""
+          },
+          {
+            "state": "已下載",
+            "error": ""
+          }
+        ],
+        "synthetic_speech": true
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 231,
+          "move_events": 230
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 16,
+              "move_events": 0
+            },
+            "duration_ms": 664.56
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1819
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1995
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 634.74
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "actual_subtitle_load": {
+        "runs": [],
+        "errors": [],
+        "overlapping_heartbeat_samples": 261,
+        "heartbeat_max_ms": 50.17,
+        "scope": "Actual auto-profile ASR on synthetic speech; no transcript-quality claim; automatic download-to-SRT queue"
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    },
+    "qt-native-subtitle-pipeline-settings-20261014.json": {
+      "states": [
+        "未完成",
+        "已下載"
+      ],
+      "attempts": 5,
+      "phase": 3,
+      "errors": [],
+      "restored": "已下載",
+      "restored_count": 1000,
+      "stress_steps": 261,
+      "graphics_api": "GraphicsApi.Direct3D11",
+      "screenshots": [],
+      "heartbeat_max_ms": 58.59,
+      "heartbeat_p95_ms": 26.62,
+      "page_heartbeat_p95_ms": {
+        "0": 27.47,
+        "1": 26.07,
+        "2": 24.65,
+        "3": 27.68
+      },
+      "action_max_ms": 23.18,
+      "poll_max_ms": 3.42,
+      "stalls": [],
+      "render_loop": "default",
+      "python": "3.12.10",
+      "device_pixel_ratio": 2.0,
+      "capture_enabled": false,
+      "small_window": false,
+      "language": "zh-Hans",
+      "watcher": {
+        "seen_records": 1,
+        "first_run_done": true
+      },
+      "cloudflare": {
+        "cookie_saved_updated_cleared": true,
+        "raw_cookie_exposed": false
+      },
+      "browse_tools": {
+        "tags_filters_pagination_queue_only": true,
+        "late_listing_after_cancel_ignored": true
+      },
+      "actual_media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "MP4",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 8900188,
+            "decoded": true,
+            "checksum_matches": null
+          }
+        ],
+        "range_requests": 15,
+        "segment_requests": 23,
+        "source_bytes": 8900188,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "actual_subtitle_pipeline": {
+        "profile": "auto",
+        "outputs": [
+          {
+            "kind": "MP4",
+            "cue_count": 2,
+            "sidecar": true
+          },
+          {
+            "kind": "HLS",
+            "cue_count": 2,
+            "sidecar": true
+          }
+        ],
+        "states": [
+          "下載中",
+          "字幕準備中",
+          "字幕辨識中",
+          "已下載"
+        ],
+        "final_rows": [
+          {
+            "state": "已下載",
+            "error": ""
+          },
+          {
+            "state": "已下載",
+            "error": ""
+          }
+        ],
+        "synthetic_speech": true
+      },
+      "hanime_popup_delegates": null,
+      "native_window": {
+        "counts": {
+          "enter": 2,
+          "exit": 2,
+          "sizing": 0,
+          "moving": 0,
+          "resize_events": 231,
+          "move_events": 231
+        },
+        "operations": [
+          {
+            "kind": "resize",
+            "before": [
+              147,
+              22,
+              2693,
+              1643
+            ],
+            "after": [
+              147,
+              22,
+              2869,
+              1797
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 15,
+              "move_events": 0
+            },
+            "duration_ms": 624.71
+          },
+          {
+            "kind": "move",
+            "before": [
+              147,
+              22,
+              2869,
+              1797
+            ],
+            "after": [
+              323,
+              198,
+              3045,
+              1973
+            ],
+            "messages": {
+              "enter": 1,
+              "exit": 1,
+              "sizing": 0,
+              "moving": 0,
+              "resize_events": 0,
+              "move_events": 16
+            },
+            "duration_ms": 635.57
+          }
+        ],
+        "errors": [],
+        "finished": true,
+        "method": "Own HWND WM_SYSCOMMAND + keyboard; observed native move/size modal-loop messages; not a physical tearing measurement."
+      },
+      "actual_subtitle_load": {
+        "runs": [],
+        "errors": [],
+        "overlapping_heartbeat_samples": 258,
+        "heartbeat_max_ms": 58.59,
+        "scope": "Actual auto-profile ASR on synthetic speech; no transcript-quality claim; automatic download-to-SRT queue"
+      },
+      "limitations": "Synthetic progress; combined geometry every 50 ms; warm-up excluded; capture runs are visual checks only; no physical tearing verification."
+    }
+  },
+  "formal_workspace_visual_checks": [
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-browser-20261014-language.png",
+        "qt-formal-browser-20261014-main.png",
+        "qt-formal-browser-20261014-settings.png",
+        "qt-formal-browser-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 2.0
+        }
+      ],
+      "title": "UAV Browser",
+      "initial_tab": 1,
+      "language_saved": "zh-Hans",
+      "workspace": "browser",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-watcher-20261014-language.png",
+        "qt-formal-watcher-20261014-main.png",
+        "qt-formal-watcher-20261014-settings.png",
+        "qt-formal-watcher-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 2.0
+        }
+      ],
+      "title": "UAV Watcher",
+      "initial_tab": 3,
+      "language_saved": "zh-Hans",
+      "workspace": "watcher",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-browser-dpi-100-20261014-language.png",
+        "qt-formal-browser-dpi-100-20261014-main.png",
+        "qt-formal-browser-dpi-100-20261014-settings.png",
+        "qt-formal-browser-dpi-100-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.0
+        }
+      ],
+      "title": "UAV Browser",
+      "initial_tab": 1,
+      "language_saved": "ja",
+      "workspace": "browser",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-watcher-dpi-100-20261014-language.png",
+        "qt-formal-watcher-dpi-100-20261014-main.png",
+        "qt-formal-watcher-dpi-100-20261014-settings.png",
+        "qt-formal-watcher-dpi-100-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 3840,
+          "height": 2160,
+          "dpr": 1.0
+        }
+      ],
+      "title": "UAV Watcher",
+      "initial_tab": 3,
+      "language_saved": "ja",
+      "workspace": "watcher",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-browser-dpi-125-20261014-language.png",
+        "qt-formal-browser-dpi-125-20261014-main.png",
+        "qt-formal-browser-dpi-125-20261014-settings.png",
+        "qt-formal-browser-dpi-125-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 3072,
+          "height": 1728,
+          "dpr": 1.25
+        }
+      ],
+      "title": "UAV Browser",
+      "initial_tab": 1,
+      "language_saved": "ja",
+      "workspace": "browser",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-watcher-dpi-125-20261014-language.png",
+        "qt-formal-watcher-dpi-125-20261014-main.png",
+        "qt-formal-watcher-dpi-125-20261014-settings.png",
+        "qt-formal-watcher-dpi-125-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 3072,
+          "height": 1728,
+          "dpr": 1.25
+        }
+      ],
+      "title": "UAV Watcher",
+      "initial_tab": 3,
+      "language_saved": "ja",
+      "workspace": "watcher",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-browser-dpi-150-20261014-language.png",
+        "qt-formal-browser-dpi-150-20261014-main.png",
+        "qt-formal-browser-dpi-150-20261014-settings.png",
+        "qt-formal-browser-dpi-150-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1.5
+        }
+      ],
+      "title": "UAV Browser",
+      "initial_tab": 1,
+      "language_saved": "ja",
+      "workspace": "browser",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-watcher-dpi-150-20261014-language.png",
+        "qt-formal-watcher-dpi-150-20261014-main.png",
+        "qt-formal-watcher-dpi-150-20261014-settings.png",
+        "qt-formal-watcher-dpi-150-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 2560,
+          "height": 1440,
+          "dpr": 1.5
+        }
+      ],
+      "title": "UAV Watcher",
+      "initial_tab": 3,
+      "language_saved": "ja",
+      "workspace": "watcher",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-browser-dpi-200-20261014-language.png",
+        "qt-formal-browser-dpi-200-20261014-main.png",
+        "qt-formal-browser-dpi-200-20261014-settings.png",
+        "qt-formal-browser-dpi-200-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 2.0
+        }
+      ],
+      "title": "UAV Browser",
+      "initial_tab": 1,
+      "language_saved": "ja",
+      "workspace": "browser",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    },
+    {
+      "errors": [],
+      "captures": [
+        "qt-formal-watcher-dpi-200-20261014-language.png",
+        "qt-formal-watcher-dpi-200-20261014-main.png",
+        "qt-formal-watcher-dpi-200-20261014-settings.png",
+        "qt-formal-watcher-dpi-200-20261014-light.png"
+      ],
+      "screens": [
+        {
+          "width": 1920,
+          "height": 1080,
+          "dpr": 2.0
+        }
+      ],
+      "title": "UAV Watcher",
+      "initial_tab": 3,
+      "language_saved": "ja",
+      "workspace": "watcher",
+      "theme": "dark",
+      "exit_code": 0,
+      "phase": 3
+    }
+  ],
+  "earlier_failed_pipeline_attempt": {
+    "exit_code": 1,
+    "report_written": false,
+    "reason": "Missing SRT raised before JSON publication; subsequent harness always records failed verification."
+  },
+  "initial_bundle_audit": {
+    "unused_plugins_found": [
+      "Qt Virtual Keyboard input plugin",
+      "QtQml.StateMachine"
+    ],
+    "action": "Restrict QtGui/QtQml hooks; rebuild all three bundles; repeat startup/ASR checks; final inventories contain neither plugin."
+  },
+  "limitations": [
+    "One physical 3840x2160 display at 200%; process-scale simulations do not prove cross-display DPI transitions.",
+    "Own-HWND keyboard-driven move/size modal loops do not measure physical screen tearing or actual mouse dragging.",
+    "Synthetic English speech only; no Japanese transcription-quality claim.",
+    "Fast-profile download-to-SRT checks rejected invalid ASR timing; preserved failures are not counted as successful subtitle generation.",
+    "No real-site frozen GUI download test, heavy/quality ASR profile matrix, or local/cloud translation-load validation.",
+    "Local builds have not been uploaded as a release or given CI provenance."
+  ]
+}

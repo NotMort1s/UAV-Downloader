@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
-from uav_downloader.apps import watch as jable_smalltool
+from uav_downloader.core import watcher as jable_smalltool
+from uav_downloader.apps import watch as watch_app
 from uav_downloader.apps.watch_categories import find_target
 from uav_downloader.core.video_identity import trusted_chinese_subtitle_evidence
 
@@ -686,7 +687,7 @@ class _FakePackable:
 
 
 def test_category_filter_hides_empty_groups_instead_of_blank_space():
-    app = jable_smalltool.SmallToolApp.__new__(jable_smalltool.SmallToolApp)
+    app = watch_app.SmallToolApp.__new__(watch_app.SmallToolApp)
     ntr = _FakeWidget()
     other = _FakeWidget()
     matching_frame = _FakePackable()
@@ -706,7 +707,7 @@ def test_category_filter_hides_empty_groups_instead_of_blank_space():
 
 
 def test_monitoring_can_collapse_and_restore_category_panel():
-    app = jable_smalltool.SmallToolApp.__new__(jable_smalltool.SmallToolApp)
+    app = watch_app.SmallToolApp.__new__(watch_app.SmallToolApp)
     app._categories_collapsed = False
     app._selection_panel = _FakePackable()
     app._category_tabview = _FakePackable()

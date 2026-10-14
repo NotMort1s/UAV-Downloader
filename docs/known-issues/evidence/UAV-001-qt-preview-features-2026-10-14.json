@@ -1,0 +1,49 @@
+{
+  "artifact": "UAV_Qt_Preview.exe",
+  "bytes": 252763984,
+  "sha256": "bb7134344bd329f06f84af0553bff443cd5b6cc118ebaf8e2f72f3c3a5045442",
+  "cases": [
+    {
+      "profile_language": "en",
+      "exit_code": 0,
+      "smoke_report": {
+        "ready": true,
+        "errors": []
+      },
+      "queue_saved": true,
+      "elapsed_seconds": 7.72
+    },
+    {
+      "profile_language": "zh",
+      "exit_code": 0,
+      "smoke_report": {
+        "ready": true,
+        "errors": []
+      },
+      "queue_saved": true,
+      "elapsed_seconds": 7.88
+    },
+    {
+      "profile_language": "zh-Hans",
+      "exit_code": 0,
+      "smoke_report": {
+        "ready": true,
+        "errors": []
+      },
+      "queue_saved": true,
+      "elapsed_seconds": 7.75
+    },
+    {
+      "profile_language": "ja",
+      "exit_code": 0,
+      "smoke_report": {
+        "ready": true,
+        "errors": []
+      },
+      "queue_saved": true,
+      "elapsed_seconds": 7.73
+    }
+  ],
+  "scope": "Isolated profiles/queues; QML startup, configuration load, queue save and clean shutdown. No actual network/media/subtitle validation.",
+  "release_status": "Migration preview only; UAV-001 remains IN_PROGRESS."
+}

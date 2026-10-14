@@ -1,0 +1,323 @@
+"""Qt listing model, isolated background fetches and cached thumbnail provider."""
+import base64
+import json
+
+from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, QTimer, Signal, Slot
+from PySide6.QtGui import QImage
+from PySide6.QtQuick import QQuickImageProvider
+
+from uav_downloader.core.browse_service import BROWSERS, fetch_listing, hanime_filter_url
+from uav_downloader.core.latest_job import LatestJob
+from uav_downloader.core.thumbnails import _fetch_thumbnail
+from uav_downloader.i18n.locales import T
+from uav_downloader.i18n import sites as site_i18n
+from uav_downloader.sites.jabletv import JableTVBrowser
+from uav_downloader.sites.hanime1 import Hanime1Browser, HANIME1_FILTER_TAG_GROUPS
+from uav_downloader.ui.qt.choice_model import ChoiceModel, ChoiceFilter
+
+
+class VideoModel(QAbstractListModel):
+    fields = ('url', 'title', 'duration', 'imageSource', 'selected')
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.rows = []
+
+    def roleNames(self):
+        return {Qt.UserRole + i + 1: field.encode() for i, field in enumerate(self.fields)}
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.rows)
+
+    def data(self, index, role):
+        i = role - Qt.UserRole - 1
+        if not index.isValid() or not 0 <= index.row() < len(self.rows) or not 0 <= i < len(self.fields):
+            return None
+        return self.rows[index.row()].get(self.fields[i], '')
+
+    def replace(self, videos, site):
+        self.beginResetModel()
+        self.rows = []
+        for video in videos:
+            token = base64.urlsafe_b64encode(json.dumps([site, video.get('thumbnail', '')]).encode()).decode()
+            row = dict(video, selected=False, imageSource='image://thumbnails/' + token)
+            for field in ('url', 'title', 'duration'):
+                row[field] = str(row.get(field) or '')
+            self.rows.append(row)
+        self.endResetModel()
+
+    def select(self, row, selected):
+        if 0 <= row < len(self.rows) and self.rows[row]['selected'] != selected:
+            self.rows[row]['selected'] = selected
+            self.dataChanged.emit(self.index(row), self.index(row), [Qt.UserRole + 5])
+
+    def select_all(self, value):
+        if not self.rows:
+            return
+        for row in self.rows:
+            row['selected'] = value
+        self.dataChanged.emit(self.index(0), self.index(len(self.rows) - 1), [Qt.UserRole + 5])
+
+
+class ThumbnailProvider(QQuickImageProvider):
+    def __init__(self):
+        super().__init__(QQuickImageProvider.Image,
+                         QQuickImageProvider.ForceAsynchronousImageLoading)
+
+    def requestImage(self, identifier, size, requestedSize):
+        try:
+            site, url = json.loads(base64.urlsafe_b64decode(identifier).decode())
+            image = _fetch_thumbnail(url, site)
+            if image is not None:
+                width, height = image.size
+                result = QImage(image.tobytes(), width, height, width * 3, QImage.Format_RGB888).copy()
+                size.setWidth(width)
+                size.setHeight(height)
+                return result
+        except Exception:
+            pass
+        result = QImage(300, 169, QImage.Format_RGB32)
+        result.fill(Qt.darkGray)
+        size.setWidth(300)
+        size.setHeight(169)
+        return result
+
+
+class BrowseController(QObject):
+    changed = Signal()
+    catalogChanging = Signal()
+    catalogChanged = Signal()
+    errorOccurred = Signal(str)
+
+    def __init__(self, tasks, parent=None, fetcher=fetch_listing, catalog_fetcher=Hanime1Browser.fetch_filter_catalog):
+        super().__init__(parent)
+        self.tasks = tasks
+        self.model = VideoModel(self)
+        self._worker = LatestJob()
+        self._fetcher = fetcher
+        self._future = None
+        self._closed = False
+        self._site, self._base, self._query, self._page = 'JableTV', '', '', 1
+        self._categories = []
+        self._loading = False
+        self._catalog = Hanime1Browser.filter_catalog()
+        self._catalog_fetcher = catalog_fetcher
+        self._catalog_worker = LatestJob()
+        self._catalog_future = None
+        self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
+        self._jable_model, self._hanime_model = ChoiceModel(self), ChoiceModel(self)
+        self._jable_tags, self._hanime_tags = ChoiceFilter(self._jable_model, self), ChoiceFilter(self._hanime_model, self)
+        self._jable_model.replace([dict(value=slug, label=name, group=group, url=JableTVBrowser.tag_url(slug))
+            for group, tags in JableTVBrowser.SIDEBAR_TAGS.items() for name, slug in tags])
+        self._set_hanime_catalog(self._catalog)
+        self.retranslate()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start(100)
+
+    @Property(bool, notify=changed)
+    def loading(self): return self._loading
+
+    @Property('QVariantList', notify=changed)
+    def categories(self): return self._categories
+
+    @Property(int, notify=changed)
+    def page(self): return self._page
+
+    @Property(str, notify=changed)
+    def site(self): return self._site
+
+    @Property('QVariantMap', notify=changed)
+    def filters(self): return dict(self._filters)
+
+    @Property(bool, notify=changed)
+    def filtersActive(self): return any(self._filters.values())
+
+    @Property(bool, notify=changed)
+    def catalogLoading(self): return self._catalog_future is not None
+
+    @Property(QObject, constant=True)
+    def jableTags(self): return self._jable_tags
+
+    @Property(QObject, constant=True)
+    def hanimeTags(self): return self._hanime_tags
+
+    @Property(int, notify=changed)
+    def selectedTags(self): return len(self._hanime_model.selection())
+
+    @Property('QVariantMap', notify=catalogChanged)
+    def filterCatalog(self):
+        keys = dict(genres='genre', sorts='sort', dates='date', durations='duration')
+        return {group: [dict(value='', label=T('hanime_filter_any'))] + [
+            dict(value=value, label=site_i18n.loc(site_i18n.CATEGORY_I18N,
+                Hanime1Browser.filter_url(**{keys[group]: value}), value)) for value in self._catalog[group]]
+            for group in keys}
+
+    def _set_hanime_catalog(self, catalog):
+        self.catalogChanging.emit()
+        # Keep selected values when a live vocabulary temporarily omits them.
+        self._catalog = {key: tuple(dict.fromkeys([*catalog[key], *self._catalog[key]])) for key in self._catalog}
+        groups = {value: group for group, tags in HANIME1_FILTER_TAG_GROUPS for value in tags}
+        self._hanime_model.replace([dict(value=value, label=value, group=groups.get(value, 'other'))
+                                   for value in self._catalog['tags']])
+        self.retranslate(notify_catalog=False)
+        self.catalogChanged.emit()
+
+    @Slot()
+    def retranslate(self, notify_catalog=True):
+        if notify_catalog:
+            self.catalogChanging.emit()
+        for row in self._jable_model.rows:
+            row['label'] = site_i18n.loc(site_i18n.TAGS, row['value'], row['label'])
+        # Group values remain stable; display labels are changed separately.
+        if self._jable_model.rows:
+            self._jable_model.dataChanged.emit(self._jable_model.index(0), self._jable_model.index(len(self._jable_model.rows) - 1), [Qt.UserRole + 2])
+        self.changed.emit()
+        if notify_catalog:
+            self.catalogChanged.emit()
+
+    @Slot(str)
+    def filterJableTags(self, text): self._jable_tags.search(text)
+
+    @Slot(str)
+    def filterHanimeTags(self, text): self._hanime_tags.search(text)
+
+    @Slot(int, bool)
+    def selectTag(self, row, value):
+        self._hanime_model.select(self._hanime_tags.mapToSource(self._hanime_tags.index(row, 0)).row(), value)
+        self.changed.emit()
+
+    @Slot()
+    def resetDraftTags(self):
+        self._hanime_model.restore([])
+        self.changed.emit()
+
+    @Slot()
+    def openFilters(self):
+        self._hanime_model.restore(self._filters['tags'])
+        self._hanime_tags.search('')
+        if not self._closed and self._catalog_future is None:
+            self._catalog_future = self._catalog_worker.submit(self._catalog_fetcher)
+        self.changed.emit()
+
+    @Slot()
+    def cancelFilters(self):
+        self._hanime_model.restore(self._filters['tags'])
+        self.changed.emit()
+
+    @Slot('QVariantMap')
+    def applyFilters(self, values):
+        if self._closed:
+            return
+        values = dict(dict(query='', genre='', sort='', date='', duration='', tags=[]), **values)
+        values['tags'] = self._hanime_model.selection()
+        try:
+            base = hanime_filter_url(values, self._catalog)
+        except Exception as error:
+            self.errorOccurred.emit(str(error))
+            return
+        self._filters = values
+        self.load('Hanime1', base, '', 1)
+
+    @Slot(str)
+    def search(self, query):
+        if self._site == 'Hanime1':
+            self._filters['query'] = query.strip()
+            self.load(self._site, hanime_filter_url(self._filters, self._catalog), '', 1)
+        else:
+            self.load(self._site, '', query, 1)
+
+    @Slot(str)
+    def loadSite(self, site):
+        self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
+        self.load(site, '', '', 1)
+
+    @Slot(int)
+    def chooseCategory(self, row):
+        if 0 <= row < len(self._categories):
+            self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
+            self.load(self._site, self._categories[row]['url'], '', 1)
+
+    @Slot(int)
+    def chooseJableTag(self, row):
+        source = self._jable_tags.mapToSource(self._jable_tags.index(row, 0)).row()
+        if 0 <= source < len(self._jable_model.rows):
+            self.load('JableTV', self._jable_model.rows[source]['url'], '', 1)
+
+    @Slot(str, str, str, int)
+    def load(self, site, base, query, page):
+        if self._closed or site not in BROWSERS:
+            return
+        if site != self._site:
+            self._categories = []
+            if site != 'Hanime1':
+                self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
+        self._site, self._base, self._query, self._page = site, base, query.strip(), max(1, page)
+        language = T('missav_lang') if site == 'MissAV' else T('supjav_lang') if site == 'SupJav' else ''
+        self._loading = True
+        # Clear obsolete cards immediately; they must not enqueue under a new site.
+        self.model.replace([], site)
+        fetcher = self._fetcher
+        self._future = self._worker.submit(lambda: fetcher(site, base, query.strip(), max(1, page), language))
+        self.changed.emit()
+
+    @Slot(int)
+    def turnPage(self, delta):
+        self.load(self._site, self._base, self._query, max(1, self._page + delta))
+
+    @Slot(int, bool)
+    def select(self, row, selected):
+        self.model.select(row, selected)
+
+    @Slot(bool)
+    def selectAll(self, value): self.model.select_all(value)
+
+    @Slot(str)
+    def downloadSelected(self, dest):
+        if self._closed or self._loading:
+            return
+        for video in self.model.rows:
+            if video['selected']:
+                self.tasks.enqueueVideo(video, dest)
+        self.model.select_all(False)
+
+    @Slot(str)
+    def queueSelected(self, dest):
+        if self._closed or self._loading:
+            return
+        for video in self.model.rows:
+            if video['selected']:
+                self.tasks.queueVideo(video, dest)
+        self.model.select_all(False)
+
+    @Slot()
+    def poll(self):
+        if self._closed:
+            return
+        if self._catalog_future is not None and self._catalog_future.done():
+            future, self._catalog_future = self._catalog_future, None
+            try:
+                self._set_hanime_catalog(future.result())
+            except Exception as error:
+                self.errorOccurred.emit(str(error))
+            self.changed.emit()
+        if self._future is None or not self._future.done():
+            return
+        future, self._future = self._future, None
+        self._loading = False
+        try:
+            data = future.result()
+            self._base = data['base']
+            self._categories = data['categories']
+            self.model.replace(data['videos'], self._site)
+        except Exception as error:
+            self.errorOccurred.emit(str(error))
+        self.changed.emit()
+
+    @Slot()
+    def close(self):
+        self._closed = True
+        self._future = None
+        self.timer.stop()
+        self._worker.close()
+        self._catalog_future = None
+        self._catalog_worker.close()

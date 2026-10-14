@@ -17,11 +17,22 @@ python -m venv .venv
 .venv\Scripts\python -m pytest tests -q
 ```
 
+Browser and Watcher now use PySide6 6.10.2 / Qt Quick; install the pinned
+`requirements.txt` before starting either desktop entry point. The headless
+CLI and Docker remain independent of Qt. The legacy Tk modules remain available
+for comparison and regression tests.
+
 On macOS or Linux, activate the virtual environment with
-`source .venv/bin/activate` and install Tk through the operating system when it
-is not bundled with Python.
+`source .venv/bin/activate`. Install Tk through the operating system if you
+need to run the legacy comparison or its tests.
 
 ## Pull requests
+
+For tracked repair work, start with the
+[known issues and agent repair tasks](docs/known-issues/README.md).
+Each task includes reproduction steps, dependencies, and acceptance criteria.
+Update both the task and its index with actual validation results when working
+on one of these issues; a written plan alone does not resolve an issue.
 
 - Keep site-specific parsing in `src/uav_downloader/sites`.
 - Put shared configuration, network, update, and migration behavior in `core`.

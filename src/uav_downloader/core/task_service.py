@@ -1,0 +1,254 @@
+"""Serial, non-GUI command boundary for desktop task queues."""
+import os
+import queue
+import threading
+import time
+import shutil
+from concurrent.futures import Future
+from copy import deepcopy
+
+from uav_downloader.core.queue_store import QueueSnapshotWriter
+from uav_downloader.core.task_queue import DownloadManager, _download_row_action
+from uav_downloader.core.video_identity import trusted_chinese_subtitle_evidence
+from uav_downloader.core import config, preferences
+from uav_downloader.sites.base import set_resolution_pref
+from uav_downloader.core.browse_service import listing_site, fetch_listing_page
+from uav_downloader.core.listing_pool import ListingPool
+
+
+class TaskService:
+    """Disk access and potentially slow cancel/cleanup never run on the GUI thread.
+
+    Commands are ordered, including the final close barrier. Workers communicate
+    through Futures/error messages only; no GUI objects are held by this class.
+    """
+    def __init__(self, path, manager=None, listing_fetcher=fetch_listing_page,
+                 initialize_resolution=True, migrate_legacy_queue=False):
+        self.manager = manager or DownloadManager()
+        self._owns_manager = manager is None
+        self._initialize_resolution = initialize_resolution
+        self._migrate_legacy_queue = migrate_legacy_queue
+        self.path = path
+        self.errors = queue.SimpleQueue()
+        self._commands = queue.Queue()
+        self._writer = QueueSnapshotWriter(path)
+        self._accepting = True
+        self._abandoned = threading.Event()
+        self._last_snapshot = None
+        self._pending_save = None
+        self._final_snapshot = None
+        self._close_future = None
+        self._failed_writes = {}
+        self.listings = ListingPool(lambda request, batch: self._put('listing_batch', request, batch),
+                                    lambda request, error: self._put('listing_error', request, error), listing_fetcher)
+        self._next_save = time.monotonic() + 5
+        self.ready = self._put('load')
+        self._thread = threading.Thread(target=self._run, name='task-commands', daemon=True)
+        self._thread.start()
+
+    def _put(self, action, *args):
+        future = Future()
+        self._commands.put((action, args, future))
+        return future
+
+    def submit(self, action, *args):
+        if not self._accepting:
+            raise RuntimeError('Task service is closing')
+        if action not in {'enqueue', 'enqueue_video', 'add_video', 'download_all', 'retry', 'remove', 'cancel_all', 'clear_all', 'save',
+                          'get_preferences', 'set_preferences', 'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
+            raise ValueError(f'Unknown task command: {action}')
+        return self._put(action, *args)
+
+    def close(self):
+        self._accepting = False
+        self.listings.stop_all(close=True)
+        if (self._close_future is None or
+                (self._close_future.done() and self._close_future.exception() is not None)):
+            self._close_future = self._put('close', self._close_future is not None)
+        return self._close_future
+
+    @staticmethod
+    def _write_key(action, args):
+        if action not in {'set_preferences', 'set_translation', 'set_cf'}:
+            return None
+        values = args[0] if args and isinstance(args[0], dict) else {}
+        resource = str(values.get('provider' if action == 'set_translation' else 'host', ''))
+        return action, resource.strip().casefold().rstrip('.') if action == 'set_cf' else resource
+
+    def abandon(self):
+        """Explicit user choice to exit without waiting for blocked work/save."""
+        self._accepting = False
+        self._abandoned.set()
+        self.listings.stop_all(close=True)
+        self._writer.close(discard=True)
+        # Complete any unpublished batch Futures so stopped network workers
+        # cannot remain waiting on an actor that has already been abandoned.
+        while True:
+            try:
+                action, args, future = self._commands.get_nowait()
+            except queue.Empty:
+                break
+            if not future.done():
+                future.set_exception(RuntimeError('Task service was abandoned'))
+
+    def _save(self, wait=False):
+        snapshot = self.manager.snapshot_csv()
+        if wait or snapshot != self._last_snapshot:
+            future = self._writer.submit(snapshot)
+            self._last_snapshot = snapshot
+            self._pending_save = future
+            if wait:
+                try:
+                    return future.result()
+                except Exception:
+                    self._last_snapshot = None
+                    raise
+                finally:
+                    self._pending_save = None  # Command Future reports this result.
+
+    def _check_save(self):
+        if self._pending_save is not None and self._pending_save.done():
+            future, self._pending_save = self._pending_save, None
+            try:
+                future.result()
+            except Exception as exc:
+                self._last_snapshot = None
+                self.errors.put(str(exc))
+
+    def _execute(self, action, args):
+        if action == 'load':
+            if self._owns_manager:
+                self.manager.max_concurrent = config.get_download_concurrency()
+                if self._initialize_resolution:
+                    set_resolution_pref(config.get_resolution_pref())
+            legacy = os.path.abspath('JableTV.csv')
+            if (self._migrate_legacy_queue and not os.path.exists(self.path)
+                    and os.path.isfile(legacy) and os.path.abspath(self.path) != legacy):
+                os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
+                shutil.copy2(legacy, self.path)
+            self.manager.load_csv(self.path)
+        elif action == 'get_preferences':
+            return preferences.read_preferences()
+        elif action == 'set_preferences':
+            return preferences.save_preferences(args[0], self.manager)
+        elif action == 'get_translation':
+            return preferences.read_translation(*args)
+        elif action == 'set_translation':
+            return preferences.save_translation(args[0])
+        elif action == 'get_cf':
+            return preferences.read_cloudflare(*args)
+        elif action == 'set_cf':
+            return preferences.save_cloudflare(args[0])
+        elif action in {'enqueue', 'enqueue_video', 'add_video'}:
+            value, dest = args
+            video = {'url': value} if action == 'enqueue' else value
+            url = video.get('url', '')
+            if not url.startswith(('https://', 'http://')):
+                raise ValueError('An HTTP(S) video URL is required')
+            if video.get('_clipboard_import') and any(item.url == url for item in self.manager.get_items()):
+                return False
+            if action != 'add_video':
+                os.makedirs(dest, exist_ok=True)
+            site = listing_site(url) if action == 'enqueue' else None
+            if site is not None:
+                return self.listings.start(site, url, dest, self.manager.cancellation_epoch)
+            self.manager.add_item(url, name=video.get('title', ''), state='等待中', dest=dest,
+                                  source_subtitle_evidence=trusted_chinese_subtitle_evidence(video))
+            if action != 'add_video':
+                self.manager.enqueue(url, dest)
+        elif action == 'download_all':
+            for item in self.manager.get_items():
+                with self.manager._lock:
+                    if item.state in {'已下載', '未偵測到日語語音', '下載中', '準備中', '字幕準備中',
+                                      '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}:
+                        continue
+                    item.progress, item.speed, item.error = 0, '', ''
+                    destination = item.dest or args[0] or 'download'
+                os.makedirs(destination, exist_ok=True)
+                self.manager.enqueue(item.url, destination)
+        elif action == 'retry':
+            url, = args
+            item = next((item for item in self.manager.get_items() if item.url == url), None)
+            if item is not None and _download_row_action(item):
+                dest = item.dest or 'download'
+                os.makedirs(dest, exist_ok=True)
+                if not self.manager.restart(url, dest):
+                    with self.manager._lock:
+                        item.progress, item.speed, item.error = 0, '', ''
+                    self.manager.enqueue(url, dest)
+        elif action == 'remove':
+            self.manager.remove_item(*args)
+        elif action == 'cancel_all':
+            self.listings.stop_all()
+            self.manager.cancel_all()
+        elif action == 'clear_all':
+            self.listings.stop_all()
+            self.manager.clear_all()
+            return self._save(wait=True)
+        elif action == 'save':
+            return self._save(wait=True)
+        elif action == 'listing_batch':
+            request, batch = args
+            if not self._accepting or request.stopped.is_set():
+                return 0
+            return sum(self.manager.enqueue_listing_video(video, request.destination, request.epoch)
+                       for video in batch if not request.stopped.is_set())
+        elif action == 'listing_error':
+            request, error = args
+            if self._accepting and not request.stopped.is_set() and request.epoch == self.manager.cancellation_epoch:
+                self.errors.put(str(error))
+        elif action == 'close':
+            if self._final_snapshot is None:
+                # Capture recoverable states before cancellation changes them.
+                rows = self.manager.snapshot_csv()
+                active = {'準備中', '下載中', '等待中', '字幕準備中',
+                          '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}
+                self._final_snapshot = (rows[0],) + tuple(
+                    ('未完成', row[1], row[2], '', *row[4:]) if row[0] in active else row
+                    for row in rows[1:])
+            self.manager.cancel_all(cleanup=False)
+            if self._abandoned.is_set():
+                raise RuntimeError('Close was abandoned')
+            self.listings.wait_stopped()
+            if self._failed_writes:
+                if not args or not args[0]:
+                    raise next(iter(self._failed_writes.values()))[2]
+                # An explicit close retry must actually retry failed writes.
+                # Keep the actor alive after a failed close until this succeeds
+                # or the user chooses to abandon shutdown.
+                for key, (command, values, _) in tuple(self._failed_writes.items()):
+                    self._execute(command, values)
+                    self._failed_writes.pop(key)
+            result = self._writer.submit(self._final_snapshot).result()
+            self._writer.close()
+            return result
+        return True
+
+    def _run(self):
+        while not self._abandoned.is_set():
+            try:
+                action, args, future = self._commands.get(timeout=.2)
+            except queue.Empty:
+                self._check_save()
+                if self._accepting and time.monotonic() >= self._next_save:
+                    self._next_save = time.monotonic() + 5
+                    try:
+                        self._save()
+                    except Exception as exc:
+                        self.errors.put(str(exc))
+                continue
+            if not future.set_running_or_notify_cancel():
+                continue
+            write_key = self._write_key(action, args)
+            try:
+                result = self._execute(action, args)
+            except Exception as exc:
+                if write_key is not None:
+                    self._failed_writes[write_key] = action, deepcopy(args), exc
+                future.set_exception(exc)
+            else:
+                if write_key is not None:
+                    self._failed_writes.pop(write_key, None)
+                future.set_result(result)
+                if action == 'close':
+                    return

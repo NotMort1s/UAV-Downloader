@@ -18,6 +18,7 @@ on:
       - "scripts/**"
       - "requirements.txt"
       - "tests/**"
+      - "tools/manual/check_qt_executable.py"
       - ".github/workflows/windows-build.yml"
 
 permissions:
@@ -131,6 +132,13 @@ jobs:
           )) {
             if (!(Test-Path -LiteralPath $file)) { throw "Missing $file" }
           }
+
+      - name: Verify Qt executable startup and shutdown
+        shell: pwsh
+        run: |
+          python tools/manual/check_qt_executable.py --exe dist/UAV_Browser.exe --output build/browser-qt-startup.json
+          python tools/manual/check_qt_executable.py --exe dist/UAV_Watcher.exe --output build/watcher-qt-startup.json
+          python tools/manual/check_qt_executable.py --exe dist/UAV_Watcher_portable/UAV_Watcher.exe --output build/watcher-portable-qt-startup.json
 
       - name: Generate artifact attestation
         uses: actions/attest@v4

@@ -1,0 +1,2075 @@
+{
+  "issue": "UAV-016",
+  "status": "DONE",
+  "date": "2026-10-14",
+  "base": "bd06c66e8e23ee3cfb90a0ce642064c986d58428",
+  "branch": "codex/task-row-alignment",
+  "python": "3.12.10",
+  "pyside6": "6.10.2",
+  "baseline": {
+    "report": "build/task-alignment-baseline.json",
+    "language": "zh-Hans",
+    "checks": [],
+    "errors": [
+      "AssertionError: https://jable.tv/videos/layout-0/: action requeue has incorrect button label (phase 2)"
+    ],
+    "scenarios": [],
+    "captures": [],
+    "exit_code": 0,
+    "final_phase": 2
+  },
+  "unit": {
+    "tests": 886,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "time_seconds": 21.711
+  },
+  "layout_checks": 64,
+  "geometry_scenarios": 48,
+  "task_geometry_measurements": 528,
+  "matrix": [
+    {
+      "report": "build/task-alignment-en-100.json",
+      "language": "en",
+      "dpr": 1.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-en-100-1280-0.png",
+        "task-alignment-en-100-1280-1.png",
+        "task-alignment-en-100-980-0.png",
+        "task-alignment-en-100-980-1.png",
+        "task-alignment-en-100-1600-0.png",
+        "task-alignment-en-100-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-en-200.json",
+      "language": "en",
+      "dpr": 2.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-en-200-1280-0.png",
+        "task-alignment-en-200-1280-1.png",
+        "task-alignment-en-200-980-0.png",
+        "task-alignment-en-200-980-1.png",
+        "task-alignment-en-200-1600-0.png",
+        "task-alignment-en-200-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-zh-100.json",
+      "language": "zh",
+      "dpr": 1.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-zh-100-1280-0.png",
+        "task-alignment-zh-100-1280-1.png",
+        "task-alignment-zh-100-980-0.png",
+        "task-alignment-zh-100-980-1.png",
+        "task-alignment-zh-100-1600-0.png",
+        "task-alignment-zh-100-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-zh-200.json",
+      "language": "zh",
+      "dpr": 2.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-zh-200-1280-0.png",
+        "task-alignment-zh-200-1280-1.png",
+        "task-alignment-zh-200-980-0.png",
+        "task-alignment-zh-200-980-1.png",
+        "task-alignment-zh-200-1600-0.png",
+        "task-alignment-zh-200-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-zh-Hans-100.json",
+      "language": "zh-Hans",
+      "dpr": 1.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-zh-Hans-100-1280-0.png",
+        "task-alignment-zh-Hans-100-1280-1.png",
+        "task-alignment-zh-Hans-100-980-0.png",
+        "task-alignment-zh-Hans-100-980-1.png",
+        "task-alignment-zh-Hans-100-1600-0.png",
+        "task-alignment-zh-Hans-100-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-zh-Hans-200.json",
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-zh-Hans-200-1280-0.png",
+        "task-alignment-zh-Hans-200-1280-1.png",
+        "task-alignment-zh-Hans-200-980-0.png",
+        "task-alignment-zh-Hans-200-980-1.png",
+        "task-alignment-zh-Hans-200-1600-0.png",
+        "task-alignment-zh-Hans-200-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-ja-100.json",
+      "language": "ja",
+      "dpr": 1.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-ja-100-1280-0.png",
+        "task-alignment-ja-100-1280-1.png",
+        "task-alignment-ja-100-980-0.png",
+        "task-alignment-ja-100-980-1.png",
+        "task-alignment-ja-100-1600-0.png",
+        "task-alignment-ja-100-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    },
+    {
+      "report": "build/task-alignment-ja-200.json",
+      "language": "ja",
+      "dpr": 2.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "live preparing-to-completed change hides action without shifting geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": [],
+      "captures": [
+        "task-alignment-ja-200-1280-0.png",
+        "task-alignment-ja-200-1280-1.png",
+        "task-alignment-ja-200-980-0.png",
+        "task-alignment-ja-200-980-1.png",
+        "task-alignment-ja-200-1600-0.png",
+        "task-alignment-ja-200-1600-1.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99,
+      "scenarios": [
+        {
+          "window_width": 1280,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 1280,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 742.0,
+              "max": 742.0
+            },
+            "right": {
+              "min": 1012.0,
+              "max": 1012.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1136.0,
+              "max": 1136.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 980,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 472.0,
+              "max": 472.0
+            },
+            "right": {
+              "min": 712.0,
+              "max": 712.0
+            },
+            "width": {
+              "min": 240.0,
+              "max": 240.0
+            },
+            "remove_left": {
+              "min": 836.0,
+              "max": 836.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 0,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        },
+        {
+          "window_width": 1600,
+          "variant": 1,
+          "tasks": 11,
+          "statistics": {
+            "left": {
+              "min": 1062.0,
+              "max": 1062.0
+            },
+            "right": {
+              "min": 1332.0,
+              "max": 1332.0
+            },
+            "width": {
+              "min": 270.0,
+              "max": 270.0
+            },
+            "remove_left": {
+              "min": 1456.0,
+              "max": 1456.0
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "original_feature_checks": 88,
+  "original_features": [
+    {
+      "report": "build/task-rows-parity-browser-en.json",
+      "workspace": "browser",
+      "language": "en",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 global light/dark button persisted; system mode remains available",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-browser-en-tasks.png",
+        "task-rows-parity-browser-en-browse.png",
+        "task-rows-parity-browser-en-update.png",
+        "task-rows-parity-browser-en-local-subtitle-error.png",
+        "task-rows-parity-browser-en-local-subtitle-completed.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-browser-zh.json",
+      "workspace": "browser",
+      "language": "zh",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 global light/dark button persisted; system mode remains available",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-browser-zh-tasks.png",
+        "task-rows-parity-browser-zh-browse.png",
+        "task-rows-parity-browser-zh-update.png",
+        "task-rows-parity-browser-zh-local-subtitle-error.png",
+        "task-rows-parity-browser-zh-local-subtitle-completed.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-browser-zh-Hans.json",
+      "workspace": "browser",
+      "language": "zh-Hans",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 global light/dark button persisted; system mode remains available",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-browser-zh-Hans-tasks.png",
+        "task-rows-parity-browser-zh-Hans-browse.png",
+        "task-rows-parity-browser-zh-Hans-update.png",
+        "task-rows-parity-browser-zh-Hans-local-subtitle-error.png",
+        "task-rows-parity-browser-zh-Hans-local-subtitle-completed.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-browser-ja.json",
+      "workspace": "browser",
+      "language": "ja",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 global light/dark button persisted; system mode remains available",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-browser-ja-tasks.png",
+        "task-rows-parity-browser-ja-browse.png",
+        "task-rows-parity-browser-ja-update.png",
+        "task-rows-parity-browser-ja-local-subtitle-error.png",
+        "task-rows-parity-browser-ja-local-subtitle-completed.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-watcher-en.json",
+      "workspace": "watcher",
+      "language": "en",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-watcher-en-calendar.png",
+        "task-rows-parity-watcher-en-monitor.png",
+        "task-rows-parity-watcher-en-activity.png",
+        "task-rows-parity-watcher-en-all-versions.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-watcher-zh.json",
+      "workspace": "watcher",
+      "language": "zh",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-watcher-zh-calendar.png",
+        "task-rows-parity-watcher-zh-monitor.png",
+        "task-rows-parity-watcher-zh-activity.png",
+        "task-rows-parity-watcher-zh-all-versions.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-watcher-zh-Hans.json",
+      "workspace": "watcher",
+      "language": "zh-Hans",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-watcher-zh-Hans-calendar.png",
+        "task-rows-parity-watcher-zh-Hans-monitor.png",
+        "task-rows-parity-watcher-zh-Hans-activity.png",
+        "task-rows-parity-watcher-zh-Hans-all-versions.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-parity-watcher-ja.json",
+      "workspace": "watcher",
+      "language": "ja",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-parity-watcher-ja-calendar.png",
+        "task-rows-parity-watcher-ja-monitor.png",
+        "task-rows-parity-watcher-ja-activity.png",
+        "task-rows-parity-watcher-ja-all-versions.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    }
+  ],
+  "global_action_checks": 8,
+  "global_actions": [
+    {
+      "report": "build/task-rows-global-ui.json",
+      "checks": [
+        "one shared directory entry; theme icon works on all four pages",
+        "global save syncs theme only; language/proxy drafts survive; appearance save keeps new theme",
+        "system mode tracks runtime palette; shortcut leaves system mode using effective appearance",
+        "failed theme save retains old appearance; retry persists selected appearance",
+        "19 action tooltips appear after real pointer hover and stay inside minimum window",
+        "keyboard Tab focus reveals action help",
+        "dark-theme tooltip retains readable foreground/background"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-global-ui-clearAllButton.png",
+        "task-rows-global-ui-themeToggleButton.png",
+        "task-rows-global-ui-tasks.png",
+        "task-rows-global-ui-dark-tooltip.png"
+      ],
+      "tooltips": [
+        {
+          "button": "chooseDirectoryButton-destinationInput",
+          "text": "选择并记住新任务的保存文件夹；已有任务保留原位置。",
+          "width": 312.0
+        },
+        {
+          "button": "openDirectoryButton-destinationInput",
+          "text": "在文件管理器中打开显示的保存文件夹；这是新任务的默认位置。",
+          "width": 360.0
+        },
+        {
+          "button": "linkImportToggle",
+          "text": "展开或收起链接输入；粘贴支持的视频或列表页链接，点击 ? 查看适用范围。",
+          "width": 360.0
+        },
+        {
+          "button": "queueInputButton",
+          "text": "加入视频链接，暂不下载；列表页请使用“添加并开始”。",
+          "width": 324.0
+        },
+        {
+          "button": "downloadInputButton",
+          "text": "加入链接并开始下载；支持的列表页先抓取视频。",
+          "width": 276.0
+        },
+        {
+          "button": "linkHelpButton",
+          "text": "支持站点与兼容入口",
+          "width": 120.0
+        },
+        {
+          "button": "cancelAllButton",
+          "text": "停止下载／字幕任务及链接导入，保留任务记录；此操作不是暂停下载。",
+          "width": 360.0
+        },
+        {
+          "button": "downloadAllButton",
+          "text": "开始未完成的下载，跳过已完成与进行中任务；输入框内的链接也会一并处理。",
+          "width": 360.0
+        },
+        {
+          "button": "clearAllButton",
+          "text": "取消进行中的任务／导入并清空全部记录，包含已完成记录；保留已完成视频。",
+          "width": 360.0
+        },
+        {
+          "button": "saveQueueButton",
+          "text": "立即保存任务记录；程序也会自动保存。此操作不是导出视频。",
+          "width": 348.0
+        },
+        {
+          "button": "importUrlsButton",
+          "text": "从 TXT／CSV 读取支持的视频链接，跳过重复项并加入列表，暂不下载。",
+          "width": 360.0
+        },
+        {
+          "button": "localSubtitleButton",
+          "text": "按当前字幕设置处理已有本地视频，不重新下载视频。",
+          "width": 300.0
+        },
+        {
+          "button": "selectTasksButton",
+          "text": "选择列表中全部任务以便批量移除；选择不会开始下载。",
+          "width": 312.0
+        },
+        {
+          "button": "deselectTasksButton",
+          "text": "取消任务选择，不停止或移除任务。",
+          "width": 204.0
+        },
+        {
+          "button": "removeSelectedButton",
+          "text": "移除所选记录；进行中的对应任务也会取消。保留已完成视频。",
+          "width": 348.0
+        },
+        {
+          "button": "retryTaskButton-https://jable.tv/videos/help-test/",
+          "text": "使用原保存文件夹重试此下载。",
+          "width": 180.0
+        },
+        {
+          "button": "removeTaskButton-https://jable.tv/videos/help-test/",
+          "text": "移除此记录，若正在执行则取消任务；保留已完成视频。",
+          "width": 312.0
+        },
+        {
+          "button": "clearMessagesButton",
+          "text": "只清除显示的运行日志，保留任务列表与视频文件。",
+          "width": 288.0
+        },
+        {
+          "button": "themeToggleButton",
+          "text": "主题切换 · 当前：浅色。点击使用深色并保存固定主题；可在设置选择跟随系统。",
+          "width": 360.0
+        }
+      ],
+      "theme_pages": [
+        {
+          "page": 0,
+          "applied": "light"
+        },
+        {
+          "page": 1,
+          "applied": "dark"
+        },
+        {
+          "page": 2,
+          "applied": "light"
+        },
+        {
+          "page": 3,
+          "applied": "dark"
+        }
+      ],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-global-ui-reload.json",
+      "checks": [
+        "fresh process restores theme and shared directory"
+      ],
+      "errors": [],
+      "captures": [],
+      "tooltips": [],
+      "theme_pages": [],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    }
+  ],
+  "browser_workflow_checks": 7,
+  "browser_workflow": [
+    {
+      "report": "build/task-rows-browser-flow.json",
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window retains complete visible cards and separates search/destination",
+        "picker result saves shared directory; browser opens validated directory",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": [],
+      "captures": [
+        "task-rows-browser-flow-loading.png",
+        "task-rows-browser-flow-wide.png",
+        "task-rows-browser-flow-failure.png",
+        "task-rows-browser-flow-narrow.png",
+        "task-rows-browser-flow-tasks.png"
+      ],
+      "loading_frames": [
+        "dc9d36249b00fe0911a9290933686e6c1419822feb6b36772f454c9a35008cbd",
+        "617f1c313f07f76b8766184ffb1d1f1c218d3b65b54d35236dfa84d33305029b",
+        "15eaa37d0de0ae396a5d2b59715bf1e7f52c7697d23b6f4d90dda1e2b3e207b9",
+        "ced84973c9d20ed1bfd27fb172798fe018c65111177f2d63318986899226d26c",
+        "16c4c468cdb05190d95e0704c60f3f63749f51ef53a5d0a03a937d60ff075d92",
+        "5bebeaba1f33d2631c1e3df0e650fac81c104e73b8e6c27950e907b0aa3efb77",
+        "5eacc9f8c88690615f24d99af600b12d833fdf3b7ad85d8ccda5f3255b34cec2",
+        "6fc96860de834b1271e472ab587f51c7b036205df1d901e75128d8add65e3564"
+      ],
+      "language": "zh-Hans",
+      "sizes": [
+        {
+          "url": "load-MP4",
+          "downloaded_bytes": 6249967,
+          "total_bytes": 6249967,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        },
+        {
+          "url": "load-HLS",
+          "downloaded_bytes": 6436180,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "segments"
+        },
+        {
+          "url": "load-UNKNOWN",
+          "downloaded_bytes": 6249967,
+          "total_bytes": -1,
+          "file_bytes": 6249967,
+          "kind": "bytes"
+        }
+      ],
+      "media": {
+        "outputs": [
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          },
+          {
+            "kind": "HLS",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": null
+          },
+          {
+            "kind": "MP4",
+            "bytes": 6249967,
+            "decoded": true,
+            "checksum_matches": true
+          }
+        ],
+        "range_requests": 5,
+        "segment_requests": 16,
+        "source_bytes": 6249967,
+        "loopback_only": true,
+        "cpu_load": false,
+        "cpu_filter_threads": 0
+      },
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-browser-flow-reload.json",
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "captures": [],
+      "loading_frames": [],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/task-rows-browser-flow-override.json",
+      "checks": [
+        "fresh process: explicit directory wins; saved directory and size records restored"
+      ],
+      "errors": [],
+      "captures": [],
+      "loading_frames": [],
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    }
+  ],
+  "frozen_startup_checks": 12,
+  "frozen": [
+    {
+      "report": "build/task-rows-exe-browser.json",
+      "artifact": "UAV_Browser.exe",
+      "sha256": "840dc4b84060ade17e1ebf2d4b7c447b16e188dcdf8733fba9fab5d024122d58",
+      "bytes": 149010241,
+      "file_version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.62,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.81,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 7.62,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.56,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        }
+      ]
+    },
+    {
+      "report": "build/task-rows-exe-watcher.json",
+      "artifact": "UAV_Watcher.exe",
+      "sha256": "8a1de9eae981e6c4c96e53c6d4926d96b1afbb2f655f7471ca657be6c0656951",
+      "bytes": 149006434,
+      "file_version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.95,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 7.05,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 7.24,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 7.31,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        }
+      ]
+    },
+    {
+      "report": "build/task-rows-exe-portable.json",
+      "artifact": "UAV_Watcher_portable/UAV_Watcher.exe",
+      "sha256": "cf94a25f038a7653968c9344f3d2c757bf456e9a3fb2c654bc3bc7157a3c812e",
+      "bytes": 8639476,
+      "file_version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 2.01,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 1.92,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 2.05,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 2.05,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "device_pixel_ratio": 2.0
+        }
+      ]
+    }
+  ],
+  "artifacts": {
+    "hashes": {
+      "UAV_Browser.exe": "840dc4b84060ade17e1ebf2d4b7c447b16e188dcdf8733fba9fab5d024122d58",
+      "UAV_Watcher.exe": "8a1de9eae981e6c4c96e53c6d4926d96b1afbb2f655f7471ca657be6c0656951",
+      "UAV_Watcher_portable/UAV_Watcher.exe": "cf94a25f038a7653968c9344f3d2c757bf456e9a3fb2c654bc3bc7157a3c812e",
+      "UAV_Watcher_portable.zip": "f6b1b3885ecbcc677212b1a2a119b0cda973f14ae1c873f2c1fdbf3578c53a8f"
+    },
+    "resources": {
+      "UAV_Browser.exe": {
+        "resources": 16,
+        "mismatch": []
+      },
+      "UAV_Watcher.exe": {
+        "resources": 16,
+        "mismatch": []
+      },
+      "UAV_Watcher_portable/UAV_Watcher.exe": {
+        "resources": 16,
+        "mismatch": []
+      }
+    },
+    "portable_zip_crc_valid": true
+  },
+  "source_files": {
+    "src/uav_downloader/ui/qt/TaskTransfer.qml": {
+      "sha256_at_build": "a53826671f6275d2c737607a04750411c2687ff8ec9e791ccc2a51963dc4b59e",
+      "git_blob": "da2e6a66da23c521ebee3aeeb4e552a7d8544a08"
+    },
+    "src/uav_downloader/ui/qt/Tasks.qml": {
+      "sha256_at_build": "004b98cd8cd3848b49e29b003ebc884858dff9f1b43df72ee4b9329bab2c6319",
+      "git_blob": "f0c1985bab8be0ceea7aab815b243ea76b44f3a6"
+    },
+    "tests/test_qt_task_row_layout.py": {
+      "sha256_at_build": "4169c78aa9bb664f794b5e9023dab8e93a59262d6c3312f41d263a2bd73f3a7a",
+      "git_blob": "bf9b8f8a0545b44137ef697ebd22ecf7a67a767a"
+    },
+    "tools/manual/check_task_row_layout.py": {
+      "sha256_at_build": "b92f041618ee27d30dc8c9651df8f49ce53592cb9d6e48d83c47ea2706142f89",
+      "git_blob": "fb01bfd3001beea47e28507f820d9f8c25c9be55"
+    }
+  },
+  "scope": [
+    "Production QML and real model/command workers; isolated profiles and offline site/update/clipboard fixtures.",
+    "Ten distinct states plus a separate HLS row; eleven delegates measured in each of forty-eight scenarios. Widths 980/1280/1600, short/long content and dark/light themes.",
+    "Actual DPR 1/2 using QT_SCALE_FACTOR 0.5/1 on a DPR-2 system. Same-window geometry invariant; filled percentage and unknown-total animation retain existing semantics.",
+    "Dynamic completion hides the task action without changing geometry; real pointer retry dispatches exactly once. Downloads in layout scenarios are not started.",
+    "The complete test suite adds an isolated offscreen/software child-process regression; separate native-window cases render on the actual Qt backend.",
+    "Three builds each match fourteen QML files plus two SVG icons, retain PE 3.2.1.0, and pass four-language startup/save/exit. ZIP CRC and SHA-256 recorded.",
+    "No claim of original-device physical tearing, cross-monitor DPI, pause/resume or completed-task cleanup; no GitHub release publication."
+  ]
+}

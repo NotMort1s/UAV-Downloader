@@ -5,7 +5,11 @@ import QtQuick.Layouts
 ColumnLayout {
     id: info
     property var row
-    Layout.preferredWidth: 270
+    property real columnWidth: 270
+    Layout.fillWidth: false
+    Layout.minimumWidth: columnWidth
+    Layout.preferredWidth: columnWidth
+    Layout.maximumWidth: columnWidth
     spacing: 4
     function size(value) {
         if (value < 0) return i18n.strings.qt_size_unknown
@@ -31,6 +35,7 @@ ColumnLayout {
         return parts.join(" · ")
     }
     ProgressBar {
+        objectName: "taskProgressBar"
         Layout.fillWidth: true
         palette.dark: palette.highlight
         value: info.row ? info.row.progress / 100 : 0

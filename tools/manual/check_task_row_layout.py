@@ -1,0 +1,183 @@
+"""Measure real task delegates across states, text changes and window widths."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja'], default='zh-Hans')
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--quick', action='store_true')
+    parser.add_argument('--no-capture', action='store_true')
+    args = parser.parse_args()
+    args.output = args.output.resolve(); args.output.parent.mkdir(parents=True, exist_ok=True)
+    (ROOT / 'build').mkdir(exist_ok=True); sys.path.insert(0, str(ROOT / 'src'))
+    with tempfile.TemporaryDirectory(prefix='task-layout-', dir=ROOT / 'build') as name:
+        directory = Path(name); os.environ['APPDATA'] = str(directory / 'profile')
+        from PySide6 import QtQml
+        from PySide6.QtCore import QObject, QTimer, Signal, QPointF, Qt
+        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtTest import QTest
+        from uav_downloader.core import config, paths
+        from uav_downloader.core.update_service import UpdateService
+        from uav_downloader.ui.qt import browse_controller, update_controller
+        from uav_downloader.apps.qt_tasks import main as desktop_main
+        paths.select_portable_state_dir = lambda unused: directory / 'portable'
+        config._read_windows_proxy_settings = lambda: None
+        config._save_prefs(dict(lang=args.language, theme='dark'))
+        class Clipboard(QObject):
+            dataChanged = Signal()
+            def text(self): return ''
+        clipboard = Clipboard(); QGuiApplication.clipboard = lambda self: clipboard
+        real_browser = browse_controller.BrowseController
+        browse_controller.BrowseController = lambda tasks: real_browser(tasks, fetcher=lambda *a: dict(base='https://example.test', categories=[], videos=[]))
+        update_controller.UpdateService = lambda channel=None: UpdateService(channel, checker=lambda: dict(version='3.2.1', html_url='https://example.test', notes='', assets={}))
+        states = ['準備中', '下載中', '字幕模型準備中', '字幕辨識中', '字幕翻譯中', '等待中', '未完成', '已取消', '已下載', '未偵測到日語語音', '下載中']
+        urls = [f'https://jable.tv/videos/layout-{i}/' for i in range(len(states))]
+        widths = [1280,980] if args.quick else [1280,980,1600]
+        scenarios = [(width, variant) for width in widths for variant in (0,1)]
+        observed = dict(language=args.language, checks=[], errors=[], scenarios=[], captures=[])
+        phase, ticks, scenario, scans = [0], [0], [0], [0]
+        samples, dispatched = {}, []
+
+        class Engine(QtQml.QQmlApplicationEngine):
+            def __init__(self):
+                super().__init__(); self.references = []
+                self.warnings.connect(lambda values: observed['errors'].extend(str(x) for x in values))
+                self.timer = QTimer(self); self.timer.timeout.connect(self.drive); self.timer.start(100)
+            def walk(self, node):
+                self.references.append(node); yield node
+                for child in node.childItems(): yield from self.walk(child)
+            def delegates(self, view):
+                return {node.property('url'): node for node in self.walk(view) if node.property('url') in urls}
+            def measure(self, row, expected_action, texts):
+                label = row.findChild(QObject, 'taskSizeLabel'); info = label.parentItem()
+                bar = next(node for node in info.childItems() if node.property('indeterminate') is not None)
+                position = bar.mapToScene(QPointF())
+                retry = row.findChild(QObject,'retryTaskButton-' + row.property('url'))
+                remove = row.findChild(QObject,'removeTaskButton-' + row.property('url'))
+                assert retry.property('visible') == bool(expected_action), f'{row.property("url")}: retry visibility does not follow task action {expected_action!r}'
+                if expected_action:
+                    assert retry.property('text') == texts['requeue_short' if expected_action == 'requeue' else 'retry_short'], f'{row.property("url")}: action {expected_action} has incorrect button label'
+                    expected_tip = texts['qt_tip_requeue' if expected_action == 'requeue' else 'qt_tip_retry']
+                    assert retry.property('helpText') == expected_tip
+                bounds = info.mapToScene(QPointF())
+                origin = row.mapToScene(QPointF())
+                assert bounds.x() >= origin.x() and bounds.x()+info.width() <= origin.x()+row.width()+1
+                assert info.height() <= row.height()-24+1, 'transfer text clips vertically'
+                return dict(left=round(position.x(),2), right=round(position.x()+bar.width(),2), width=round(bar.width(),2), remove_left=round(remove.mapToScene(QPointF()).x(),2), action=expected_action, indeterminate=bar.property('indeterminate'))
+            def capture(self, name):
+                if args.no_capture: return
+                path = args.output.with_name(args.output.stem+'-'+name+'.png')
+                assert self.rootObjects()[0].grabWindow().save(str(path)); observed['captures'].append(path.name)
+            def drive(self):
+                ticks[0] += 1
+                if not self.rootObjects(): return
+                window = self.rootObjects()[0]; ctx = self.rootContext()
+                tasks = ctx.contextProperty('controller'); settings = ctx.contextProperty('settings')
+                if not tasks.ready or settings.busy: return
+                view = window.findChild(QObject,'taskList')
+                try:
+                    assert ticks[0] < 300, f'timeout phase {phase[0]}'
+                    if phase[0] == 0:
+                        manager = tasks.service.manager
+                        for i, state in enumerate(states):
+                            item = manager.add_item(urls[i], name='Layout '+str(i), state=state, dest=str(directory/'media'))
+                            item.progress=50; item.downloaded_bytes=1024**2; item.total_bytes=1024**3; item.size_kind='bytes'; item.speed='1.0 MB/s'
+                            if state in ('已下載','未偵測到日語語音'): item.file_bytes=1024**3
+                        manager.enqueue = lambda url, dest: dispatched.append(url)
+                        window.findChild(QObject,'workspaceTabs').setProperty('currentIndex',1)
+                        phase[0]=1
+                    elif phase[0] == 1:
+                        width, variant = scenarios[scenario[0]]
+                        window.resize(width,640 if width==980 else 820)
+                        settings.saveGroup('theme',dict(theme='light' if variant else 'dark'))
+                        with tasks.service.manager._lock:
+                            for i, item in enumerate(tasks.service.manager.get_items()):
+                                item.name = ('A very long video title ' * 30) if variant else 'Layout '+str(i)
+                                item.error = ('A long error detail ' * 30) if variant and item.state=='未完成' else ''
+                                item.speed = '9999.0 MB/s' if variant else '1.0 MB/s'
+                                item.downloaded_bytes=1024**2; item.total_bytes=1024**3
+                                item.size_kind='bytes'; item.file_bytes=1024**3 if item.state in ('已下載','未偵測到日語語音') else -1
+                            hls = tasks.service.manager._items[urls[10]]
+                            hls.size_kind='segments'; hls.total_bytes=-1; hls.downloaded_bytes=2**33
+                            hls.segments_done=1000000; hls.segments_total=2000000
+                            if variant:
+                                item = tasks.service.manager._items[urls[1]]
+                                item.total_bytes=-1; item.downloaded_bytes=2**40; item.size_kind='bytes'
+                                item = tasks.service.manager._items[urls[3]]
+                                item.file_bytes=2**40
+                        samples.clear(); scans[0]=0; view.setProperty('contentY',0); phase[0]=2
+                    elif phase[0] == 2:
+                        rows = {row.url: row for row in tasks.model._rows}
+                        if len(rows) != len(urls): return
+                        texts = ctx.contextProperty('i18n').strings
+                        for url, row in self.delegates(view).items():
+                            samples[url] = self.measure(row, rows[url].action, texts)
+                        scans[0] += 1
+                        if len(samples) == len(urls):
+                            expected=240 if window.width()==980 else 270
+                            for value in samples.values(): assert abs(value['width']-expected)<=1, f"expected {expected}, measured {value['width']}"
+                            assert samples[urls[1]]['indeterminate'] == bool(scenarios[scenario[0]][1])
+                            assert not samples[urls[10]]['indeterminate'], 'known HLS segment progress must remain determinate'
+                            for field in ('left','right','remove_left'):
+                                assert max(value[field] for value in samples.values())-min(value[field] for value in samples.values())<=1, f'{field} shifts with task state'
+                            observed['scenarios'].append(dict(window_width=window.width(), variant=scenarios[scenario[0]][1], tasks=len(samples), measurements=dict(samples)))
+                            observed['checks'].append(f'{int(window.width())}px / variant {scenarios[scenario[0]][1]}: equal track geometry, correct actions and unclipped transfer labels')
+                            view.setProperty('contentY',0); phase[0]=3
+                        else:
+                            assert scans[0] < 30, f'missing rows: {set(urls)-samples.keys()}'
+                            view.setProperty('contentY',min(scans[0]*126, max(0,view.property('contentHeight')-view.height())))
+                    elif phase[0] == 3:
+                        self.capture(str(int(window.width()))+'-'+str(scenarios[scenario[0]][1]))
+                        scenario[0]+=1
+                        if scenario[0]<len(scenarios): phase[0]=1
+                        else:
+                            # Change one live row to completed while keeping the same window.
+                            self.previous=samples[urls[0]].copy()
+                            tasks.service.manager._set_state(urls[0],'已下載',progress=100)
+                            with tasks.service.manager._lock:
+                                tasks.service.manager._items[urls[0]].file_bytes=2**32
+                            view.setProperty('contentY',0); phase[0]=4
+                    elif phase[0] == 4:
+                        item = self.delegates(view).get(urls[0])
+                        if item is None: return
+                        if item.property('action'): return
+                        changed = self.measure(item,'',ctx.contextProperty('i18n').strings)
+                        for field in ('left','right','width','remove_left'): assert abs(changed[field]-self.previous[field])<=1, f'{field} changes on live completion'
+                        observed['checks'].append('live preparing-to-completed change hides action without shifting geometry')
+                        # A real pointer click on a remaining retry action must dispatch once.
+                        index = next(i for i,row in enumerate(tasks.model._rows) if row.url==urls[6])
+                        view.setProperty('contentY',index*126); phase[0]=5
+                    elif phase[0] == 5:
+                        item=self.delegates(view).get(urls[6])
+                        if item is None: return
+                        button=item.findChild(QObject,'retryTaskButton-'+urls[6])
+                        point=button.mapToScene(QPointF(button.width()/2,button.height()/2))
+                        assert view.mapToScene(QPointF()).y() <= point.y() <= view.mapToScene(QPointF()).y()+view.height()
+                        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,point.toPoint()); phase[0]=6
+                    elif phase[0] == 6:
+                        if not dispatched: return
+                        assert dispatched == [urls[6]]
+                        observed['checks'].append('retry button pointer click dispatches the correct task once')
+                        observed['dpr']=window.devicePixelRatio(); phase[0]=99
+                    elif phase[0] == 99:
+                        self.timer.stop(); tasks.requestClose()
+                except Exception as error:
+                    observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})')
+                    self.timer.stop(); tasks.discardAndClose()
+        QtQml.QQmlApplicationEngine=Engine
+        result=desktop_main(['--workspace','browser','--queue',str(directory/'queue.csv'),'--watch-state',str(directory/'watcher')])
+        observed.update(exit_code=result, final_phase=phase[0])
+        args.output.write_text(json.dumps(observed,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+        print(json.dumps({key:observed[key] for key in ('checks','errors','exit_code','final_phase')}))
+        assert result==0 and phase[0]==99 and not observed['errors']
+
+
+if __name__=='__main__': main()

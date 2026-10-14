@@ -245,11 +245,15 @@ ApplicationWindow {
         }
         ListView {
             id: taskList; objectName: "taskList"
+            readonly property real transferColumnWidth: width < 1100 ? 240 : 270
+            readonly property real stateColumnWidth: width < 1100 ? 140 : 160
+            readonly property real actionButtonWidth: 100
             visible: tabs.currentIndex === root.tasksTabIndex
             Layout.fillWidth: true; Layout.fillHeight: true
             clip: true; model: tasks; reuseItems: true; spacing: 8; cacheBuffer: 180
             ScrollBar.vertical: ScrollBar {}
             delegate: Rectangle {
+                id: taskRow
                 required property string url
                 required property string name
                 required property var model
@@ -262,16 +266,47 @@ ApplicationWindow {
                 color: root.dark ? "#252b39" : "white"
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 12
-                    CheckBox { checked: selected; enabled: !controller.closing; Accessible.name: i18n.strings.qt_tip_select_row; Accessible.description: name; ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: i18n.strings.qt_tip_select_row; onClicked: controller.selectTask(url, checked) }
+                    CheckBox { Layout.minimumWidth: 40; Layout.preferredWidth: 40; Layout.maximumWidth: 40; checked: selected; enabled: !controller.closing; Accessible.name: i18n.strings.qt_tip_select_row; Accessible.description: name; ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: i18n.strings.qt_tip_select_row; onClicked: controller.selectTask(url, checked) }
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        Label { text: name; textFormat: Text.PlainText; color: root.dark ? "white" : "#202430"; elide: Text.ElideRight; Layout.fillWidth: true }
-                        Label { text: error || url; textFormat: Text.PlainText; color: error ? "#ed916c" : "#8490a5"; elide: Text.ElideRight; Layout.fillWidth: true }
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        Label { text: name; textFormat: Text.PlainText; color: root.dark ? "white" : "#202430"; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                        Label { text: error || url; textFormat: Text.PlainText; color: error ? "#ed916c" : "#8490a5"; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                     }
-                    Label { text: i18n.states[model.state] || model.state; textFormat: Text.PlainText; color: "#4da6ff" }
-                    TaskTransfer { row: model }
-                    ActionButton { objectName: "retryTaskButton-" + url; text: action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short; helpText: action === "requeue" ? i18n.strings.qt_tip_requeue : model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry; visible: action !== ""; enabled: !controller.closing; onClicked: controller.retry(url) }
-                    ActionButton { objectName: "removeTaskButton-" + url; text: i18n.strings.qt_remove; helpText: i18n.strings.qt_tip_remove_task; enabled: !controller.closing; onClicked: controller.remove(url) }
+                    Label {
+                        objectName: "taskStatusLabel"
+                        Layout.fillWidth: false
+                        Layout.minimumWidth: taskList.stateColumnWidth; Layout.preferredWidth: taskList.stateColumnWidth; Layout.maximumWidth: taskList.stateColumnWidth
+                        text: i18n.states[model.state] || model.state; textFormat: Text.PlainText; color: "#4da6ff"
+                        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                        HoverHandler { id: statusHover }
+                        ToolTip.visible: statusHover.hovered; ToolTip.delay: 500; ToolTip.text: text
+                    }
+                    TaskTransfer { row: model; columnWidth: taskList.transferColumnWidth }
+                    RowLayout {
+                        spacing: 12
+                        Layout.fillWidth: false
+                        Layout.minimumWidth: taskList.actionButtonWidth * 2 + spacing
+                        Layout.preferredWidth: Layout.minimumWidth; Layout.maximumWidth: Layout.minimumWidth
+                        Layout.minimumHeight: 40; Layout.preferredHeight: 40; Layout.maximumHeight: 40
+                        Item {
+                            Layout.minimumWidth: taskList.actionButtonWidth; Layout.preferredWidth: taskList.actionButtonWidth; Layout.maximumWidth: taskList.actionButtonWidth
+                            Layout.fillHeight: true
+                            ActionButton {
+                                anchors.fill: parent
+                                objectName: "retryTaskButton-" + taskRow.url
+                                text: taskRow.action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short
+                                helpText: taskRow.action === "requeue" ? i18n.strings.qt_tip_requeue : taskRow.model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry
+                                visible: taskRow.action !== ""; enabled: !controller.closing
+                                onClicked: controller.retry(taskRow.url)
+                            }
+                        }
+                        ActionButton {
+                            Layout.minimumWidth: taskList.actionButtonWidth; Layout.preferredWidth: taskList.actionButtonWidth; Layout.maximumWidth: taskList.actionButtonWidth
+                            Layout.fillHeight: true
+                            objectName: "removeTaskButton-" + taskRow.url; text: i18n.strings.qt_remove; helpText: i18n.strings.qt_tip_remove_task
+                            enabled: !controller.closing; onClicked: controller.remove(taskRow.url)
+                        }
+                    }
                 }
             }
         }

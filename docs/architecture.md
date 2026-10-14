@@ -64,6 +64,11 @@ configuration/queue loading, QML warnings and normal shutdown before uploading
 artifacts. See the [UAV-001 migration and acceptance record](./known-issues/UAV-001-qt-evaluation.md)
 for measurements and the remaining physical-display checks.
 
+The Qt migration is not yet functionally equivalent to the original desktop
+applications and still uses the pre-v3.2.1 business core. The
+[functional parity audit](./functional-parity-2026-10-14.zh-CN.md) records the
+confirmed omissions, version differences and required acceptance checks.
+
 ## Site boundary
 
 `uav_downloader.sites` owns the current registry and exposes canonical

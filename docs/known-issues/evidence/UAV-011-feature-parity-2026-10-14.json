@@ -1,0 +1,1141 @@
+{
+  "source_files": [
+    {
+      "file": "src/uav_downloader/__init__.py",
+      "original_sha256": "636f49c28b086ce3fedaf8b4417ae82b86d27b32c5c1b276547840f5dcce695b",
+      "current_sha256": "636f49c28b086ce3fedaf8b4417ae82b86d27b32c5c1b276547840f5dcce695b",
+      "upstream_sha256": "636f49c28b086ce3fedaf8b4417ae82b86d27b32c5c1b276547840f5dcce695b",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/apps/__init__.py",
+      "original_sha256": "86ff2998813ba8698975c9d7bf7cbc8742f37c4a59b4bfd7906859dbc7d13947",
+      "current_sha256": "86ff2998813ba8698975c9d7bf7cbc8742f37c4a59b4bfd7906859dbc7d13947",
+      "upstream_sha256": "86ff2998813ba8698975c9d7bf7cbc8742f37c4a59b4bfd7906859dbc7d13947",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/apps/browse.py",
+      "original_sha256": "112e05255b10880afec128c323dda015a967489896dd64686d4419544f329a51",
+      "current_sha256": "2589915a0f7c47545b60e42a23b171031be0d55a5221f5fc4b29d32f7615f56b",
+      "upstream_sha256": "c8d291ba04c903862847212ba5fa46e6401838df1f1f8a4ff78fd42284d47303",
+      "same_as_original": false,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/apps/watch.py",
+      "original_sha256": "671500ddad9458f41f2b564b7572a11f72fce9a8a88574f41dccf24dcf41ea63",
+      "current_sha256": "7b59b6131298b5faa6c24ee728d7c3ae428d0627d49372aaee09e233fc1a31db",
+      "upstream_sha256": "d422796d36202d7d3ee7151ef6852907b240fca8e9047c2ad6adf5d9e5bebe79",
+      "same_as_original": false,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/apps/watch_categories.py",
+      "original_sha256": "cf37e29c4004f6d5692dc9c35c4faa2aa0d85000cde1a6dde04d47e4a431c47b",
+      "current_sha256": "cf37e29c4004f6d5692dc9c35c4faa2aa0d85000cde1a6dde04d47e4a431c47b",
+      "upstream_sha256": "cf37e29c4004f6d5692dc9c35c4faa2aa0d85000cde1a6dde04d47e4a431c47b",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/cli/__init__.py",
+      "original_sha256": "f7a55480bb3d290b3f00fef2bf4623258c7e421a8b4529a2ec18d7ec14568b04",
+      "current_sha256": "f7a55480bb3d290b3f00fef2bf4623258c7e421a8b4529a2ec18d7ec14568b04",
+      "upstream_sha256": "f7a55480bb3d290b3f00fef2bf4623258c7e421a8b4529a2ec18d7ec14568b04",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/cli/args.py",
+      "original_sha256": "c417dcdbda5b2b907e25ea972ac740774a9410411f6297491a26c4cc368b0ba0",
+      "current_sha256": "d6c4053afb979be59da75b49815ad4bf4d2df0e2b6f3697a90e7552ea71c4e27",
+      "upstream_sha256": "c417dcdbda5b2b907e25ea972ac740774a9410411f6297491a26c4cc368b0ba0",
+      "same_as_original": false,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/cli/headless.py",
+      "original_sha256": "9e6b4db059657dfd5a7edae4898ba1337381d595a1d0c8b3ff75215b68a0e73e",
+      "current_sha256": "9e6b4db059657dfd5a7edae4898ba1337381d595a1d0c8b3ff75215b68a0e73e",
+      "upstream_sha256": "1f8161609b3641193be5aa53cc626337ed6fe0c3b13de0001d54a633375f5aa2",
+      "same_as_original": true,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/cli/main.py",
+      "original_sha256": "8e89a9fe959dd2c9a9cae4089ca07e82c800e5e09a184bd981b4bc2678ab9382",
+      "current_sha256": "8e89a9fe959dd2c9a9cae4089ca07e82c800e5e09a184bd981b4bc2678ab9382",
+      "upstream_sha256": "8e89a9fe959dd2c9a9cae4089ca07e82c800e5e09a184bd981b4bc2678ab9382",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/__init__.py",
+      "original_sha256": "a81c04035ba6c3fd59b157838e29bae9ab07a40bdd7debe32986a5fa1c359324",
+      "current_sha256": "a81c04035ba6c3fd59b157838e29bae9ab07a40bdd7debe32986a5fa1c359324",
+      "upstream_sha256": "a81c04035ba6c3fd59b157838e29bae9ab07a40bdd7debe32986a5fa1c359324",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/bootstrap.py",
+      "original_sha256": "9024e7bd46325e53a5bbefca0cdc1e0822aa1faef0464679c8a14a047e476c6b",
+      "current_sha256": "9024e7bd46325e53a5bbefca0cdc1e0822aa1faef0464679c8a14a047e476c6b",
+      "upstream_sha256": "9024e7bd46325e53a5bbefca0cdc1e0822aa1faef0464679c8a14a047e476c6b",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/config.py",
+      "original_sha256": "181406c4e8d1c6ff111e5361250b947cd53711dfb4afb491a7656160f827010a",
+      "current_sha256": "a13c40f2b43bf161581e5c9a1095cc59478a23cfde6a4ab94984c312842de6d0",
+      "upstream_sha256": "b8bf25ac7f916746c91f297eaecb751c8f852cfe351e0bfa22d4c709f37d0200",
+      "same_as_original": false,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/core/crashlog.py",
+      "original_sha256": "844d38802b3f267613d78fcae8fa0dcb4d6c9ff44ca7a65a2a058c2afaacbb68",
+      "current_sha256": "844d38802b3f267613d78fcae8fa0dcb4d6c9ff44ca7a65a2a058c2afaacbb68",
+      "upstream_sha256": "844d38802b3f267613d78fcae8fa0dcb4d6c9ff44ca7a65a2a058c2afaacbb68",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/paths.py",
+      "original_sha256": "d3a1e3ec91b8a067787b3245806315d816246c896630188f0c286f6d35249cb4",
+      "current_sha256": "d3a1e3ec91b8a067787b3245806315d816246c896630188f0c286f6d35249cb4",
+      "upstream_sha256": "d3a1e3ec91b8a067787b3245806315d816246c896630188f0c286f6d35249cb4",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/ssl.py",
+      "original_sha256": "e7c5a4fd562ec5f4fc9dac058366ccb36b09606101139da57a9228b5a5310336",
+      "current_sha256": "e7c5a4fd562ec5f4fc9dac058366ccb36b09606101139da57a9228b5a5310336",
+      "upstream_sha256": "e7c5a4fd562ec5f4fc9dac058366ccb36b09606101139da57a9228b5a5310336",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/updater.py",
+      "original_sha256": "4f3538412a0904ad331183efd9ffa0947956f13c4752a6186dac360559672fc6",
+      "current_sha256": "3fee3596e8dc017547cb98cb9a1cbf657759d4b8c6ced04196979f718d118289",
+      "upstream_sha256": "4f3538412a0904ad331183efd9ffa0947956f13c4752a6186dac360559672fc6",
+      "same_as_original": false,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/core/video_identity.py",
+      "original_sha256": "b9ef327aff45fbbe27989b2f585188ec970237123d438812ec952954bb588361",
+      "current_sha256": "b9ef327aff45fbbe27989b2f585188ec970237123d438812ec952954bb588361",
+      "upstream_sha256": "9a85e0a5cd22486a7d08c943082eb852e3f182fbbdec795e44972678e3236a0b",
+      "same_as_original": true,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/entrypoints/__init__.py",
+      "original_sha256": "c0e7facd33ee42d6645d0de0e97cbb85dde5e63d9e2ae99d0d56cddb5974420d",
+      "current_sha256": "c0e7facd33ee42d6645d0de0e97cbb85dde5e63d9e2ae99d0d56cddb5974420d",
+      "upstream_sha256": "c0e7facd33ee42d6645d0de0e97cbb85dde5e63d9e2ae99d0d56cddb5974420d",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/entrypoints/browse.py",
+      "original_sha256": "af14fbc16cd26154ad60282b04f274dc6784ec7e3a08d5bdd0d447ff93e01824",
+      "current_sha256": "e430c1d7ca9ec8bd2b2d5ace5ac313c7f5766cb0ffbb1593a6839bd49a51ca23",
+      "upstream_sha256": "af14fbc16cd26154ad60282b04f274dc6784ec7e3a08d5bdd0d447ff93e01824",
+      "same_as_original": false,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/entrypoints/watch.py",
+      "original_sha256": "5aa12829a303e72066bb57acccc8335d438fe2586a3a073cc0ca795930b2684c",
+      "current_sha256": "89fecce374d0a534adfbc8de7f4f8cf48fce3f261d3c98b93439714808c26eac",
+      "upstream_sha256": "5aa12829a303e72066bb57acccc8335d438fe2586a3a073cc0ca795930b2684c",
+      "same_as_original": false,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/i18n/__init__.py",
+      "original_sha256": "e275f52e9092324f6aa3d90bf48771241c3d4cfcd0510609dd255212f3577d71",
+      "current_sha256": "e275f52e9092324f6aa3d90bf48771241c3d4cfcd0510609dd255212f3577d71",
+      "upstream_sha256": "e275f52e9092324f6aa3d90bf48771241c3d4cfcd0510609dd255212f3577d71",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/i18n/locales.py",
+      "original_sha256": "c362fc96f6cfc5409886117447583938a4cc907da25c52418f42499b41ed6cd5",
+      "current_sha256": "9048008f6e27dda4e632e9544399c68286cfc7dcae3d3cf5fde2bbea2bd0bae3",
+      "upstream_sha256": "6fa22ab4d7587f12f076231ab0f17295cdac6a04463ff29d301374bbd2b1de99",
+      "same_as_original": false,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/i18n/sites.py",
+      "original_sha256": "30e4330d0cf591160a414902ade45c06101f4ed4f9223be4551aa4e755097d35",
+      "current_sha256": "30e4330d0cf591160a414902ade45c06101f4ed4f9223be4551aa4e755097d35",
+      "upstream_sha256": "30e4330d0cf591160a414902ade45c06101f4ed4f9223be4551aa4e755097d35",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/legacy/__init__.py",
+      "original_sha256": "777652bf83d71fe6b85f465961fc7a1719eb640e5f99a76921c3986c8a4cfd48",
+      "current_sha256": "777652bf83d71fe6b85f465961fc7a1719eb640e5f99a76921c3986c8a4cfd48",
+      "upstream_sha256": "777652bf83d71fe6b85f465961fc7a1719eb640e5f99a76921c3986c8a4cfd48",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/legacy/browser.py",
+      "original_sha256": "11607054f490a5a55e2e1f5eaa18ea42a2c901d5c31fdcfa08f96ed1651a6df8",
+      "current_sha256": "11607054f490a5a55e2e1f5eaa18ea42a2c901d5c31fdcfa08f96ed1651a6df8",
+      "upstream_sha256": "11607054f490a5a55e2e1f5eaa18ea42a2c901d5c31fdcfa08f96ed1651a6df8",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/legacy/gui.py",
+      "original_sha256": "16ab7b5cd3b8eed3f6bcc49652b66de990f40c6f25a9273fe66447ca5732f917",
+      "current_sha256": "16ab7b5cd3b8eed3f6bcc49652b66de990f40c6f25a9273fe66447ca5732f917",
+      "upstream_sha256": "16ab7b5cd3b8eed3f6bcc49652b66de990f40c6f25a9273fe66447ca5732f917",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/legacy/widgets.py",
+      "original_sha256": "c839af57bd6e08a066a9c41dea767f08ea441d1885a0d643ea7f611e6bf8fbb7",
+      "current_sha256": "c839af57bd6e08a066a9c41dea767f08ea441d1885a0d643ea7f611e6bf8fbb7",
+      "upstream_sha256": "c839af57bd6e08a066a9c41dea767f08ea441d1885a0d643ea7f611e6bf8fbb7",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/metadata.py",
+      "original_sha256": "a5691bc72f82992036f8556a9daabc6ff12c236f17db5ac1351b6b3434cd92ef",
+      "current_sha256": "a5691bc72f82992036f8556a9daabc6ff12c236f17db5ac1351b6b3434cd92ef",
+      "upstream_sha256": "8a4c4f40d2b24aabc8529551fb45773211422653d0689a906604577cf420625c",
+      "same_as_original": true,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/sites/__init__.py",
+      "original_sha256": "7bc49ffbbe37c6cd7c1b067132e92facb7ce60ea8dbafd0784d484b5d2620502",
+      "current_sha256": "7bc49ffbbe37c6cd7c1b067132e92facb7ce60ea8dbafd0784d484b5d2620502",
+      "upstream_sha256": "7bc49ffbbe37c6cd7c1b067132e92facb7ce60ea8dbafd0784d484b5d2620502",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/base.py",
+      "original_sha256": "660e9393b33034a6c91a6a187743eb49e89dc20b58ee2916c40794a2edb9c316",
+      "current_sha256": "660e9393b33034a6c91a6a187743eb49e89dc20b58ee2916c40794a2edb9c316",
+      "upstream_sha256": "d0cf2d311eb7304d7448a8887811e69b3785d359e5d8ed5e1a5327be7e47cdf9",
+      "same_as_original": true,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/sites/hanime1.py",
+      "original_sha256": "74b14cfdadb3ab94cd0b7680800f037b530dc4afc1e27b3ea90cf9ef8da308a1",
+      "current_sha256": "74b14cfdadb3ab94cd0b7680800f037b530dc4afc1e27b3ea90cf9ef8da308a1",
+      "upstream_sha256": "74b14cfdadb3ab94cd0b7680800f037b530dc4afc1e27b3ea90cf9ef8da308a1",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/jabletv.py",
+      "original_sha256": "bb7df3f0e01b327ede45ce136f00718cd60390765f1813239e1659080647d1c3",
+      "current_sha256": "bb7df3f0e01b327ede45ce136f00718cd60390765f1813239e1659080647d1c3",
+      "upstream_sha256": "bb7df3f0e01b327ede45ce136f00718cd60390765f1813239e1659080647d1c3",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/legacy/__init__.py",
+      "original_sha256": "5aebff645a8b6101ae24380a58ea8a72e6c191fb6b281b6c348a9f2e4598aded",
+      "current_sha256": "5aebff645a8b6101ae24380a58ea8a72e6c191fb6b281b6c348a9f2e4598aded",
+      "upstream_sha256": "5aebff645a8b6101ae24380a58ea8a72e6c191fb6b281b6c348a9f2e4598aded",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/legacy/sites_91porn.py",
+      "original_sha256": "41a175f88b59c9ece4d4cf423b96caa2510410e78573e51c622321a1ed406412",
+      "current_sha256": "41a175f88b59c9ece4d4cf423b96caa2510410e78573e51c622321a1ed406412",
+      "upstream_sha256": "41a175f88b59c9ece4d4cf423b96caa2510410e78573e51c622321a1ed406412",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/legacy/sites_javdb.py",
+      "original_sha256": "26df5be557121702097bfbf60798490437f353683b54d3fb5a8f0370b23e409d",
+      "current_sha256": "26df5be557121702097bfbf60798490437f353683b54d3fb5a8f0370b23e409d",
+      "upstream_sha256": "26df5be557121702097bfbf60798490437f353683b54d3fb5a8f0370b23e409d",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/missav.py",
+      "original_sha256": "6eed4d3d3c758dce3c381ebaa3ff439c02191771da9ba817c33929ac40b92423",
+      "current_sha256": "6eed4d3d3c758dce3c381ebaa3ff439c02191771da9ba817c33929ac40b92423",
+      "upstream_sha256": "6eed4d3d3c758dce3c381ebaa3ff439c02191771da9ba817c33929ac40b92423",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/sites/supjav.py",
+      "original_sha256": "cd3c81a3d8fce466acf46cfeccde5385ccee1578b16ec5e1378316775156a685",
+      "current_sha256": "cd3c81a3d8fce466acf46cfeccde5385ccee1578b16ec5e1378316775156a685",
+      "upstream_sha256": "e23464ce6c0594ed10a97f8737b49130243c4accee9e72e1eba1145c6494e121",
+      "same_as_original": true,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/subtitles/__init__.py",
+      "original_sha256": "9636a7a37801341661a9d91b8a00146888854ffd2db98ef068bac451a3739d90",
+      "current_sha256": "9636a7a37801341661a9d91b8a00146888854ffd2db98ef068bac451a3739d90",
+      "upstream_sha256": "9636a7a37801341661a9d91b8a00146888854ffd2db98ef068bac451a3739d90",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/subtitles/domain.py",
+      "original_sha256": "1fd28ce3e89040ac5d7c20401f8b13d0c170dd75f2589ece2f39c3404f591858",
+      "current_sha256": "1fd28ce3e89040ac5d7c20401f8b13d0c170dd75f2589ece2f39c3404f591858",
+      "upstream_sha256": "1fd28ce3e89040ac5d7c20401f8b13d0c170dd75f2589ece2f39c3404f591858",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/subtitles/engine.py",
+      "original_sha256": "5b878cbe586422a696d9fe9e1219dde087c9f1a20cf96329e0ea30144ab11ca4",
+      "current_sha256": "5b878cbe586422a696d9fe9e1219dde087c9f1a20cf96329e0ea30144ab11ca4",
+      "upstream_sha256": "34d788d171ece889a97a9f5eee20256f1e33cd9d9e357cbe5827e6db1e194ae6",
+      "same_as_original": true,
+      "upstream_changed": true
+    },
+    {
+      "file": "src/uav_downloader/subtitles/llm.py",
+      "original_sha256": "b85dfb1cf8703816924ad61697d373a2777eea2800ab965f97e6296458201394",
+      "current_sha256": "b85dfb1cf8703816924ad61697d373a2777eea2800ab965f97e6296458201394",
+      "upstream_sha256": "b85dfb1cf8703816924ad61697d373a2777eea2800ab965f97e6296458201394",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/subtitles/settings.py",
+      "original_sha256": "0d5eef04ba4c61d0a08682b3b24abda1dc6269c4dc930e55dfa9778bce30fe0b",
+      "current_sha256": "0d5eef04ba4c61d0a08682b3b24abda1dc6269c4dc930e55dfa9778bce30fe0b",
+      "upstream_sha256": "0d5eef04ba4c61d0a08682b3b24abda1dc6269c4dc930e55dfa9778bce30fe0b",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/ui/__init__.py",
+      "original_sha256": "9985243b56ca164b7b8c3b293128fdd0001ddf2fd7c9649f4fdf55a1387e69e2",
+      "current_sha256": "9985243b56ca164b7b8c3b293128fdd0001ddf2fd7c9649f4fdf55a1387e69e2",
+      "upstream_sha256": "9985243b56ca164b7b8c3b293128fdd0001ddf2fd7c9649f4fdf55a1387e69e2",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/ui/theme.py",
+      "original_sha256": "6dc6496c922d2aeae0219a701079bf82efd0a1e16694321a1c7ef7c9ba8c29f2",
+      "current_sha256": "6dc6496c922d2aeae0219a701079bf82efd0a1e16694321a1c7ef7c9ba8c29f2",
+      "upstream_sha256": "6dc6496c922d2aeae0219a701079bf82efd0a1e16694321a1c7ef7c9ba8c29f2",
+      "same_as_original": true,
+      "upstream_changed": false
+    },
+    {
+      "file": "src/uav_downloader/ui/translation_settings.py",
+      "original_sha256": "85203217a6b4d933507ea9a9c685684faeb375b1d9520d9314539e683f3719b7",
+      "current_sha256": "f0776559ff3a9872edee21e0a76cfadc8b3aa236f92192a1cc40dd11e8c1f8ad",
+      "upstream_sha256": "85203217a6b4d933507ea9a9c685684faeb375b1d9520d9314539e683f3719b7",
+      "same_as_original": false,
+      "upstream_changed": false
+    }
+  ],
+  "added_source_files": [
+    "src/uav_downloader/apps/qt_tasks.py",
+    "src/uav_downloader/core/browse_service.py",
+    "src/uav_downloader/core/futures.py",
+    "src/uav_downloader/core/latest_job.py",
+    "src/uav_downloader/core/listing_pool.py",
+    "src/uav_downloader/core/preferences.py",
+    "src/uav_downloader/core/queue_store.py",
+    "src/uav_downloader/core/task_queue.py",
+    "src/uav_downloader/core/task_service.py",
+    "src/uav_downloader/core/thumbnails.py",
+    "src/uav_downloader/core/update_service.py",
+    "src/uav_downloader/core/watcher.py",
+    "src/uav_downloader/core/watcher_service.py",
+    "src/uav_downloader/core/watcher_store.py",
+    "src/uav_downloader/entrypoints/qt_preview.py",
+    "src/uav_downloader/i18n/qt_strings.py",
+    "src/uav_downloader/subtitles/errors.py",
+    "src/uav_downloader/ui/qt/__init__.py",
+    "src/uav_downloader/ui/qt/browse_controller.py",
+    "src/uav_downloader/ui/qt/choice_model.py",
+    "src/uav_downloader/ui/qt/i18n_controller.py",
+    "src/uav_downloader/ui/qt/settings_controller.py",
+    "src/uav_downloader/ui/qt/task_controller.py",
+    "src/uav_downloader/ui/qt/task_model.py",
+    "src/uav_downloader/ui/qt/update_controller.py",
+    "src/uav_downloader/ui/qt/watcher_controller.py",
+    "src/uav_downloader/ui/rendering.py",
+    "src/uav_downloader/ui/scrolling.py"
+  ],
+  "original_gui_methods": {
+    "ModernApp": [
+      "__init__",
+      "_add_selected_to_queue",
+      "_apply_hanime_filter_state",
+      "_apply_language",
+      "_apply_page",
+      "_apply_responsive_grid",
+      "_arm_dl_drain",
+      "_ask_language_first_run",
+      "_autosave_downloads",
+      "_build_browse_tab",
+      "_build_dl_row",
+      "_build_download_tab",
+      "_build_settings_tab",
+      "_build_ui",
+      "_build_update_card",
+      "_build_visible_rows",
+      "_cancel_all",
+      "_clear_queue",
+      "_clear_saved_queue",
+      "_clear_selection_in_place",
+      "_clipboard_poll",
+      "_commit_workers_preference",
+      "_crawl_listing",
+      "_current_tab_index",
+      "_cycle_theme",
+      "_download_all",
+      "_download_selected",
+      "_download_url",
+      "_drain_dl_rows",
+      "_filename_mode_from_label",
+      "_filename_mode_label",
+      "_filename_mode_values",
+      "_first_run_language_prompt",
+      "_goto_page",
+      "_hanime_filters_active",
+      "_is_listing_url",
+      "_jump_to_page",
+      "_load_categories",
+      "_load_page",
+      "_load_thumb_async",
+      "_on_cat_change",
+      "_on_cf_clear",
+      "_on_cf_host_change",
+      "_on_cf_save",
+      "_on_close",
+      "_on_conc_change",
+      "_on_filename_mode_change",
+      "_on_lang_change",
+      "_on_proxy_clear",
+      "_on_proxy_save",
+      "_on_proxy_windows",
+      "_on_recognition_quality_change",
+      "_on_res_change",
+      "_on_root_resize",
+      "_on_search",
+      "_on_site_change",
+      "_on_speed_change",
+      "_on_subtitle_change",
+      "_on_tag_click",
+      "_on_workers_change",
+      "_open_dest_folder",
+      "_open_hanime_filters",
+      "_open_queue_folder",
+      "_open_translation_settings",
+      "_pick_dest",
+      "_rebuild_sidebar",
+      "_recognition_quality_from_label",
+      "_recognition_quality_label",
+      "_recognition_quality_values",
+      "_refresh_cf_status",
+      "_refresh_downloads",
+      "_refresh_grid",
+      "_refresh_hanime_filter_button",
+      "_refresh_proxy_status",
+      "_refresh_translation_provider_status",
+      "_refresh_update_ui",
+      "_reset_hanime_filter_state",
+      "_resolution_label",
+      "_resolution_pref_from_label",
+      "_resolution_values",
+      "_retry_download",
+      "_select_all_on_page",
+      "_select_tab",
+      "_set_card_selected",
+      "_set_tab_index",
+      "_set_update_status",
+      "_short_update_note",
+      "_show_update_prompt",
+      "_show_update_settings",
+      "_source_subtitle_evidence_for_video",
+      "_speed_label",
+      "_speed_values",
+      "_start_initial_background_tasks",
+      "_start_update_check",
+      "_start_update_install",
+      "_subtitle_label",
+      "_subtitle_pref_from_label",
+      "_subtitle_values",
+      "_sync_dl_footer",
+      "_sync_hanime_filter_button_visibility",
+      "_theme_glyph",
+      "_toggle_group",
+      "_toggle_select",
+      "_ui",
+      "_update_cat_menu",
+      "_update_dl_row",
+      "_update_selection_count",
+      "_var_get",
+      "_video_version_badge"
+    ],
+    "SmallToolApp": [
+      "__init__",
+      "_apply_language",
+      "_ask_language_first_run",
+      "_auto_start_worker",
+      "_build_ui",
+      "_check_now",
+      "_commit_workers_preference",
+      "_cycle_theme",
+      "_date_presets",
+      "_enqueue_log",
+      "_filename_mode_from_label",
+      "_filename_mode_label",
+      "_filename_mode_values",
+      "_filter_targets",
+      "_first_run_language_prompt",
+      "_fit_window_to_work_area",
+      "_flush_log_queue",
+      "_get_selected_targets",
+      "_load_selections_from_config",
+      "_log",
+      "_on_close",
+      "_on_date_preset",
+      "_on_filename_mode_change",
+      "_on_lang_change",
+      "_on_proxy_clear",
+      "_on_proxy_save",
+      "_on_proxy_windows",
+      "_on_recognition_quality_change",
+      "_on_res_change",
+      "_on_root_resize",
+      "_on_subtitle_change",
+      "_on_version_change",
+      "_on_workers_change",
+      "_open_calendar",
+      "_open_schedule",
+      "_open_site_settings",
+      "_open_translation_settings",
+      "_pick_folder",
+      "_prepare_output_folder",
+      "_prepare_site_output_folders",
+      "_recognition_quality_from_label",
+      "_recognition_quality_label",
+      "_recognition_quality_values",
+      "_reflow_category_grid",
+      "_refresh_progress",
+      "_refresh_proxy_status",
+      "_refresh_schedule_summary",
+      "_refresh_site_settings_summary",
+      "_refresh_translation_provider_status",
+      "_resolution_label",
+      "_resolution_pref_from_label",
+      "_resolution_values",
+      "_restore_target_checks",
+      "_restore_ui_state",
+      "_save_selections_to_config",
+      "_schedule_log_flush",
+      "_schedule_progress_refresh",
+      "_schedule_summary_text",
+      "_set_activity_visible",
+      "_set_categories_collapsed",
+      "_set_progress_display_mode",
+      "_set_progress_visible",
+      "_set_settings_expanded",
+      "_set_status_key",
+      "_set_status_threadsafe",
+      "_snapshot_ui_state",
+      "_start_worker",
+      "_stop_worker",
+      "_subtitle_label",
+      "_subtitle_pref_from_label",
+      "_subtitle_values",
+      "_sync_group_select",
+      "_sync_select_all_vars",
+      "_sync_worker_controls",
+      "_theme_glyph",
+      "_timezone_display",
+      "_toggle_activity",
+      "_toggle_categories",
+      "_toggle_select_group",
+      "_toggle_settings",
+      "_update_selected_count",
+      "_update_window_title",
+      "_validate_baseline_date",
+      "_version_label",
+      "_version_pref_from_label",
+      "_version_values"
+    ],
+    "MainWindow": [
+      "__init__",
+      "_add_to_list",
+      "_add_url",
+      "_build_dl_tab",
+      "_build_settings_tab",
+      "_build_ui",
+      "_cancel_all_cmd",
+      "_clear_console",
+      "_clear_queue",
+      "_clipboard_monitor",
+      "_delete_selected",
+      "_download_from_browser",
+      "_from_browser",
+      "_import_file",
+      "_on_close",
+      "_on_conc_change",
+      "_on_dl_progress",
+      "_on_dl_state",
+      "_on_speed_change",
+      "_on_workers_change",
+      "_open_dest_folder",
+      "_pick_dest",
+      "_start_all",
+      "_start_one",
+      "_update_status",
+      "cancel_all"
+    ]
+  },
+  "extracted_classes": {
+    "DownloadManager": {
+      "original_count": 33,
+      "current_count": 38,
+      "missing": [],
+      "added": [
+        "_enqueue_locked",
+        "cancellation_epoch",
+        "enqueue_listing_video",
+        "snapshot_csv",
+        "snapshot_items"
+      ],
+      "changed": [
+        "enqueue",
+        "save_csv"
+      ],
+      "unchanged": [
+        "__init__",
+        "_cancel_contexts",
+        "_complete_download",
+        "_complete_subtitle",
+        "_context_cancelled",
+        "_context_cancelled_locked",
+        "_context_inflight_locked",
+        "_on_context_progress",
+        "_on_progress",
+        "_queue_subtitle",
+        "_run",
+        "_run_download",
+        "_run_subtitle",
+        "_set_context_state",
+        "_set_state",
+        "_start_download_thread",
+        "_try_next",
+        "_try_next_subtitle",
+        "_url_inflight_locked",
+        "active_count",
+        "add_item",
+        "cancel_all",
+        "clear_all",
+        "get_items",
+        "load_csv",
+        "max_concurrent",
+        "pending_count",
+        "remove_item",
+        "restart",
+        "subtitle_active_count",
+        "subtitle_pending_count"
+      ]
+    },
+    "SmallToolWorker": {
+      "original_count": 39,
+      "current_count": 39,
+      "missing": [],
+      "added": [],
+      "changed": [
+        "__init__",
+        "_mark_seen",
+        "_perform_scan",
+        "_record_scan_success",
+        "_run"
+      ],
+      "unchanged": [
+        "_build_page_url",
+        "_category_fetch_url",
+        "_cleanup_temp",
+        "_download_one",
+        "_fetch_hanime1_video_date",
+        "_fetch_missav_video_date",
+        "_fetch_page_for_site",
+        "_fetch_video_date",
+        "_finish_run",
+        "_parse_cn_number",
+        "_parse_relative_date",
+        "_parse_supjav_listing_date",
+        "_run_once",
+        "_scan_and_download",
+        "_scan_and_download_locked",
+        "_set_scan_state",
+        "_set_status",
+        "_start",
+        "_successful_seen_candidates",
+        "_wait_for_control",
+        "cancel_active_download",
+        "get_progress",
+        "get_scan_state",
+        "is_monitoring",
+        "is_running",
+        "is_scanning",
+        "notify_schedule_changed",
+        "request_scan_now",
+        "run_generation",
+        "start",
+        "start_monitoring",
+        "start_once",
+        "stop",
+        "wait_until_stopped"
+      ]
+    }
+  },
+  "original_commit": "f7332e8639e81af4a3e6efa990887abfd21c3a98",
+  "upstream_commit": "efb94410bed20e2ca947a963e25d803680e087ea",
+  "tested_commit": "b79593dd726ced6a99863da1e4d950fc081deb3f",
+  "checks": [
+    {
+      "id": "FP-001-watcher-autostart",
+      "expected": 1,
+      "observed": 0,
+      "matches": false,
+      "evidence": "Original startup schedules _auto_start_worker for this saved configuration; Qt loaded it."
+    },
+    {
+      "id": "FP-002-download-all-input",
+      "expected": 1,
+      "observed": 0,
+      "matches": false,
+      "evidence": "Clicked the production Download All button with a valid URL and an empty saved queue."
+    },
+    {
+      "id": "FP-003-theme-persistence",
+      "expected": "light",
+      "observed": "dark",
+      "matches": false,
+      "evidence": "Production theme button changed window.dark to False."
+    },
+    {
+      "id": "FP-004-unsupported-input",
+      "expected": 0,
+      "observed": 1,
+      "matches": false,
+      "evidence": "Original rejects unsupported URLs before creating a row; Qt's service accepts any HTTP(S) URL."
+    },
+    {
+      "id": "NEW-all-version-mode",
+      "expected": "all",
+      "observed": "chinese-subtitle",
+      "matches": false,
+      "evidence": "Runtime normalization; upstream 3.2.1 accepts all while the snapshot changes it to the default."
+    },
+    {
+      "id": "NEW-local-video-subtitles",
+      "expected": true,
+      "observed": false,
+      "matches": false,
+      "evidence": "Actual DownloadManager instance capability."
+    },
+    {
+      "id": "NEW-slow-requeue",
+      "expected": true,
+      "observed": false,
+      "matches": false,
+      "evidence": "Runtime configuration capability; upstream also requires a watchdog and restart protections."
+    },
+    {
+      "id": "WATCH-target-catalog",
+      "expected": 513,
+      "observed": 513,
+      "matches": true,
+      "evidence": "All four sites' target rows are present in the Qt model."
+    },
+    {
+      "id": "WATCH-targets-by-site",
+      "expected": {
+        "JableTV": 129,
+        "MissAV": 102,
+        "SupJav": 10,
+        "Hanime1": 272
+      },
+      "observed": {
+        "JableTV": 129,
+        "MissAV": 102,
+        "SupJav": 10,
+        "Hanime1": 272
+      },
+      "matches": true,
+      "evidence": "Original documented catalog sizes; watch_categories.py is unchanged from the baseline."
+    },
+    {
+      "id": "QML-load-warnings",
+      "expected": [],
+      "observed": [],
+      "matches": true,
+      "evidence": "Loaded and exercised the production Browser QML."
+    }
+  ],
+  "upstream_reference_tests": [
+    {
+      "suite": "test_local_subtitles",
+      "test_sha256": "8d9473630d60e04036c247bdb59bc0b67b99c162649e42fbe0f31cb0283bcf52",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 1,
+      "counts": {
+        "tests": 7,
+        "failures": 7,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log": "reference-test_local_subtitles.txt"
+    },
+    {
+      "suite": "test_slow_requeue",
+      "test_sha256": "4a1a27bcc331c4fb96ae7aad9f8ce74d8e946fe70f76fbc45f1fe1af2286a76c",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 1,
+      "counts": {
+        "tests": 35,
+        "failures": 35,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log": "reference-test_slow_requeue.txt"
+    },
+    {
+      "suite": "test_supjav",
+      "test_sha256": "d605ce1ba6cc28c938ad6d8d939e46053396f3ecdcd7c52fc64e2b01b385572b",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 1,
+      "counts": {
+        "tests": 58,
+        "failures": 30,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log": "reference-test_supjav.txt"
+    },
+    {
+      "suite": "test_cf_override",
+      "test_sha256": "8bb3c431f5e6ed6abc92bfbc216e3c0594e27f9bdceb48d47a5827b6058c0d0b",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 1,
+      "counts": {
+        "tests": 12,
+        "failures": 5,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log": "reference-test_cf_override.txt"
+    },
+    {
+      "suite": "test_storage_failures",
+      "test_sha256": "bce64cc75feeb3d537374c4722400219b6f395c75312572345457daae84d0b1c",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 2,
+      "counts": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0
+      },
+      "log": "reference-test_storage_failures.txt"
+    },
+    {
+      "suite": "test_watcher_scan_limits",
+      "test_sha256": "4e091c4dcd5eaebc027ad01a77a0fc595b6f643f746b370a8a1513bcb7cb00fd",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 1,
+      "counts": {
+        "tests": 9,
+        "failures": 7,
+        "errors": 0,
+        "skipped": 0
+      },
+      "log": "reference-test_watcher_scan_limits.txt"
+    },
+    {
+      "suite": "test_watcher_storage_safety",
+      "test_sha256": "632404a50b2a11cb9dfcb13bf33b19671c4a29c6186c36c1388459c21618134e",
+      "target": "saved Qt source",
+      "provenance_guard": true,
+      "exit_code": 2,
+      "counts": {
+        "tests": 1,
+        "failures": 0,
+        "errors": 1,
+        "skipped": 0
+      },
+      "log": "reference-test_watcher_storage_safety.txt"
+    }
+  ],
+  "offline_checks_all_match": false,
+  "complete_parity_certified": false,
+  "scope": "Offline source, AST and production-QML checks; no physical tearing or live-site claim.",
+  "date": "2026-10-14",
+  "snapshot": {
+    "date": "2026-10-14",
+    "base_commit": "f7332e8639e81af4a3e6efa990887abfd21c3a98",
+    "snapshot_commit": "b79593dd726ced6a99863da1e4d950fc081deb3f",
+    "branch": "archive/uav-001-qt-20261014",
+    "snapshot_author": "Codex <codex@localhost> (local checkpoint only)",
+    "tracked_files": 221,
+    "assets": [
+      {
+        "file": "dist/UAV_Browser.exe",
+        "backup": "UAV_Browser.exe",
+        "bytes": 148940454,
+        "sha256": "6adea1f89c57f070c49548f25b86cad16f5641b42ee4aae149743f91ff26bad6"
+      },
+      {
+        "file": "dist/UAV_Watcher.exe",
+        "backup": "UAV_Watcher.exe",
+        "bytes": 148938579,
+        "sha256": "a40fe94ad4dd90812a5f0fa8e2efa397bf98bfaf335ac15c1acddea6cc9c7f2f"
+      },
+      {
+        "file": "dist/UAV_Watcher_portable.zip",
+        "backup": "UAV_Watcher_portable.zip",
+        "bytes": 153831155,
+        "sha256": "b2957cf50b0a59b56ab5cacfaf59ca10f4cb1e67ace17d2cd1839c94c5500869"
+      },
+      {
+        "file": "dist/UAV_SHA256SUMS.txt",
+        "backup": "UAV_SHA256SUMS.txt",
+        "bytes": 258,
+        "sha256": "7e309e5b96021db49eea2b45f7e205159ba48a06d3a3905936b062d1ca108f86"
+      }
+    ],
+    "bundle": {
+      "file": "uav-001-qt-snapshot.bundle",
+      "bytes": 216156425,
+      "sha256": "fedb843a1e7fb263f5da2d1392c455a86bf039a74b2d8ccc016947b92557c8c6",
+      "verified": true,
+      "independent_clone_verified": true,
+      "restored_commit": "b79593dd726ced6a99863da1e4d950fc081deb3f"
+    },
+    "source_archive": {
+      "file": "uav-001-qt-source.zip",
+      "bytes": 1813875,
+      "sha256": "c03c73f11d51b2b643dbc78f2e5376b36af8fab65d39c6b145264715816f5433",
+      "files": 221,
+      "verified": true
+    },
+    "initial_backup_failure": "Initial bundle from shallow clone passed bundle verify but failed an independent clone; fetched full upstream history, regenerated, and successfully cloned the replacement."
+  },
+  "full_suites": [
+    {
+      "baseline": "original-3.1.4",
+      "counts": {
+        "tests": 637,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 8.37
+    },
+    {
+      "baseline": "qt-snapshot",
+      "counts": {
+        "tests": 727,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 12.18
+    },
+    {
+      "baseline": "upstream-3.2.1",
+      "counts": {
+        "tests": 746,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "seconds": 12.15
+    }
+  ],
+  "frozen_startup": [
+    {
+      "artifact": "UAV_Browser.exe",
+      "bytes": 148940454,
+      "sha256": "6adea1f89c57f070c49548f25b86cad16f5641b42ee4aae149743f91ff26bad6",
+      "cases": [
+        {
+          "profile_language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.41,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 1,
+          "language": "en"
+        },
+        {
+          "profile_language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.56,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 1,
+          "language": "zh"
+        },
+        {
+          "profile_language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 8.03,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 1,
+          "language": "zh-Hans"
+        },
+        {
+          "profile_language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 8.14,
+          "ready": true,
+          "errors": [],
+          "workspace": "browser",
+          "initial_tab": 1,
+          "language": "ja"
+        }
+      ]
+    },
+    {
+      "artifact": "UAV_Watcher.exe",
+      "bytes": 148938579,
+      "sha256": "a40fe94ad4dd90812a5f0fa8e2efa397bf98bfaf335ac15c1acddea6cc9c7f2f",
+      "cases": [
+        {
+          "profile_language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.42,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "language": "en"
+        },
+        {
+          "profile_language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 6.51,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "language": "zh"
+        },
+        {
+          "profile_language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 8.03,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "language": "zh-Hans"
+        },
+        {
+          "profile_language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "elapsed_seconds": 8.11,
+          "ready": true,
+          "errors": [],
+          "workspace": "watcher",
+          "initial_tab": 3,
+          "language": "ja"
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "python": "3.12.10",
+    "packages": {
+      "pytest": "9.1.1",
+      "pytest-timeout": "2.4.0",
+      "pytest-mock": "3.16.0",
+      "PySide6": "6.10.2"
+    }
+  },
+  "excluded_attempts": [
+    {
+      "type": "missing_test_dependency",
+      "reason": "pytest initially absent; installed before actual test runs."
+    },
+    {
+      "type": "shared_temp_permission",
+      "reason": "Default pytest temporary directory denied access; reran suites with isolated task-owned basetemp."
+    },
+    {
+      "type": "wrong_reference_import",
+      "reason": "Direct upstream tests loaded upstream conftest/source; excluded this all-pass result. Final runner copies unchanged tests, bounds conftest discovery and guards actual package origin."
+    },
+    {
+      "type": "portable_fixture_state",
+      "reason": "An initial copied reference suite wrote synthetic seen records to the source portable-state directory, causing a further non-independent reference result. Backed up and removed only its hash-verified 10 synthetic URL entries. Final runner isolates portable state before importing either Watcher module."
+    }
+  ],
+  "not_verified": [
+    "live site behavior",
+    "full frozen GUI media/subtitle matrix",
+    "balanced/quality ASR and live translation matrix",
+    "physical mouse drag or screen tearing",
+    "physical cross-monitor/runtime DPI changes",
+    "Docker amd64/arm64 image builds",
+    "GitHub Actions releases/attestations"
+  ],
+  "upstream_reference_summary": {
+    "tests": 123,
+    "failures": 84,
+    "errors": 2,
+    "skipped": 0,
+    "passed": 37
+  }
+}

@@ -11,6 +11,8 @@ core:
 
 Supporting references:
 
+- [Qt functional parity audit (中文)](./functional-parity-2026-10-14.zh-CN.md) —
+  saved snapshot, original feature inventory, confirmed omissions and v3.2.1 integration plan.
 - [Known issues and agent repair tasks (中文)](./known-issues/README.md) —
   tracked issues, implementation plans, dependencies, and acceptance criteria.
 - [AI subtitles](./ai-subtitles.md)

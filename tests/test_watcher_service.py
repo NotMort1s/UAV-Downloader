@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 import subprocess
 import sys
 import threading
@@ -11,11 +13,14 @@ from uav_downloader.core.watcher_service import WatcherService
 from uav_downloader.core.watcher_store import WatcherStore
 
 
-def test_watcher_core_import_does_not_load_gui_frameworks():
-    subprocess.run([sys.executable, '-c',
+def test_watcher_core_import_does_not_load_gui_frameworks(tmp_path):
+    source = Path(__file__).resolve().parents[1] / 'src'
+    environment = dict(os.environ, PYTHONPATH=str(source), APPDATA=str(tmp_path))
+    result = subprocess.run([sys.executable, '-c',
         "import sys; from uav_downloader.core import watcher; "
         "assert not any(name in sys.modules for name in ('tkinter', 'customtkinter', 'PySide6'))"],
-        check=True, timeout=10)
+        env=environment, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
 
 
 def test_independent_stores_merge_runtime_without_overwriting_preferences(tmp_path):

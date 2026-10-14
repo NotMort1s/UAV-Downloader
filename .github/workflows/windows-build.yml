@@ -136,9 +136,20 @@ jobs:
       - name: Verify Qt executable startup and shutdown
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           python tools/manual/check_qt_executable.py --exe dist/UAV_Browser.exe --output build/browser-qt-startup.json
           python tools/manual/check_qt_executable.py --exe dist/UAV_Watcher.exe --output build/watcher-qt-startup.json
           python tools/manual/check_qt_executable.py --exe dist/UAV_Watcher_portable/UAV_Watcher.exe --output build/watcher-portable-qt-startup.json
+
+      - name: Upload startup failure diagnostics
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: qt-startup-diagnostics-${{ github.sha }}
+          path: build/*-qt-startup.json
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Generate artifact attestation
         if: ${{ !github.event.repository.private }}

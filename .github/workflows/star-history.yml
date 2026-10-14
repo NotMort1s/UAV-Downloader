@@ -2,7 +2,7 @@ name: update-star-history
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - '.github/workflows/star-history.yml'
       - 'scripts/update_star_history.py'
@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   update:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

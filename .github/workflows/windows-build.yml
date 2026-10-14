@@ -3,7 +3,7 @@ name: windows-build
 on:
   workflow_dispatch:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "src/**"
       - "pyproject.toml"
@@ -141,6 +141,7 @@ jobs:
           python tools/manual/check_qt_executable.py --exe dist/UAV_Watcher_portable/UAV_Watcher.exe --output build/watcher-portable-qt-startup.json
 
       - name: Generate artifact attestation
+        if: ${{ !github.event.repository.private }}
         uses: actions/attest@v4
         with:
           subject-path: |

@@ -11,6 +11,8 @@ core:
 
 Supporting references:
 
+- [Private repository workflow (中文)](./private-repository-workflow.zh-CN.md) —
+  own main branch, retained history, source updates and private CI behavior.
 - [v3.1.4 Qt feature restoration (中文)](./v3.1.4-feature-restoration-2026-10-14.zh-CN.md) —
   completion of the thirteen audited gaps, behavior checks, local builds and validation limits.
 - [Qt functional parity audit (中文)](./functional-parity-2026-10-14.zh-CN.md) —

@@ -4,7 +4,7 @@ name: docker-publish
 # aliases so existing NAS deployments keep receiving updates.
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - 'Dockerfile'
       - 'src/**'
@@ -17,6 +17,7 @@ on:
 
 jobs:
   build-and-push:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.repository.private }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

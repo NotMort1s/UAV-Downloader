@@ -4,6 +4,8 @@
 
 **问题与定位**
 
+2026-10-14：UAV-012 已补本地影片字幕与仅字幕重试，且本地路径不进入 URL CSV；原 URL 队列的字幕错误、阶段字段仍未持久化，重启后错误丢失问题尚在，本专项保持 `OPEN`。
+
 视频成功、字幕异常时，任务可处于 state=已下載 且 error 非空；UI 依赖 error 显示重试。CSV 不保存 error，重启后该任务被呈现为无警告成功。增加清除已完成会放大误删历史的问题，因此 UAV-003 必须依赖此项。
 
 - [browse.py](../../src/uav_downloader/apps/browse.py)：`DownloadItem`、`_run_subtitle`、`_complete_subtitle`、`_set_state`、`_download_row_action`、`_select_persist`、`save_csv`、`load_csv`、`_on_close`。

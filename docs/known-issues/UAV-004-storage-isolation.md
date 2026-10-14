@@ -4,6 +4,8 @@
 
 **问题与定位**
 
+2026-10-14：UAV-012 已迁入 v3.2.1 的 Watcher 全版本分目录行为，可避免同一影片不同版本在该模式下覆盖；尚未提供通用任务缓存身份、跨进程锁与输出所有权，本专项保持 `OPEN`。
+
 缓存目录只由 URL 提取的 `_dirName` 决定，分片使用序号文件名；队列却按完整 URL 去重。不同站点相同标识、同站点镜像 URL、不同清晰度及多个进程都可能访问相同存储。最终文件名还有标题/仅番号模式产生的冲突，需要独立防护。
 
 - [base.py](../../src/uav_downloader/sites/base.py)：`M3U8Crawler.__init__`、`_temp_folder`、`_seg_savename`、`_get_video_savename`、`is_target_video_exist`、`_mergeMp4Chunks`、`cleanup_temp`。

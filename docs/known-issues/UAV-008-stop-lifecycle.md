@@ -4,6 +4,8 @@
 
 **问题与定位**
 
+2026-10-14：UAV-012 已接入新版磁盘错误停止、慢速重排旧实例/阶段保护，以及 Qt 重复关闭幂等性；共享下载器仍缺完整的停止、工作线程回收、清理所有权协议，不能将本专项标为完成。
+
 当前 `_scrape()` 的网络返回、限速和文件写入路径缺少停止检查；`cancel_download()` 调用线程池 shutdown 后立即清理目录。管理器还可能再次 cleanup_temp。停止请求、停止完成和数据清理混在一起，UI 先显示已取消时工作线程可能仍在执行。
 
 - [base.py](../../src/uav_downloader/sites/base.py)：`_scrape`、`_startCrawl`、`cancel_download`、`cleanup_temp`、`_remux_to_mp4`、`_cancellable_move`。

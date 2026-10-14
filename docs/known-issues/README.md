@@ -6,7 +6,7 @@
 
 **任务索引**
 
-2026-10-14 最新功能修复：**UAV-011 的 FP-001～013 已补齐，状态 `DONE`**；完整回归 746 项、正式 QML 操作 19 项、三个构建的四语言启动/保存/退出 12 次通过，见 [v3.1.4 补齐与验收](../v3.1.4-feature-restoration-2026-10-14.zh-CN.md)。v3.2.1 接入按用户要求列为 UAV-012，留待后续处理。原成果仍在 `archive/uav-001-qt-20261014` / `b79593d`，首次失败核验保留为历史证据。
+2026-10-14 最新迁移：**UAV-012 的 UP-001～007 已接入，状态 `DONE`**；版本为 3.2.1，完整回归 865 项、四语言 QML 操作 88 项、三个构建启动/保存/退出 12 次通过，见 [v3.2.1 接入与验收](../v3.2.1-integration-2026-10-14.zh-CN.md)。UAV-011 的 13 项迁移遗漏继续保留；其历史结果见 [v3.1.4 记录](../v3.1.4-feature-restoration-2026-10-14.zh-CN.md)。原始快照、迁移前快照和首次失败核验保持可查。
 
 UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留前置条件随 UAV-011 完成。物理撕裂、原始设备动态视觉及跨屏/DPI 验收仍缺，继续 `IN_PROGRESS`。此前字幕推理及原生移动/缩放记录见 [Qt 续修记录](UAV-001-qt-evaluation.md)，不以本轮功能恢复代替物理验收。
 
@@ -23,7 +23,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-009 | [直链下载保留进度与恢复](UAV-009-direct-resume.md) | P2 | OPEN | 004、005、008 |
 | UAV-010 | [字幕错误和阶段状态持久化](UAV-010-subtitle-persistence.md) | P2 | OPEN | 无 |
 | UAV-011 | [补齐 v3.1.4 的 Qt 功能遗漏](UAV-011-feature-migration-parity.md) | P1/P2 | DONE | 无 |
-| UAV-012 | [接入上游 v3.2.1](UAV-012-upstream-v3.2.1-integration.md) | P1/P2 | IN_PROGRESS | 011（已完成） |
+| UAV-012 | [接入上游 v3.2.1](UAV-012-upstream-v3.2.1-integration.md) | P1/P2 | DONE | 011（已完成） |
 
 UAV-001 已实现布局复用、UI 回调队列、后台保存及滚动条递归刷新修复，全量 658 项测试通过；仍有重负载/主题/DPI 延迟，原生拖拽及完整视觉验收未完成，详见[验证记录](UAV-001-validation.md)。
 

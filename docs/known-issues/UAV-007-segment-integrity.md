@@ -4,6 +4,8 @@
 
 **问题与定位**
 
+2026-10-14：UAV-012 已迁入 v3.2.1 的分片临时写入、短写检查及原子发布，避免磁盘错误留下伪完整新分片；既有缓存仍主要按存在判断，完整身份/校验清单和恢复对账未实现，本专项保持 `OPEN`。
+
 分片直接写入最终序号文件；恢复只判断文件是否存在。若写入中断，空文件或截断文件也被当作成功分片。现有按序号命名解决了 URL basename 冲突，但不能证明完整性或媒体身份一致。
 
 - [base.py](../../src/uav_downloader/sites/base.py)：`_is_valid_ts_segment`、`_scrape`、`_prepareCrawl`、`_startCrawl`、`_seg_savename`、`_mergeMp4Chunks`、`start_download`。

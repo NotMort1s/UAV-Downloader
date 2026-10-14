@@ -11,6 +11,8 @@ core:
 
 Supporting references:
 
+- [v3.2.1 integration and validation (中文)](./v3.2.1-integration-2026-10-14.zh-CN.md) —
+  upstream features in the shared core and Qt, regression results and current local builds.
 - [Private repository workflow (中文)](./private-repository-workflow.zh-CN.md) —
   own main branch, retained history, source updates and private CI behavior.
 - [v3.1.4 Qt feature restoration (中文)](./v3.1.4-feature-restoration-2026-10-14.zh-CN.md) —

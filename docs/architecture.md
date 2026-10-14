@@ -68,9 +68,11 @@ The thirteen v3.1.4 operation gaps identified in the
 [functional parity audit](./functional-parity-2026-10-14.zh-CN.md) have been restored
 in Qt, including the classic interface's file import and selection actions.
 The [restoration record](./v3.1.4-feature-restoration-2026-10-14.zh-CN.md) describes
-behavioral checks and their limits. The business core remains pre-v3.2.1;
-upstream integration is tracked separately as UAV-012. Physical-display acceptance
-remains part of UAV-001.
+behavioral checks and their limits. The v3.2.1 business changes are now integrated
+into the shared core, including local subtitle-only tasks, guarded slow-transfer
+requeue, source parsing, storage-failure protection and all-version Watcher scans.
+The [integration record](./v3.2.1-integration-2026-10-14.zh-CN.md) covers UAV-012 and
+the preserved Qt lifecycle. Physical-display acceptance remains part of UAV-001.
 
 ## Site boundary
 

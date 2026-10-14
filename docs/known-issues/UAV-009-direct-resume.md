@@ -4,6 +4,8 @@
 
 **问题与定位**
 
+2026-10-14：UAV-012 已迁入 v3.2.1 的直链 I/O 错误分类，磁盘失败时不会切到串行或其他来源继续写入，并保留部分文件；取消和新实例入口仍有删除逻辑，跨重启区间清单/恢复协议仍未实现，本专项保持 `OPEN`。
+
 直链入口先删除 `.part`，异常和取消路径再次删除。串行 Range 在一次运行内能恢复连接中断，不代表跨任务/跨重启续传。并行实现预分配全长文件，文件大小不能代表已完成量。
 
 - [supjav.py](../../src/uav_downloader/sites/supjav.py)：`SiteSupJav._download_direct`、`_download_direct_ranges`、`_download_direct_serial`、`_safe_remove`、`start_download`。

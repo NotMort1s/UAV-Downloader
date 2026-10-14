@@ -8,15 +8,20 @@ class SettingsController(QObject):
     valuesChanged = Signal()
     profileChanged = Signal()
     cloudflareChanged = Signal()
+    systemProxyChanged = Signal()
     errorOccurred = Signal(str)
     saved = Signal()
+    groupSaved = Signal(str)
+    groupError = Signal(str, str)
 
     def __init__(self, service, parent=None):
         super().__init__(parent)
         self.service = service
         self._values, self._profile = {}, {}
         self._cloudflare = {}
+        self._system_proxy = {}
         self._pending = None
+        self._pending_group = ''
         self._closed = False
         self._close_future = None
         self.timer = QTimer(self)
@@ -33,15 +38,24 @@ class SettingsController(QObject):
     @Property('QVariantMap', notify=cloudflareChanged)
     def cloudflare(self): return self._cloudflare
 
+    @Property('QVariantMap', notify=systemProxyChanged)
+    def systemProxy(self): return self._system_proxy
+
     @Property(bool, notify=changed)
     def busy(self): return self._pending is not None
 
-    def _submit(self, action, *args):
+    @Property(str, notify=changed)
+    def busyGroup(self): return self._pending_group if self.busy else ''
+
+    def _submit(self, action, *args, group=''):
         if self._closed or self._pending is not None:
             return
         try:
             self._pending = (action, self.service.submit(action, *args))
+            self._pending_group = group
         except Exception as error:
+            if group:
+                self.groupError.emit(group, str(error))
             self.errorOccurred.emit(str(error))
             if action == 'get_translation':
                 self.profileChanged.emit()  # Restore the last successfully loaded profile.
@@ -49,6 +63,24 @@ class SettingsController(QObject):
 
     @Slot('QVariantMap')
     def save(self, values): self._submit('set_preferences', dict(values))
+
+    @Slot(str, 'QVariantMap')
+    def saveGroup(self, group, values):
+        self._submit('set_preferences', dict(values), group=group)
+
+    @Slot()
+    def refreshSystemProxy(self): self._submit('get_system_proxy', group='proxy-detect')
+
+    @Slot(str, result=str)
+    def validateProxyUrl(self, value):
+        from uav_downloader.core.config import normalize_proxy_url
+        if not value.strip():
+            return 'empty'
+        try:
+            normalize_proxy_url(value)
+        except ValueError:
+            return 'invalid'
+        return 'valid'
 
     @Slot()
     def cycleTheme(self):
@@ -65,13 +97,13 @@ class SettingsController(QObject):
     def loadProfile(self, provider): self._submit('get_translation', provider)
 
     @Slot('QVariantMap')
-    def saveProfile(self, values): self._submit('set_translation', dict(values))
+    def saveProfile(self, values): self._submit('set_translation', dict(values), group='translation')
 
     @Slot(str)
     def loadCloudflare(self, host): self._submit('get_cf', host)
 
     @Slot('QVariantMap')
-    def saveCloudflare(self, values): self._submit('set_cf', dict(values))
+    def saveCloudflare(self, values): self._submit('set_cf', dict(values), group='cloudflare')
 
     @Slot()
     def poll(self):
@@ -82,16 +114,23 @@ class SettingsController(QObject):
         action, future = self._pending
         if not future.done():
             return
+        group = self._pending_group
         self._pending = None
+        self._pending_group = ''
         try:
             result = future.result()
         except Exception as error:
             if not self._closed:
+                if group:
+                    self.groupError.emit(group, str(error))
                 self.errorOccurred.emit(str(error))
             if action == 'get_translation':
                 self.profileChanged.emit()
         else:
-            if action.endswith('_cf'):
+            if action == 'get_system_proxy':
+                self._system_proxy = result
+                self.systemProxyChanged.emit()
+            elif action.endswith('_cf'):
                 self._cloudflare = result
                 self.cloudflareChanged.emit()
             elif action.endswith('translation'):
@@ -101,6 +140,8 @@ class SettingsController(QObject):
                 self._values = result
                 self.valuesChanged.emit()
             if action.startswith('set_'):
+                if group:
+                    self.groupSaved.emit(group)
                 self.saved.emit()
             if action == 'get_preferences':
                 self._submit('get_translation')

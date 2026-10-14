@@ -91,7 +91,8 @@ def main(argv=None):
         raise RuntimeError('Qt task workspace could not be loaded\n' + '\n'.join(warnings))
     window = engine.rootObjects()[0]
     tabs = window.findChild(QObject, 'workspaceTabs')
-    tabs.setProperty('currentIndex', 3 if args.workspace == 'watcher' else 1 if args.workspace == 'browser' and not args.initial_url else 0)
+    tabs.setProperty('currentIndex', window.property('monitorTabIndex') if args.workspace == 'watcher'
+                     else window.property('tasksTabIndex') if args.initial_url else window.property('browseTabIndex'))
     if args.initial_url:
         window.findChild(QObject, 'urlInput').setProperty('text', args.initial_url)
     if args.workspace == 'browser' and not args.smoke_report:

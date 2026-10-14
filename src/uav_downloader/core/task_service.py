@@ -60,7 +60,8 @@ class TaskService:
             raise RuntimeError('Task service is closing')
         if action not in {'enqueue', 'enqueue_video', 'add_video', 'enqueue_urls', 'queue_urls', 'import_files',
                           'local_subtitles', 'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
-                          'get_preferences', 'set_preferences', 'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
+                          'get_preferences', 'set_preferences', 'get_system_proxy',
+                          'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
             raise ValueError(f'Unknown task command: {action}')
         return self._put(action, *args)
 
@@ -143,6 +144,9 @@ class TaskService:
             self.manager.load_csv(self.path)
         elif action == 'get_preferences':
             return preferences.read_preferences()
+        elif action == 'get_system_proxy':
+            endpoint, status = config.refresh_system_proxy()
+            return dict(endpoint=endpoint, status=status)
         elif action == 'folder_path':
             from uav_downloader.i18n.locales import T
             folder = os.path.abspath(args[0] or 'download')

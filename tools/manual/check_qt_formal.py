@@ -86,7 +86,7 @@ def main():
                         phase[0] = 2
                     elif phase[0] == 2:
                         self.capture(window, 'settings')
-                        tabs.setProperty('currentIndex', 3 if args.workspace == 'watcher' else 1)
+                        tabs.setProperty('currentIndex', window.property('monitorTabIndex') if args.workspace == 'watcher' else window.property('browseTabIndex'))
                         window.setProperty('dark', not window.property('dark'))
                         phase[0] = 3
                     elif phase[0] == 3:

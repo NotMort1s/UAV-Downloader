@@ -152,7 +152,7 @@ def main():
                     tabs = self.object('workspaceTabs')
                     if args.workspace == 'browser':
                         if phase[0] == 0:
-                            window.resize(980, 640); tabs.setProperty('currentIndex', 0)
+                            window.resize(980, 640); tabs.setProperty('currentIndex', window.property('tasksTabIndex'))
                             self.object('urlInput').setProperty('text', video)
                             phase[0] = 1
                         elif phase[0] == 1:
@@ -228,7 +228,7 @@ def main():
                             assert Path(self.opened[0]) == directory / 'media'
                             self.ok('FP-007 real directory validation and local URL handoff')
                             self.capture('tasks')
-                            tabs.setProperty('currentIndex', 1); phase[0] = 10
+                            tabs.setProperty('currentIndex', window.property('browseTabIndex')); phase[0] = 10
                         elif phase[0] == 10:
                             if browser.loading or not browser.model.rowCount(): return
                             assert browser.model.rows[0]['versionBadge'] == 'chinese-subtitle'
@@ -288,9 +288,17 @@ def main():
                             self.click('saveDownloadSettingsButton'); phase[0] = 17
                         elif phase[0] == 17:
                             assert config.get_slow_requeue_kbps() == settings.values['slow_requeue_kbps'] == 512
-                            assert config.get_subtitle_pref() == 'en'
                             self.ok('UP-002 QML slow-requeue threshold persisted; original defaults remain off')
-                            tabs.setProperty('currentIndex', 0)
+                            button = self.object('saveSubtitleSettingsButton')
+                            position = button.mapToScene(QPointF(0, 0))
+                            content = self.object('settingsScroll').property('contentItem')
+                            content.setProperty('contentY', max(0, content.property('contentY') + position.y() - 350))
+                            phase[0] = 17.5
+                        elif phase[0] == 17.5:
+                            self.click('saveSubtitleSettingsButton'); phase[0] = 17.6
+                        elif phase[0] == 17.6:
+                            assert config.get_subtitle_pref() == 'en'
+                            tabs.setProperty('currentIndex', window.property('tasksTabIndex'))
                             self.object('showMessages').setProperty('checked', False)
                             tasks.selectTasks(True); self.click('removeSelectedButton'); phase[0] = 18
                         elif phase[0] == 18:

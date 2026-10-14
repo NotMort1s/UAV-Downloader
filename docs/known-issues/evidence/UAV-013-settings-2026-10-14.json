@@ -1,0 +1,847 @@
+{
+  "issue": "UAV-013",
+  "status": "DONE",
+  "date": "2026-10-14",
+  "base": "bd949730f144713899503e7eb3d0869013e08125",
+  "python": "3.12.10",
+  "pyside6": "6.10.2",
+  "unit": {
+    "tests": 870,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "time_seconds": 14.988
+  },
+  "settings_checks": 112,
+  "settings_ui": [
+    {
+      "report": "build/settings-ui-en-100.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-en-100-wide.png",
+        "settings-ui-en-100-narrow.png",
+        "settings-ui-en-100-manual.png",
+        "settings-ui-en-100-light.png",
+        "settings-ui-en-100-system-proxy.png"
+      ],
+      "language": "en",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-en-100-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-en-100-reload-wide.png",
+        "settings-ui-en-100-reload-narrow.png"
+      ],
+      "language": "en",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-en.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-en-wide.png",
+        "settings-ui-en-narrow.png",
+        "settings-ui-en-manual.png",
+        "settings-ui-en-light.png",
+        "settings-ui-en-system-proxy.png"
+      ],
+      "language": "en",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-en-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-en-reload-wide.png",
+        "settings-ui-en-reload-narrow.png"
+      ],
+      "language": "en",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-100.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-100-wide.png",
+        "settings-ui-zh-100-narrow.png",
+        "settings-ui-zh-100-manual.png",
+        "settings-ui-zh-100-light.png",
+        "settings-ui-zh-100-system-proxy.png"
+      ],
+      "language": "zh",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-100-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-100-reload-wide.png",
+        "settings-ui-zh-100-reload-narrow.png"
+      ],
+      "language": "zh",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-wide.png",
+        "settings-ui-zh-narrow.png",
+        "settings-ui-zh-manual.png",
+        "settings-ui-zh-light.png",
+        "settings-ui-zh-system-proxy.png"
+      ],
+      "language": "zh",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-reload-wide.png",
+        "settings-ui-zh-reload-narrow.png"
+      ],
+      "language": "zh",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-Hans-100.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-Hans-100-wide.png",
+        "settings-ui-zh-Hans-100-narrow.png",
+        "settings-ui-zh-Hans-100-manual.png",
+        "settings-ui-zh-Hans-100-light.png",
+        "settings-ui-zh-Hans-100-system-proxy.png"
+      ],
+      "language": "zh-Hans",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-Hans-100-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-Hans-100-reload-wide.png",
+        "settings-ui-zh-Hans-100-reload-narrow.png"
+      ],
+      "language": "zh-Hans",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-Hans.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-Hans-wide.png",
+        "settings-ui-zh-Hans-narrow.png",
+        "settings-ui-zh-Hans-manual.png",
+        "settings-ui-zh-Hans-light.png",
+        "settings-ui-zh-Hans-system-proxy.png"
+      ],
+      "language": "zh-Hans",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-zh-Hans-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-zh-Hans-reload-wide.png",
+        "settings-ui-zh-Hans-reload-narrow.png"
+      ],
+      "language": "zh-Hans",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-ja-100.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-ja-100-wide.png",
+        "settings-ui-ja-100-narrow.png",
+        "settings-ui-ja-100-manual.png",
+        "settings-ui-ja-100-light.png",
+        "settings-ui-ja-100-system-proxy.png"
+      ],
+      "language": "ja",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-ja-100-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-ja-100-reload-wide.png",
+        "settings-ui-ja-100-reload-narrow.png"
+      ],
+      "language": "ja",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 1.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-ja.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-ja-wide.png",
+        "settings-ui-ja-narrow.png",
+        "settings-ui-ja-manual.png",
+        "settings-ui-ja-light.png",
+        "settings-ui-ja-system-proxy.png"
+      ],
+      "language": "ja",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "report": "build/settings-ui-ja-reload.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "fresh-process settings restored; session speed reset"
+      ],
+      "errors": [],
+      "captures": [
+        "settings-ui-ja-reload-wide.png",
+        "settings-ui-ja-reload-narrow.png"
+      ],
+      "language": "ja",
+      "startup_tab": 0,
+      "initial_url_present": false,
+      "device_pixel_ratio": 2.0,
+      "exit_code": 0,
+      "final_phase": 99
+    }
+  ],
+  "preserved_feature_checks": 88,
+  "parity": [
+    {
+      "report": "build/settings-parity-browser-en.json",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "workspace": "browser",
+      "language": "en"
+    },
+    {
+      "report": "build/settings-parity-watcher-en.json",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "workspace": "watcher",
+      "language": "en"
+    },
+    {
+      "report": "build/settings-parity-browser-zh.json",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "workspace": "browser",
+      "language": "zh"
+    },
+    {
+      "report": "build/settings-parity-watcher-zh.json",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "workspace": "watcher",
+      "language": "zh"
+    },
+    {
+      "report": "build/settings-parity-browser-zh-Hans.json",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "workspace": "browser",
+      "language": "zh-Hans"
+    },
+    {
+      "report": "build/settings-parity-watcher-zh-Hans.json",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "workspace": "watcher",
+      "language": "zh-Hans"
+    },
+    {
+      "report": "build/settings-parity-browser-ja.json",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 three-state theme persisted through QML button",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "workspace": "browser",
+      "language": "ja"
+    },
+    {
+      "report": "build/settings-parity-watcher-ja.json",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "workspace": "watcher",
+      "language": "ja"
+    }
+  ],
+  "early_close": [
+    {
+      "workspace": "browser",
+      "errors": [],
+      "closed_during_queue_load": true,
+      "save_barrier_pending": true,
+      "close_ready": true,
+      "exit_code": 0,
+      "queue_preserved": true,
+      "qml_errors": []
+    },
+    {
+      "workspace": "watcher",
+      "errors": [],
+      "closed_during_queue_load": true,
+      "save_barrier_pending": true,
+      "close_ready": true,
+      "exit_code": 0,
+      "queue_preserved": true,
+      "qml_errors": []
+    }
+  ],
+  "url_startup": {
+    "checks": [
+      "tab order and startup routing",
+      "wide two-column layout, controls within width",
+      "minimum-size single-column layout",
+      "real pointer/IME proxy editing, validation, save; other drafts preserved",
+      "failed save keeps proxy draft and previous applied value",
+      "download/output/subtitle/appearance save independently",
+      "system proxy status: detected",
+      "system proxy status: disabled",
+      "system proxy status: pac",
+      "system proxy status: invalid"
+    ],
+    "errors": [],
+    "captures": [
+      "settings-url-route-wide.png",
+      "settings-url-route-narrow.png",
+      "settings-url-route-manual.png",
+      "settings-url-route-light.png",
+      "settings-url-route-system-proxy.png"
+    ],
+    "language": "en",
+    "startup_tab": 1,
+    "initial_url_present": true,
+    "device_pixel_ratio": 2.0,
+    "exit_code": 0,
+    "final_phase": 99
+  },
+  "frozen": [
+    {
+      "path": "dist/settings-20261014/UAV_Browser.exe",
+      "sha256": "6b768724f864a3796057dfceaa7c956359a839dd98643119638f6d27a2807819",
+      "version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.06
+        },
+        {
+          "language": "zh",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.12
+        },
+        {
+          "language": "zh-Hans",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.5
+        },
+        {
+          "language": "ja",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 0,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.69
+        }
+      ]
+    },
+    {
+      "path": "dist/settings-20261014/UAV_Watcher.exe",
+      "sha256": "008f26b3ab781a0982cb774af597bbf198ba415cf7242d41f5833bca00261aca",
+      "version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.55
+        },
+        {
+          "language": "zh",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.25
+        },
+        {
+          "language": "zh-Hans",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.17
+        },
+        {
+          "language": "ja",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 6.27
+        }
+      ]
+    },
+    {
+      "path": "dist/settings-20261014/UAV_Watcher_portable/UAV_Watcher.exe",
+      "sha256": "33b924a17094ce071011ed219a487dd6b9f70c5216880c6c5d4815adec1046f9",
+      "version": "3.2.1.0",
+      "cases": [
+        {
+          "language": "en",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 2.0
+        },
+        {
+          "language": "zh",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 1.95
+        },
+        {
+          "language": "zh-Hans",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 1.95
+        },
+        {
+          "language": "ja",
+          "ready": true,
+          "queue_saved": true,
+          "exit_code": 0,
+          "initial_tab": 3,
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "dpr": 2.0,
+          "elapsed_seconds": 1.95
+        }
+      ]
+    }
+  ],
+  "artifact_checks": {
+    "hashes": {
+      "UAV_Browser.exe": "6b768724f864a3796057dfceaa7c956359a839dd98643119638f6d27a2807819",
+      "UAV_Watcher.exe": "008f26b3ab781a0982cb774af597bbf198ba415cf7242d41f5833bca00261aca",
+      "UAV_Watcher_portable.zip": "82ae0ab7e5d5534805a757a3276d7ea7649dd56e327bcf7ef8753ba734998667",
+      "UAV_Watcher_portable/UAV_Watcher.exe": "33b924a17094ce071011ed219a487dd6b9f70c5216880c6c5d4815adec1046f9"
+    },
+    "packaged_qml": {
+      "UAV_Browser.exe": 10,
+      "UAV_Watcher.exe": 10,
+      "UAV_Watcher_portable/UAV_Watcher.exe": 10
+    }
+  },
+  "source_fingerprints": {
+    "src/uav_downloader/apps/qt_tasks.py": {
+      "sha256": "747f16483d386dc16c5a4ccd17c2b3ef25b7ef3fb214090b0704932b3290b75c",
+      "git_blob": "4619dc0fb4ab9b05c2cdcd9bbf9e60ca6fb33e37"
+    },
+    "src/uav_downloader/core/preferences.py": {
+      "sha256": "3bb708aaf8b68baa2b78e23c8758688cb731d395508abc8a915026d496c1e482",
+      "git_blob": "a2d77428229e147c4dee6c2285343289b514bfa5"
+    },
+    "src/uav_downloader/core/task_service.py": {
+      "sha256": "3da526ac16cae5e522b0626412a57b472388f0c4d14ffaa0c4bc58ad62c58b03",
+      "git_blob": "171b8483e68086caed627553bba9ef2d8dd48e0e"
+    },
+    "src/uav_downloader/i18n/qt_strings.py": {
+      "sha256": "68bfff8a05d8f18b958291fcc80188e608beb57a874b6ef2635bb6ab9329784b",
+      "git_blob": "9898f781bdbad8da35f03aa1624a298894773f71"
+    },
+    "src/uav_downloader/ui/qt/ChoiceBox.qml": {
+      "sha256": "3da83893207bf9a83da2fc6e6057799e521938908e7bfeb3017e0ff5180252ad",
+      "git_blob": "b0d438d9f75070a777aa83832937ccca6c39706b"
+    },
+    "src/uav_downloader/ui/qt/SettingField.qml": {
+      "sha256": "195579c3d3704a7c99a01fdfc404ecd3c1b9a7e775d87f582ac4a8b2de7db9a6",
+      "git_blob": "beab81efd477d6af7d815a48dc2c139e66faf28d"
+    },
+    "src/uav_downloader/ui/qt/SettingsActions.qml": {
+      "sha256": "46c964460f1026abfe2789051674ddbdbae6ecf7b2dac1544f6b8e685ba4a6b0",
+      "git_blob": "a57869e5dd28405682c5409eeed2bc2b4fc6130a"
+    },
+    "src/uav_downloader/ui/qt/SettingsCard.qml": {
+      "sha256": "f45f0407ffef31e5af461e658943ba80ceadf78c5983d05a00c3fea03ac3a5be",
+      "git_blob": "a2255f0e498434ae332414c1e0d59205342169f8"
+    },
+    "src/uav_downloader/ui/qt/SettingsPane.qml": {
+      "sha256": "aa002d36bd19759572f7d7e3ac822bf83b268f4a0d8155fb6f7102a02b2a9dd5",
+      "git_blob": "3f9d9eedf996796f185ac202299a855040b81172"
+    },
+    "src/uav_downloader/ui/qt/Tasks.qml": {
+      "sha256": "93534b9f76c690185966791b4509bc92de0866c92a935a8350e14fd39d6f8ccf",
+      "git_blob": "34e4b5de6399901dc0f7daa22b0a9bc51a87599d"
+    },
+    "src/uav_downloader/ui/qt/settings_controller.py": {
+      "sha256": "d1ddb8286d7dda068e428897d1aa71eefef46b9c9ccf0d2113a087887c642029",
+      "git_blob": "648e05f667ac2b58adca7ff5b7498ff5d8b30993"
+    },
+    "tests/test_settings_groups.py": {
+      "sha256": "cd5b90d595dda5554630d2b56892f7bddd1cd7c39fd15cac87b5e5fb32848de4",
+      "git_blob": "eece9b21d76e7504cf0e214c081b22911ed1c54f"
+    },
+    "tests/test_whisper_quality.py": {
+      "sha256": "0e3d1734d6261bd5dfe9341334f897a9c4306a5c6bef5e83c6d6a7b92b51c9c2",
+      "git_blob": "d79b93722b408dfa2026c74a4416c3bb5e4ecb76"
+    },
+    "tools/manual/check_feature_parity.py": {
+      "sha256": "d6c7a1ed4b6e6de6f7b1c6bb23318eda1afd4e8065f93ad7d97a754489152aab",
+      "git_blob": "bb9ad0a55abb4d39a3b6678c3fa0a4bac49adee7"
+    },
+    "tools/manual/check_qt_executable.py": {
+      "sha256": "863292f5233877156eb51285c3c1211ae26cd3806931a0e84b279132941e77eb",
+      "git_blob": "7f093c4a95618e35584caedddc14b56f2e3d6b62"
+    },
+    "tools/manual/check_qt_formal.py": {
+      "sha256": "334400c1257fa80f13cdbf2355aa11284e00ca99fc254a23655e21294256efee",
+      "git_blob": "92b113aff25295d9f24f68faccc82cbe073ac9ed"
+    },
+    "tools/manual/check_qt_tasks.py": {
+      "sha256": "34b90350aa4c409c6a63a7174f0a0a081c908df6be27410e4d7f1cb0f6127a50",
+      "git_blob": "eb3490fa96fd2673b7a3eac42ab0227b20b0a4ed"
+    },
+    "tools/manual/check_settings_ui.py": {
+      "sha256": "d2f5247ed9cab353735e8359f29b957e9a239a7f1b40b67dd84bb284bd776ce1",
+      "git_blob": "1220321c00f1f682a0d82575c20f6ceea2b4dae3"
+    },
+    "tools/manual/check_v314_features.py": {
+      "sha256": "8f3e3e3b1d608640feacefcd4ceff64fe0357cba470744b719e2e188deb9e8ff",
+      "git_blob": "7bad4942bda74bfff2fe9f4a859d480d235860d0"
+    }
+  },
+  "limitations": [
+    "Offline site/update/registry fixtures; no live-site or real-user proxy availability claim.",
+    "DPR 1/2 uses Windows DPR 2 with QT_SCALE_FACTOR 0.5/1; system settings were not modified.",
+    "Local validation builds, no GitHub Release publication.",
+    "UAV-001 physical tearing and other existing repair tasks remain independently tracked."
+  ]
+}

@@ -156,7 +156,7 @@ def main():
                and not case['smoke_report'].get('errors')
                and case['smoke_report'].get('workspace') == expected_workspace
                and case['smoke_report'].get('language') == case['profile_language']
-               and case['smoke_report'].get('initial_tab') == {'all': 0, 'browser': 1, 'watcher': 3}[expected_workspace]
+               and case['smoke_report'].get('initial_tab') == {'all': 0, 'browser': 0, 'watcher': 3}[expected_workspace]
                for case in cases), 'Executable smoke failed; inspect report'
     if subtitle_case:
         diagnostic = subtitle_case['diagnostic']

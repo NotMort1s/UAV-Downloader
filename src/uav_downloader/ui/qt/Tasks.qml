@@ -16,6 +16,10 @@ ApplicationWindow {
     property bool needsLanguageChoice: false
     readonly property string applicationTitle: workspaceMode === "watcher" ? i18n.strings.st_header : workspaceMode === "browser" ? i18n.strings.app_brand_1 : i18n.strings.qt_title
     readonly property int tabCount: workspaceMode === "watcher" ? 2 : workspaceMode === "browser" ? 3 : 4
+    readonly property int browseTabIndex: 0
+    readonly property int tasksTabIndex: 1
+    readonly property int settingsTabIndex: 2
+    readonly property int monitorTabIndex: 3
     FolderDialog {
         id: downloadFolder
         currentFolder: controller.folderUrl(destinationInput.text)
@@ -163,11 +167,13 @@ ApplicationWindow {
         TabBar {
             id: tabs; objectName: "workspaceTabs"; Layout.fillWidth: true
             implicitWidth: 400
-            onCurrentIndexChanged: controller.setTaskViewActive(currentIndex === 0)
-            TabButton { text: i18n.strings.qt_tasks; visible: root.workspaceMode !== "watcher"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
-            TabButton { text: i18n.strings.tab_browse; visible: root.workspaceMode !== "watcher"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
-            TabButton { text: i18n.strings.tab_settings; width: tabs.width / root.tabCount }
-            TabButton { text: i18n.strings.qt_monitor; visible: root.workspaceMode !== "browser"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
+            currentIndex: root.workspaceMode === "watcher" ? root.monitorTabIndex : root.browseTabIndex
+            Component.onCompleted: controller.setTaskViewActive(currentIndex === root.tasksTabIndex)
+            onCurrentIndexChanged: controller.setTaskViewActive(currentIndex === root.tasksTabIndex)
+            TabButton { objectName: "browseTabButton"; text: i18n.strings.tab_browse; visible: root.workspaceMode !== "watcher"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
+            TabButton { objectName: "tasksTabButton"; text: i18n.strings.qt_tasks; visible: root.workspaceMode !== "watcher"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
+            TabButton { objectName: "settingsTabButton"; text: i18n.strings.tab_settings; width: tabs.width / root.tabCount }
+            TabButton { objectName: "monitorTabButton"; text: i18n.strings.qt_monitor; visible: root.workspaceMode !== "browser"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
         }
         RowLayout {
             visible: tabs.currentIndex < 2
@@ -178,7 +184,7 @@ ApplicationWindow {
             Button { objectName: "downloadInputButton"; text: i18n.strings.download_btn; enabled: urls.text.trim().length > 0; onClicked: controller.enqueue(urls.text, destinationInput.text) }
         }
         RowLayout {
-            visible: tabs.currentIndex === 0
+            visible: tabs.currentIndex === root.tasksTabIndex
             enabled: controller.ready && !controller.closing
             Button { text: i18n.strings.cancel_all; onClicked: controller.cancelAll() }
             Button { objectName: "downloadAllButton"; text: i18n.strings.download_all_btn; onClicked: controller.downloadAll(destinationInput.text, urls.text) }
@@ -188,7 +194,7 @@ ApplicationWindow {
             Label { text: i18n.strings.qt_task_count.replace("{n}", taskList.count); color: "#8490a5" }
         }
         Flow {
-            visible: tabs.currentIndex === 0
+            visible: tabs.currentIndex === root.tasksTabIndex
             Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
             enabled: controller.ready && !controller.closing
             Button { objectName: "queueInputButton"; text: i18n.strings.add_to_queue; enabled: urls.text.trim().length > 0; onClicked: controller.queueUrls(urls.text, destinationInput.text) }
@@ -208,7 +214,7 @@ ApplicationWindow {
         }
         ListView {
             id: taskList; objectName: "taskList"
-            visible: tabs.currentIndex === 0
+            visible: tabs.currentIndex === root.tasksTabIndex
             Layout.fillWidth: true; Layout.fillHeight: true
             clip: true; model: tasks; reuseItems: true; spacing: 8; cacheBuffer: 180
             ScrollBar.vertical: ScrollBar {}
@@ -242,20 +248,20 @@ ApplicationWindow {
             }
         }
         RowLayout {
-            visible: tabs.currentIndex === 0 && showMessages.checked
+            visible: tabs.currentIndex === root.tasksTabIndex && showMessages.checked
             Label { text: i18n.strings.qt_show_messages; Layout.fillWidth: true }
             Button { objectName: "clearMessagesButton"; text: i18n.strings.qt_clear_messages; onClicked: controller.clearLogs() }
         }
         ScrollView {
-            id: messageScroll; visible: tabs.currentIndex === 0 && showMessages.checked
+            id: messageScroll; visible: tabs.currentIndex === root.tasksTabIndex && showMessages.checked
             Layout.fillWidth: true; Layout.preferredHeight: 100; clip: true
             TextArea { id: messages; objectName: "downloadMessages"; textFormat: TextEdit.PlainText; readOnly: true; wrapMode: TextEdit.Wrap }
         }
-        BrowsePane { visible: tabs.currentIndex === 1; Layout.fillWidth: true; Layout.fillHeight: true; dark: root.dark; destination: destinationInput.text; enabled: !controller.closing }
-        SettingsPane { visible: tabs.currentIndex === 2; Layout.fillWidth: true; Layout.fillHeight: true; watcherOnly: root.workspaceMode === "watcher"; onClearQueueRequested: clearDialog.open() }
+        BrowsePane { visible: tabs.currentIndex === root.browseTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; dark: root.dark; destination: destinationInput.text; enabled: !controller.closing }
+        SettingsPane { visible: tabs.currentIndex === root.settingsTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; watcherOnly: root.workspaceMode === "watcher"; onClearQueueRequested: clearDialog.open() }
         Loader {
             id: watchPane
-            active: root.workspaceMode !== "browser"; visible: tabs.currentIndex === 3
+            active: root.workspaceMode !== "browser"; visible: tabs.currentIndex === root.monitorTabIndex
             Layout.fillWidth: true; Layout.fillHeight: true
             sourceComponent: Component { WatcherPane { independentQuality: root.workspaceMode === "watcher" } }
         }

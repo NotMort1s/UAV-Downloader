@@ -3,6 +3,7 @@ import QtQuick.Controls
 
 ComboBox {
     id: control
+    palette.dark: palette.buttonText
     property var labels: i18n.options
     displayText: labels[currentText] || currentText
     implicitWidth: Math.max(140, labelMetrics.width + leftPadding + rightPadding + 12)

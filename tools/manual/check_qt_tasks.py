@@ -352,7 +352,7 @@ def main():
                         window.findChild(QObject, 'watchSiteOverrides').setProperty('checked', True)
                     if step % 20 == 0:
                         window.setProperty('dark', not window.property('dark'))
-                    if page == 0:
+                    if page == 1:
                         window.findChild(QObject, 'taskList').setProperty('contentY', (step % 25) * 100)
                     if args.capture and step in (75, 135, 195, 255):
                         capture_pending[0] = page
@@ -378,7 +378,7 @@ def main():
                     flickable = window.findChild(QObject, 'settingsScroll').property('contentItem')
                     flickable.setProperty('contentY', max(0, flickable.property('contentHeight') - flickable.property('height')))
                     phase[0] = 7
-                elif capture_pending[0] == 1:
+                elif capture_pending[0] == 0:
                     popup_wait[0] = 0
                     window.findChild(QObject, 'hanimeFiltersDialog').setProperty('visible', True)
                     phase[0] = 14

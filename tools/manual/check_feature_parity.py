@@ -202,7 +202,7 @@ def offline_checks(original, directory):
         raise AssertionError("Audit button was not found: " + label)
 
     from PySide6.QtCore import QObject
-    window.findChild(QObject, "workspaceTabs").setProperty("currentIndex", 0)
+    window.findChild(QObject, "workspaceTabs").setProperty("currentIndex", window.property("tasksTabIndex"))
     typed_url = "https://jable.tv/videos/test-001/"
     window.findChild(QObject, "urlInput").setProperty("text", typed_url)
     old_download_all = functions(original / "src/uav_downloader/apps/browse.py", "ModernApp")["_download_all"]

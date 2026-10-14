@@ -36,6 +36,7 @@ def read_preferences():
                 download_concurrency=config.get_download_concurrency(),
                 max_workers_per_video=config.get_max_workers_per_video(),
                 slow_requeue_kbps=config.get_slow_requeue_kbps(),
+                speed_limit_mbps=speed_limiter.limit_bps / (1024 * 1024),
                 proxy_mode=config.get_proxy_mode(), proxy_url=config.get_proxy_url(),
                 theme=config.get_theme(), lang=config.get_ui_lang() or 'en')
 

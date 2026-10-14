@@ -73,7 +73,9 @@ ColumnLayout {
     RowLayout {
         Button { text: i18n.strings.prev_page; enabled: browser.page > 1 && !browser.loading; onClicked: browser.turnPage(-1) }
         Label { text: i18n.strings.page_n.replace("{n}", browser.page); color: pane.dark ? "white" : "#202430" }
-        Button { text: i18n.strings.next_page; enabled: !browser.loading; onClicked: browser.turnPage(1) }
+        Button { objectName: "nextPageButton"; text: i18n.strings.next_page; enabled: !browser.loading && browser.hasNext; onClicked: browser.turnPage(1) }
+        TextField { id: jump; objectName: "jumpPageInput"; Layout.preferredWidth: 70; validator: IntValidator { bottom: 1; top: 1000000 } onAccepted: if (acceptableInput) { browser.jumpPage(Number(text)); clear() } }
+        Button { objectName: "jumpPageButton"; text: i18n.strings.qt_go_page; enabled: jump.acceptableInput && !browser.loading; onClicked: { browser.jumpPage(Number(jump.text)); jump.clear() } }
         BusyIndicator { running: browser.loading; visible: running; Layout.preferredWidth: 30; Layout.preferredHeight: 30 }
         Item { Layout.fillWidth: true }
         Button { text: i18n.strings.download_selected; enabled: controller.ready && !controller.closing && !browser.loading; onClicked: browser.downloadSelected(pane.destination) }
@@ -98,6 +100,7 @@ ColumnLayout {
             required property string duration
             required property string imageSource
             required property bool selected
+            required property string versionBadge
             width: cards.cellWidth; height: cards.cellHeight
             Rectangle {
                 anchors.fill: parent; anchors.margins: 8; radius: 8
@@ -108,6 +111,11 @@ ColumnLayout {
                     Image { source: imageSource; asynchronous: true; fillMode: Image.PreserveAspectFit; Layout.fillWidth: true; Layout.preferredHeight: 165 }
                     Label { text: title; textFormat: Text.PlainText; color: pane.dark ? "white" : "#202430"; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
                     RowLayout {
+                        Label {
+                            visible: versionBadge !== ""
+                            text: versionBadge === "uncensored" ? i18n.strings.qt_badge_uncensored : i18n.strings.qt_badge_chinese
+                            color: versionBadge === "uncensored" ? "#ed916c" : "#4da6ff"
+                        }
                         Label { text: duration; textFormat: Text.PlainText; color: "#8490a5"; Layout.fillWidth: true }
                         CheckBox { text: i18n.strings.select; checked: selected; onClicked: browser.select(index, checked) }
                         Button { text: i18n.strings.open_btn; onClicked: Qt.openUrlExternally(url) }

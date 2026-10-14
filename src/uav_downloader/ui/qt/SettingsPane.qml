@@ -100,11 +100,18 @@ ScrollView {
         GridLayout {
             columns: 2; Layout.fillWidth: true
             Label { text: i18n.strings.translation_provider_setting }
-            ChoiceBox { id: provider; model: ["local", "openai", "anthropic", "gemini", "openai-compatible"]; onActivated: settings.loadProfile(currentText) }
+            ChoiceBox { id: provider; objectName: "translationProvider"; model: ["local", "openai", "anthropic", "gemini", "openai-compatible"]; onActivated: settings.loadProfile(currentText) }
+            Label { text: i18n.strings.translation_compatible_preset; visible: provider.currentText === "openai-compatible" }
+            ComboBox {
+                id: preset; objectName: "translationPreset"; visible: provider.currentText === "openai-compatible"
+                property var presets: settings.compatiblePresets()
+                model: [i18n.strings.translation_compatible_custom].concat(presets.map(item => item.name))
+                onActivated: if (currentIndex > 0) { endpoint.text = presets[currentIndex - 1].base_url; translationModel.text = presets[currentIndex - 1].model }
+            }
             Label { text: i18n.strings.translation_base_url_label; visible: provider.currentText !== "local" }
-            TextField { id: endpoint; visible: provider.currentText !== "local"; Layout.fillWidth: true }
+            TextField { id: endpoint; objectName: "translationEndpoint"; visible: provider.currentText !== "local"; Layout.fillWidth: true }
             Label { text: i18n.strings.translation_model_label; visible: provider.currentText !== "local" }
-            TextField { id: translationModel; visible: provider.currentText !== "local"; Layout.fillWidth: true }
+            TextField { id: translationModel; objectName: "translationModel"; visible: provider.currentText !== "local"; Layout.fillWidth: true }
             Label { text: i18n.strings.translation_api_key_label; visible: provider.currentText !== "local" }
             TextField { id: apiKey; visible: provider.currentText !== "local"; Layout.fillWidth: true; echoMode: TextInput.Password; placeholderText: i18n.strings.translation_api_key_placeholder }
         }

@@ -1,14 +1,16 @@
 """GUI-thread model for immutable snapshots from the shared download queue."""
-from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt
+from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
 
 class DownloadListModel(QAbstractListModel):
-    FIELDS = ('url', 'name', 'state', 'progress', 'speed', 'error', 'dest', 'action')
+    selectionChanged = Signal()
+    FIELDS = ('url', 'name', 'state', 'progress', 'speed', 'error', 'dest', 'action', 'selected')
     ROLES = {Qt.UserRole + index + 1: field.encode() for index, field in enumerate(FIELDS)}
-    ROLE_FIELDS = tuple((role, field.decode()) for role, field in ROLES.items())
+    ROLE_FIELDS = tuple((role, field.decode()) for role, field in ROLES.items() if field != b'selected')
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._rows = ()
+        self.selected = set()
 
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else len(self._rows)
@@ -22,6 +24,8 @@ class DownloadListModel(QAbstractListModel):
         field = self.ROLES.get(role)
         if field is None:
             return None
+        if field == b'selected':
+            return self._rows[index.row()].url in self.selected
         value = getattr(self._rows[index.row()], field.decode())
         # QML translates stable state codes reactively. Translating this role
         # here would leave unchanged rows in the old language after a switch.
@@ -30,6 +34,10 @@ class DownloadListModel(QAbstractListModel):
     def refresh(self, snapshots):
         """Preserve delegates for progress changes; notify only changed roles."""
         snapshots = tuple(snapshots)
+        selected = self.selected & {row.url for row in snapshots}
+        if selected != self.selected:
+            self.selected = selected
+            self.selectionChanged.emit()
         old = self._rows
         new_urls = {row.url for row in snapshots}
         # Removing or adding a task must not reset the whole view/scroll position.
@@ -65,3 +73,19 @@ class DownloadListModel(QAbstractListModel):
                 pending_end = row
         if pending_start is not None:
             self.dataChanged.emit(self.index(pending_start), self.index(pending_end), pending_roles)
+
+    def select(self, url, value):
+        for row, item in enumerate(self._rows):
+            if item.url == url and (url in self.selected) != value:
+                self.selected.add(url) if value else self.selected.discard(url)
+                self.dataChanged.emit(self.index(row), self.index(row), [Qt.UserRole + 9])
+                self.selectionChanged.emit()
+                break
+
+    def select_all(self, value):
+        selected = {item.url for item in self._rows} if value else set()
+        if self.selected != selected:
+            self.selected = selected
+            if self._rows:
+                self.dataChanged.emit(self.index(0), self.index(len(self._rows) - 1), [Qt.UserRole + 9])
+            self.selectionChanged.emit()

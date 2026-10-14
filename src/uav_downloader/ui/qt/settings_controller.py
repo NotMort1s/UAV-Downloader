@@ -50,6 +50,17 @@ class SettingsController(QObject):
     @Slot('QVariantMap')
     def save(self, values): self._submit('set_preferences', dict(values))
 
+    @Slot()
+    def cycleTheme(self):
+        modes = ['system', 'light', 'dark']
+        theme = self._values.get('theme', 'system')
+        self.save({'theme': modes[(modes.index(theme) + 1) % len(modes)]})
+
+    @Slot(result='QVariantList')
+    def compatiblePresets(self):
+        from uav_downloader.core.translation_presets import COMPATIBLE_PRESETS
+        return [dict(name=name, base_url=url, model=model) for name, (url, model) in COMPATIBLE_PRESETS.items()]
+
     @Slot(str)
     def loadProfile(self, provider): self._submit('get_translation', provider)
 

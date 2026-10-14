@@ -7,6 +7,8 @@ ColumnLayout {
     id: pane
     spacing: 8
     property bool independentQuality: false
+    function prepareClose() { watcher.prepareClose(values()) }
+        CalendarDialog { id: calendar }
     property var folderInputTarget: null
     function chooseFolder(target) {
         folderInputTarget = target
@@ -59,11 +61,19 @@ ColumnLayout {
             if (nearEnd) logScroll.contentItem.contentY = Math.max(0, logScroll.contentItem.contentHeight - logScroll.height)
         }
     }
+    RowLayout {
+        Layout.fillWidth: true
+        CheckBox { id: showConfig; objectName: "watchShowConfig"; text: i18n.strings.qt_show_settings; checked: true }
+        Label { text: watcher.state.schedule || ""; Layout.fillWidth: true }
+        Label { text: i18n.strings.qt_next_scan.replace("{time}", watcher.state.nextScan || ""); elide: Text.ElideRight; Layout.fillWidth: true }
+        Label { text: watcher.state.timezone || "" }
+    }
     ScrollView {
         id: configScroll
+        visible: showConfig.checked
         Layout.fillWidth: true
         Layout.minimumHeight: 100
-        Layout.preferredHeight: Math.min(configForm.implicitHeight, 180)
+        Layout.preferredHeight: Math.min(configForm.implicitHeight, 130)
         contentWidth: availableWidth
         clip: true
         ColumnLayout {
@@ -76,7 +86,18 @@ ColumnLayout {
         TextField { id: output; Layout.fillWidth: true }
         Button { text: i18n.strings.browse_folder; onClicked: pane.chooseFolder(output) }
         Label { text: i18n.strings.qt_baseline }
-        TextField { id: baseline; Layout.preferredWidth: 130; placeholderText: "YYYY-MM-DD" }
+        TextField { id: baseline; objectName: "watchBaselineInput"; Layout.preferredWidth: 130; placeholderText: "YYYY-MM-DD" }
+        Button { objectName: "watchCalendarButton"; text: i18n.strings.qt_calendar; onClicked: calendar.openFor(baseline) }
+    }
+    RowLayout {
+        enabled: !watcher.busy && !controller.closing
+        Label { text: i18n.strings.st_date_quick }
+        ComboBox {
+            objectName: "watchDatePreset"
+            model: [i18n.strings.st_date_yesterday, i18n.strings.st_date_month_1, i18n.strings.st_date_month_2, i18n.strings.st_date_month_3, i18n.strings.st_date_month_6]
+            currentIndex: -1
+            onActivated: { baseline.text = watcher.datePreset(currentIndex); currentIndex = -1 }
+        }
     }
     RowLayout {
         enabled: !watcher.busy && !controller.closing
@@ -112,6 +133,12 @@ ColumnLayout {
                     TextField { id: folderInput; placeholderText: i18n.strings.st_site_use_default_folder; Layout.fillWidth: true }
                     Button { text: i18n.strings.browse_folder; onClicked: pane.chooseFolder(folderInput) }
                     TextField { id: dateInput; placeholderText: i18n.strings.st_site_use_default_date; Layout.preferredWidth: 160 }
+                    Button { text: i18n.strings.qt_calendar; onClicked: calendar.openFor(dateInput) }
+                    ComboBox {
+                        model: [i18n.strings.st_date_yesterday, i18n.strings.st_date_month_1, i18n.strings.st_date_month_2, i18n.strings.st_date_month_3, i18n.strings.st_date_month_6]
+                        currentIndex: -1; Layout.preferredWidth: 130
+                        onActivated: { dateInput.text = watcher.datePreset(currentIndex); currentIndex = -1 }
+                    }
                 }
             }
         }
@@ -125,9 +152,27 @@ ColumnLayout {
         Button { text: i18n.strings.qt_select_visible; onClicked: watcher.selectVisible(true) }
         Button { text: i18n.strings.qt_deselect_visible; onClicked: watcher.selectVisible(false) }
     }
+    RowLayout {
+        enabled: !controller.closing
+        ComboBox {
+            id: group; objectName: "watchGroupChoice"
+            model: watcher.groups; textRole: "label"; valueRole: "id"; Layout.fillWidth: true
+            onActivated: watcher.setGroup(currentValue || "")
+        }
+        Button { objectName: "watchSelectGroupButton"; text: i18n.strings.qt_select_group; onClicked: watcher.selectGroup(group.currentValue || "", true) }
+        Button { text: i18n.strings.qt_deselect_group; onClicked: watcher.selectGroup(group.currentValue || "", false) }
+        Button {
+            objectName: "watchCollapseGroupButton"
+            text: watcher.collapsedGroups.indexOf(group.currentValue) >= 0 ? i18n.strings.qt_expand_group : i18n.strings.qt_collapse_group
+            enabled: !!group.currentValue
+            onClicked: watcher.toggleGroup(group.currentValue)
+        }
+        Label { text: i18n.strings.qt_selected_tasks.replace("{n}", watcher.selectedCount) }
+    }
+    Connections { target: watcher; function onChanged() { group.currentIndex = Math.max(0, group.indexOfValue(watcher.filterGroup)) } }
     ListView {
         id: targetList; objectName: "watchTargetList"
-        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 120
+        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 60
         clip: true; reuseItems: true; model: watchTargets
         enabled: !watcher.busy && !controller.closing
         ScrollBar.vertical: ScrollBar {}
@@ -150,10 +195,21 @@ ColumnLayout {
         Button { text: i18n.strings.st_stop; enabled: watcher.state.running; onClicked: watcher.stop() }
         Label { text: watcher.state.status; Layout.fillWidth: true; elide: Text.ElideRight }
     }
-    Label { text: watcher.state.scan || watcher.state.title; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-    ProgressBar { Layout.fillWidth: true; value: watcher.state.progress / 100; indeterminate: watcher.state.progress < 0 }
+    Label { visible: (watcher.state.title || watcher.state.scan || "").length > 0; text: watcher.state.title || watcher.state.scan; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
+    ProgressBar { visible: (watcher.state.title || watcher.state.scan || "").length > 0; Layout.fillWidth: true; value: watcher.state.progress / 100; indeterminate: watcher.state.progress < 0 }
+    RowLayout {
+        Layout.fillWidth: true
+        Label {
+            visible: watcher.state.total > 0
+            text: i18n.strings.qt_watch_metrics.replace("{done}", watcher.state.done || 0).replace("{total}", watcher.state.total || 0).replace("{speed}", watcher.state.speed < 0 ? i18n.strings.subtitle_processing : (watcher.state.speed >= 1048576 ? (watcher.state.speed / 1048576).toFixed(1) + " MB/s" : (watcher.state.speed / 1024).toFixed(0) + " KB/s"))
+        }
+        Label { visible: !!watcher.state.scan; text: i18n.strings.qt_candidates.replace("{n}", watcher.state.candidates || 0) }
+        Item { Layout.fillWidth: true }
+        CheckBox { id: showActivity; objectName: "watchShowActivity"; text: i18n.strings.qt_show_activity }
+    }
     ScrollView {
         id: logScroll; Layout.fillWidth: true; Layout.preferredHeight: 100; clip: true
+        visible: showActivity.checked
         TextArea { id: logText; readOnly: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap }
     }
 }

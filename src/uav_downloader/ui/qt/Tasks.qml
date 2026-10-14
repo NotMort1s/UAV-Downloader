@@ -9,7 +9,9 @@ ApplicationWindow {
     visible: true; title: applicationTitle
     font.family: i18n.fontFamily
     property bool mayClose: false
-    property bool dark: true
+    property bool dark: settings.values.theme === "light" ? false : settings.values.theme === "system" ? systemColors.window.hslLightness < 0.5 : true
+    readonly property bool startupReady: controller.ready && !settings.busy && !needsLanguageChoice && !controller.closing
+    onStartupReadyChanged: watcher.setStartupReady(startupReady)
     property string workspaceMode: "all"
     property bool needsLanguageChoice: false
     readonly property string applicationTitle: workspaceMode === "watcher" ? i18n.strings.st_header : workspaceMode === "browser" ? i18n.strings.app_brand_1 : i18n.strings.qt_title
@@ -18,6 +20,12 @@ ApplicationWindow {
         id: downloadFolder
         currentFolder: controller.folderUrl(destinationInput.text)
         onAccepted: destinationInput.text = controller.localFolder(selectedFolder)
+    }
+    FileDialog {
+        id: importDialog; objectName: "urlImportDialog"
+        fileMode: FileDialog.OpenFiles
+        nameFilters: ["TXT / CSV (*.txt *.csv)", "All files (*)"]
+        onAccepted: controller.importFiles(selectedFiles, destinationInput.text)
     }
     SystemPalette { id: systemColors }
     palette.window: color
@@ -31,9 +39,11 @@ ApplicationWindow {
     palette.placeholderText: "#8490a5"
     Connections {
         target: settings
-        function onValuesChanged() {
-            if (settings.values.theme)
-                root.dark = settings.values.theme === "dark" || (settings.values.theme === "system" && systemColors.window.hslLightness < 0.5)
+        function onSaved() {
+            if (root.needsLanguageChoice && settings.values.lang) {
+                root.needsLanguageChoice = false
+                languageDialog.close()
+            }
         }
         function onErrorOccurred(message) { errorText.text = message; errorDialog.open() }
     }
@@ -46,9 +56,18 @@ ApplicationWindow {
     }
     Connections {
         target: controller
+        function onPreparingClose() { if (watchPane.item) watchPane.item.prepareClose() }
         function onErrorOccurred(message) { errorText.text = message; errorDialog.open() }
         function onCloseNeedsDecision(message) { closeText.text = message; closeDialog.open() }
         function onCloseReady() { root.mayClose = true; root.close() }
+        function onInputConsumed(text) { if (urls.text === text) urls.clear() }
+        function onLogsAppended(text) {
+            const nearEnd = messageScroll.contentItem.contentY >= messageScroll.contentItem.contentHeight - messageScroll.height - 30
+            messages.append(text)
+            if (messages.length > 120000) messages.remove(0, messages.length - 90000)
+            if (nearEnd) messageScroll.contentItem.contentY = Math.max(0, messageScroll.contentItem.contentHeight - messageScroll.height)
+        }
+        function onLogsCleared() { messages.clear() }
     }
     Connections {
         target: browser
@@ -61,6 +80,25 @@ ApplicationWindow {
     Connections {
         target: updates
         function onErrorOccurred(message) { errorText.text = message; errorDialog.open() }
+        function onPromptRequested() { if (!controller.closing && !root.needsLanguageChoice) updateDialog.open(); else root.updatePromptPending = true }
+    }
+    property bool updatePromptPending: false
+    onNeedsLanguageChoiceChanged: if (!needsLanguageChoice && updatePromptPending && !controller.closing) { updatePromptPending = false; updateDialog.open() }
+    Dialog {
+        id: updateDialog; objectName: "updatePromptDialog"
+        title: i18n.strings.update_prompt_title; anchors.centerIn: parent
+        width: Math.min(620, root.width - 40); modal: true
+        contentItem: ColumnLayout {
+            Label { text: updates.status; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            ScrollView {
+                Layout.fillWidth: true; Layout.preferredHeight: 180; clip: true
+                TextArea { text: updates.notes; textFormat: TextEdit.PlainText; readOnly: true; wrapMode: TextEdit.Wrap }
+            }
+            RowLayout {
+                Button { text: i18n.strings.update_prompt_later; onClicked: updateDialog.close() }
+                Button { text: updates.canApply ? i18n.strings.update_now_btn : i18n.strings.qt_release_page; enabled: !controller.closing; onClicked: { updateDialog.close(); if (updates.canApply) updates.download(); else Qt.openUrlExternally(updates.releaseUrl) } }
+            }
+        }
     }
     Dialog {
         id: languageDialog; title: i18n.strings.lang_picker_title; anchors.centerIn: parent
@@ -73,14 +111,14 @@ ApplicationWindow {
                     required property var modelData
                     text: modelData.label; Layout.fillWidth: true
                     enabled: controller.ready && !settings.busy && !controller.closing
-                    onClicked: { settings.save({lang: modelData.code}); root.needsLanguageChoice = false; languageDialog.close() }
+                    onClicked: settings.save({lang: modelData.code})
                 }
             }
         }
     }
-    Component.onCompleted: if (needsLanguageChoice) languageDialog.open()
+    Component.onCompleted: { if (needsLanguageChoice) languageDialog.open(); watcher.setStartupReady(startupReady) }
     Dialog {
-        id: errorDialog; title: i18n.strings.qt_failed; anchors.centerIn: parent
+        id: errorDialog; objectName: "taskErrorDialog"; title: i18n.strings.qt_failed; anchors.centerIn: parent
         width: Math.min(600, root.width - 40); modal: true
         contentItem: Label { id: errorText; wrapMode: Text.Wrap; textFormat: Text.PlainText }
         footer: DialogButtonBox {
@@ -130,17 +168,29 @@ ApplicationWindow {
             TextField { id: urls; objectName: "urlInput"; placeholderText: i18n.strings.qt_urls; Layout.fillWidth: true }
             TextField { id: destinationInput; objectName: "destinationInput"; text: initialDestination; placeholderText: i18n.strings.save_location; Layout.preferredWidth: 240 }
             Button { text: i18n.strings.browse_folder; onClicked: downloadFolder.open() }
-            Button { text: i18n.strings.download_btn; enabled: urls.text.trim().length > 0; onClicked: { controller.enqueue(urls.text, destinationInput.text); urls.clear() } }
+            Button { objectName: "downloadInputButton"; text: i18n.strings.download_btn; enabled: urls.text.trim().length > 0; onClicked: controller.enqueue(urls.text, destinationInput.text) }
         }
         RowLayout {
             visible: tabs.currentIndex === 0
             enabled: controller.ready && !controller.closing
             Button { text: i18n.strings.cancel_all; onClicked: controller.cancelAll() }
-            Button { text: i18n.strings.download_all_btn; onClicked: controller.downloadAll(destinationInput.text) }
+            Button { objectName: "downloadAllButton"; text: i18n.strings.download_all_btn; onClicked: controller.downloadAll(destinationInput.text, urls.text) }
             Button { text: i18n.strings.clear_list; onClicked: clearDialog.open() }
             Button { text: i18n.strings.qt_save_queue; onClicked: controller.save() }
-            Button { text: i18n.strings.qt_theme; onClicked: root.dark = !root.dark }
+            Button { objectName: "cycleThemeButton"; text: i18n.strings.qt_theme; enabled: !settings.busy; onClicked: settings.cycleTheme() }
             Label { text: i18n.strings.qt_task_count.replace("{n}", taskList.count); color: "#8490a5" }
+        }
+        Flow {
+            visible: tabs.currentIndex === 0
+            Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
+            enabled: controller.ready && !controller.closing
+            Button { objectName: "queueInputButton"; text: i18n.strings.add_to_queue; enabled: urls.text.trim().length > 0; onClicked: controller.queueUrls(urls.text, destinationInput.text) }
+            Button { objectName: "importUrlsButton"; text: i18n.strings.qt_import_files; onClicked: importDialog.open() }
+            Button { text: i18n.strings.qt_select_tasks; onClicked: controller.selectTasks(true) }
+            Button { text: i18n.strings.qt_deselect_tasks; onClicked: controller.selectTasks(false) }
+            Button { objectName: "removeSelectedButton"; text: i18n.strings.qt_remove_selected; enabled: controller.selectedCount > 0; onClicked: controller.removeSelected() }
+            Button { objectName: "openDestinationButton"; text: i18n.strings.qt_open_destination; onClicked: controller.openFolder(destinationInput.text) }
+            CheckBox { id: showMessages; objectName: "showMessages"; text: i18n.strings.qt_show_messages }
         }
         Label { visible: !controller.ready || controller.closing; text: controller.closing ? i18n.strings.qt_stopping : i18n.strings.qt_loading; color: "#8490a5" }
         Label {
@@ -162,10 +212,12 @@ ApplicationWindow {
                 required property string speed
                 required property string error
                 required property string action
+                required property bool selected
                 width: taskList.width - 16; height: 92; radius: 8
                 color: root.dark ? "#252b39" : "white"
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 12
+                    CheckBox { checked: selected; enabled: !controller.closing; onClicked: controller.selectTask(url, checked) }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Label { text: name; textFormat: Text.PlainText; color: root.dark ? "white" : "#202430"; elide: Text.ElideRight; Layout.fillWidth: true }
@@ -181,9 +233,20 @@ ApplicationWindow {
                 }
             }
         }
+        RowLayout {
+            visible: tabs.currentIndex === 0 && showMessages.checked
+            Label { text: i18n.strings.qt_show_messages; Layout.fillWidth: true }
+            Button { objectName: "clearMessagesButton"; text: i18n.strings.qt_clear_messages; onClicked: controller.clearLogs() }
+        }
+        ScrollView {
+            id: messageScroll; visible: tabs.currentIndex === 0 && showMessages.checked
+            Layout.fillWidth: true; Layout.preferredHeight: 100; clip: true
+            TextArea { id: messages; objectName: "downloadMessages"; textFormat: TextEdit.PlainText; readOnly: true; wrapMode: TextEdit.Wrap }
+        }
         BrowsePane { visible: tabs.currentIndex === 1; Layout.fillWidth: true; Layout.fillHeight: true; dark: root.dark; destination: destinationInput.text; enabled: !controller.closing }
         SettingsPane { visible: tabs.currentIndex === 2; Layout.fillWidth: true; Layout.fillHeight: true; watcherOnly: root.workspaceMode === "watcher"; onClearQueueRequested: clearDialog.open() }
         Loader {
+            id: watchPane
             active: root.workspaceMode !== "browser"; visible: tabs.currentIndex === 3
             Layout.fillWidth: true; Layout.fillHeight: true
             sourceComponent: Component { WatcherPane { independentQuality: root.workspaceMode === "watcher" } }

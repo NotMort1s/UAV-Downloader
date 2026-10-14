@@ -11,6 +11,17 @@ BROWSERS = dict(JableTV=JableTVBrowser, MissAV=MissAVBrowser,
                 SupJav=SupJavBrowser, Hanime1=Hanime1Browser)
 
 
+def video_badge(url, title):
+    """Original display heuristic; never used as trusted subtitle evidence."""
+    url, title = str(url or '').lower(), str(title or '').lower()
+    path = url.split('?', 1)[0].rstrip('/')
+    if 'uncensored-leak' in url or any(value in title for value in ('無碼', '无码', 'uncensored')):
+        return 'uncensored'
+    if 'chinese-subtitle' in url or path.endswith('-c') or '-c/' in url or any(value in title for value in ('中文字幕', '中字')):
+        return 'chinese-subtitle'
+    return ''
+
+
 def listing_url(site, base, query, page=1, language=''):
     browser = BROWSERS[site]
     page = max(1, int(page))

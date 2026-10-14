@@ -136,7 +136,7 @@ def main():
             worker._fetch_video_date = lambda url: (datetime.now(timezone.utc), '2026-10-13')
             return worker
         watch_service = WatcherService(Path(temporary) / 'watcher', worker_factory=watch_worker)
-        watcher = WatcherController('', service=watch_service)
+        watcher = WatcherController('', service=watch_service, auto_start=False)
         updates = UpdateController(service=UpdateService(checker=lambda: dict(version='3.1.4', html_url='', assets={})))
         i18n = I18nController(settings)
         i18n.changed.connect(watcher.retranslate)
@@ -242,7 +242,7 @@ def main():
                 if media is not None:
                     if args.subtitle_pipeline:
                         settings.save({'subtitle_mode': 'ja'})
-                    controller.enqueue('https://example.test/load-MP4 https://example.test/load-HLS', temporary)
+                    controller.enqueue('https://jable.tv/videos/load-MP4/ https://jable.tv/videos/load-HLS/', temporary)
                     if args.cpu_load:
                         media.start_cpu_load(args.cpu_threads)
             else:

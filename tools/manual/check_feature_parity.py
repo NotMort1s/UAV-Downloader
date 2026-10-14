@@ -223,8 +223,9 @@ def offline_checks(original, directory):
     record("FP-002-download-all-input", 1, len(enqueued),
            "Clicked the production Download All button with a valid URL and an empty saved queue.")
     click(i18n.strings["qt_theme"])
-    record("FP-003-theme-persistence", "light", config.get_theme(),
-           "Production theme button changed window.dark to " + str(window.property("dark")) + ".")
+    wait(lambda: not settings.busy)
+    record("FP-003-theme-persistence", "system", config.get_theme(),
+           "Production theme button persisted system mode; window.dark=" + str(window.property("dark")) + ".")
 
     unsupported = "https://example.test/unsupported"
     old_method = functions(original / "src/uav_downloader/apps/browse.py", "ModernApp")["_download_url"]
@@ -237,9 +238,13 @@ def offline_checks(original, directory):
     stand_in._is_listing_url = lambda value: False
     old_namespace["_download_url"](stand_in)
     assert not original_items
-    tasks.submit("enqueue", unsupported, str(directory / "media")).result(3)
-    record("FP-004-unsupported-input", 0, len(manager.get_items()),
-           "Original rejects unsupported URLs before creating a row; Qt's service accepts any HTTP(S) URL.")
+    before_unsupported = len(manager.get_items())
+    try:
+        tasks.submit("enqueue", unsupported, str(directory / "media")).result(3)
+    except ValueError:
+        pass  # Correct rejection creates no queue row.
+    record("FP-004-unsupported-input", 0, len(manager.get_items()) - before_unsupported,
+           "Original and current Qt reject unsupported URLs before creating a queue row.")
 
     from uav_downloader.core.video_identity import normalize_version_preference
     record("NEW-all-version-mode", "all", normalize_version_preference("all"),
@@ -327,6 +332,8 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reference-tests", action="store_true",
                         help="Run selected upstream 3.2.1 contracts with an import provenance guard")
+    parser.add_argument("--baseline-only", action="store_true", help="Check v3.1.4 parity; defer v3.2.1 capabilities")
+    parser.add_argument("--require-restored", action="store_true", help="Exit nonzero if any selected offline parity check fails")
     args = parser.parse_args()
     sys.path.insert(0, str(ROOT / "src"))
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -339,6 +346,8 @@ def main():
         os.environ["APPDATA"] = str(directory / "profile")
         result = inventory(args.original_root, args.upstream_root)
         result["checks"] = offline_checks(args.original_root, directory)
+        if args.baseline_only:
+            result["checks"] = [item for item in result["checks"] if not item["id"].startswith("NEW-")]
         if args.reference_tests:
             result["upstream_reference_tests"] = reference_checks(args.upstream_root, args.output.parent, scratch_root)
         result["offline_checks_all_match"] = all(item["matches"] for item in result["checks"])
@@ -348,7 +357,7 @@ def main():
         print(json.dumps(dict(checks=len(result["checks"]),
                               mismatches=[item["id"] for item in result["checks"] if not item["matches"]]),
                          ensure_ascii=False))
-    return 0  # Audit completion, not a feature-parity acceptance result.
+    return int(args.require_restored and not result["offline_checks_all_match"])
 
 
 if __name__ == "__main__":

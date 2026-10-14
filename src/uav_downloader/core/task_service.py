@@ -14,6 +14,7 @@ from uav_downloader.core import config, preferences
 from uav_downloader.sites.base import set_resolution_pref
 from uav_downloader.core.browse_service import listing_site, fetch_listing_page
 from uav_downloader.core.listing_pool import ListingPool
+from uav_downloader.core.url_import import FileImporter, input_urls
 
 
 class TaskService:
@@ -41,6 +42,8 @@ class TaskService:
         self._failed_writes = {}
         self.listings = ListingPool(lambda request, batch: self._put('listing_batch', request, batch),
                                     lambda request, error: self._put('listing_error', request, error), listing_fetcher)
+        self.files = FileImporter(lambda request, batch: self._put('import_batch', request, batch),
+                                  lambda request, error: self._put('listing_error', request, error))
         self._next_save = time.monotonic() + 5
         self.ready = self._put('load')
         self._thread = threading.Thread(target=self._run, name='task-commands', daemon=True)
@@ -54,7 +57,8 @@ class TaskService:
     def submit(self, action, *args):
         if not self._accepting:
             raise RuntimeError('Task service is closing')
-        if action not in {'enqueue', 'enqueue_video', 'add_video', 'download_all', 'retry', 'remove', 'cancel_all', 'clear_all', 'save',
+        if action not in {'enqueue', 'enqueue_video', 'add_video', 'enqueue_urls', 'queue_urls', 'import_files',
+                          'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
                           'get_preferences', 'set_preferences', 'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
             raise ValueError(f'Unknown task command: {action}')
         return self._put(action, *args)
@@ -62,6 +66,7 @@ class TaskService:
     def close(self):
         self._accepting = False
         self.listings.stop_all(close=True)
+        self.files.stop_all(close=True)
         if (self._close_future is None or
                 (self._close_future.done() and self._close_future.exception() is not None)):
             self._close_future = self._put('close', self._close_future is not None)
@@ -80,6 +85,7 @@ class TaskService:
         self._accepting = False
         self._abandoned.set()
         self.listings.stop_all(close=True)
+        self.files.stop_all(close=True)
         self._writer.close(discard=True)
         # Complete any unpublished batch Futures so stopped network workers
         # cannot remain waiting on an actor that has already been abandoned.
@@ -129,6 +135,12 @@ class TaskService:
             self.manager.load_csv(self.path)
         elif action == 'get_preferences':
             return preferences.read_preferences()
+        elif action == 'folder_path':
+            from uav_downloader.i18n.locales import T
+            folder = os.path.abspath(args[0] or 'download')
+            if not os.path.isdir(folder):
+                raise OSError(T('open_folder_failed_title'))
+            return folder
         elif action == 'set_preferences':
             return preferences.save_preferences(args[0], self.manager)
         elif action == 'get_translation':
@@ -139,13 +151,29 @@ class TaskService:
             return preferences.read_cloudflare(*args)
         elif action == 'set_cf':
             return preferences.save_cloudflare(args[0])
+        elif action in {'enqueue_urls', 'queue_urls'}:
+            text, dest = args
+            urls = input_urls(text, allow_listing=action == 'enqueue_urls')
+            for url in urls:
+                self._execute('enqueue' if action == 'enqueue_urls' else 'add_video',
+                              (url if action == 'enqueue_urls' else dict(url=url), dest))
+            return len(urls)
+        elif action == 'import_files':
+            paths, dest = args
+            return self.files.start(paths, dest, self.manager.cancellation_epoch)
         elif action in {'enqueue', 'enqueue_video', 'add_video'}:
             value, dest = args
             video = {'url': value} if action == 'enqueue' else value
             url = video.get('url', '')
+            if action == 'enqueue':
+                input_urls(url)
             if not url.startswith(('https://', 'http://')):
                 raise ValueError('An HTTP(S) video URL is required')
             if video.get('_clipboard_import') and any(item.url == url for item in self.manager.get_items()):
+                return False
+            if any(item.url == url and item.state in {'下載中', '準備中', '字幕準備中', '字幕辨識中',
+                                                      '字幕翻譯中', '字幕模型準備中'}
+                   for item in self.manager.get_items()):
                 return False
             if action != 'add_video':
                 os.makedirs(dest, exist_ok=True)
@@ -157,7 +185,12 @@ class TaskService:
             if action != 'add_video':
                 self.manager.enqueue(url, dest)
         elif action == 'download_all':
+            supplied = input_urls(args[1]) if len(args) > 1 else []
+            for url in supplied:
+                self._execute('enqueue', (url, args[0] or 'download'))
             for item in self.manager.get_items():
+                if item.url in supplied:
+                    continue
                 with self.manager._lock:
                     if item.state in {'已下載', '未偵測到日語語音', '下載中', '準備中', '字幕準備中',
                                       '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}:
@@ -178,11 +211,16 @@ class TaskService:
                     self.manager.enqueue(url, dest)
         elif action == 'remove':
             self.manager.remove_item(*args)
+        elif action == 'remove_many':
+            for url in dict.fromkeys(args[0]):
+                self.manager.remove_item(url)
         elif action == 'cancel_all':
             self.listings.stop_all()
+            self.files.stop_all()
             self.manager.cancel_all()
         elif action == 'clear_all':
             self.listings.stop_all()
+            self.files.stop_all()
             self.manager.clear_all()
             return self._save(wait=True)
         elif action == 'save':
@@ -193,6 +231,17 @@ class TaskService:
                 return 0
             return sum(self.manager.enqueue_listing_video(video, request.destination, request.epoch)
                        for video in batch if not request.stopped.is_set())
+        elif action == 'import_batch':
+            request, batch = args
+            added = 0
+            with self.manager._lock:
+                if not self._accepting or request.stopped.is_set() or request.epoch != self.manager.cancellation_epoch:
+                    return 0
+                for url in batch:
+                    if url not in self.manager._items:
+                        self.manager.add_item(url, state='等待中', dest=request.destination)
+                        added += 1
+            return added
         elif action == 'listing_error':
             request, error = args
             if self._accepting and not request.stopped.is_set() and request.epoch == self.manager.cancellation_epoch:
@@ -210,6 +259,7 @@ class TaskService:
             if self._abandoned.is_set():
                 raise RuntimeError('Close was abandoned')
             self.listings.wait_stopped()
+            self.files.wait_stopped()
             if self._failed_writes:
                 if not args or not args[0]:
                     raise next(iter(self._failed_writes.values()))[2]

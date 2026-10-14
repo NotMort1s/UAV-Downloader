@@ -7,9 +7,10 @@ from uav_downloader.core.watcher import _atomic_write, _default_config, _normali
 
 
 class WatcherStore:
-    def __init__(self, directory):
+    def __init__(self, directory, on_config=None):
         self.directory = Path(directory)
         self._lock = threading.RLock()
+        self._on_config = on_config
 
     def _read(self, name):
         try:
@@ -26,7 +27,10 @@ class WatcherStore:
 
     def load_config(self):
         with self._lock:
-            return _normalize_loaded_config(self._read('config.json') or _default_config())
+            cfg = _normalize_loaded_config(self._read('config.json') or _default_config())
+            if self._on_config:
+                self._on_config(cfg)
+            return cfg
 
     def update_config(self, patch, *, remove=()):
         with self._lock:
@@ -36,6 +40,8 @@ class WatcherStore:
                 cfg.pop(key, None)
             cfg = _normalize_loaded_config(cfg)
             self._write('config.json', cfg)
+            if self._on_config:
+                self._on_config(cfg)
             return cfg
 
     def load_seen(self):

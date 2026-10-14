@@ -11,6 +11,7 @@ class UpdateController(QObject):
     changed = Signal()
     errorOccurred = Signal(str)
     installReady = Signal()
+    promptRequested = Signal()
 
     def __init__(self, channel=None, parent=None, service=None):
         super().__init__(parent)
@@ -21,6 +22,7 @@ class UpdateController(QObject):
         self._release = {}
         self.pending_install = ''
         self._closed = False
+        self._prompted_versions = set()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
@@ -42,6 +44,9 @@ class UpdateController(QObject):
 
     @Property(str, notify=changed)
     def releaseUrl(self): return str(self._release.get('html_url') or '')
+
+    @Property(str, notify=changed)
+    def notes(self): return str(self._release.get('notes') or '')[:4000]
 
     @Property(str, notify=changed)
     def status(self):
@@ -91,6 +96,9 @@ class UpdateController(QObject):
                     raise RuntimeError(T('update_failed'))
                 self._release = result
                 self._status = 'available' if self.available else 'uptodate'
+                if self.available and result['version'] not in self._prompted_versions:
+                    self._prompted_versions.add(result['version'])
+                    self.promptRequested.emit()
             else:
                 self.pending_install, self._status = result, 'restarting'
                 self.installReady.emit()

@@ -11,7 +11,9 @@ from uav_downloader.core.watcher_store import WatcherStore
 
 class WatcherService:
     def __init__(self, directory, worker_factory=watcher.SmallToolWorker, apply_resolution=False):
-        self.store = WatcherStore(directory)
+        self._schedule_lock = threading.Lock()
+        self._schedule_config = {}
+        self.store = WatcherStore(directory, self._observe_config)
         self.worker = None
         self.events = queue.SimpleQueue()
         self._worker_factory = worker_factory
@@ -23,6 +25,14 @@ class WatcherService:
         self.ready = self._put('load')
         self._thread = threading.Thread(target=self._run, name='watcher-commands', daemon=True)
         self._thread.start()
+
+    def _observe_config(self, cfg):
+        with self._schedule_lock:
+            self._schedule_config = {key: deepcopy(cfg[key]) for key in ('scan_schedule', 'last_check_iso', 'last_daily_slot') if key in cfg}
+
+    def schedule_snapshot(self):
+        with self._schedule_lock:
+            return deepcopy(self._schedule_config)
 
     def _put(self, action, *args):
         future = Future()

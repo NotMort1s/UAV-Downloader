@@ -93,7 +93,7 @@ def test_advanced_filter_retains_hidden_tags_and_search_does_not_drop_filters():
     requests = []
     def fetch(site, base, query, page, language):
         requests.append((site, base, page))
-        return dict(base=base, categories=[], videos=[])
+        return dict(base=base, categories=[], videos=[dict(url='https://hanime1.me/watch?v=123', title='fixture')])
     browser = BrowseController(SimpleNamespace(), fetcher=fetch, catalog_fetcher=Hanime1Browser.filter_catalog)
     browser.timer.stop()
     try:

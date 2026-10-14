@@ -6,7 +6,7 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Q
 from PySide6.QtGui import QImage
 from PySide6.QtQuick import QQuickImageProvider
 
-from uav_downloader.core.browse_service import BROWSERS, fetch_listing, hanime_filter_url
+from uav_downloader.core.browse_service import BROWSERS, fetch_listing, hanime_filter_url, video_badge
 from uav_downloader.core.latest_job import LatestJob
 from uav_downloader.core.thumbnails import _fetch_thumbnail
 from uav_downloader.i18n.locales import T
@@ -17,7 +17,7 @@ from uav_downloader.ui.qt.choice_model import ChoiceModel, ChoiceFilter
 
 
 class VideoModel(QAbstractListModel):
-    fields = ('url', 'title', 'duration', 'imageSource', 'selected')
+    fields = ('url', 'title', 'duration', 'imageSource', 'selected', 'versionBadge')
     def __init__(self, parent=None):
         super().__init__(parent)
         self.rows = []
@@ -39,7 +39,8 @@ class VideoModel(QAbstractListModel):
         self.rows = []
         for video in videos:
             token = base64.urlsafe_b64encode(json.dumps([site, video.get('thumbnail', '')]).encode()).decode()
-            row = dict(video, selected=False, imageSource='image://thumbnails/' + token)
+            row = dict(video, selected=False, imageSource='image://thumbnails/' + token,
+                       versionBadge=video_badge(video.get('url'), video.get('title')))
             for field in ('url', 'title', 'duration'):
                 row[field] = str(row.get(field) or '')
             self.rows.append(row)
@@ -97,6 +98,8 @@ class BrowseController(QObject):
         self._future = None
         self._closed = False
         self._site, self._base, self._query, self._page = 'JableTV', '', '', 1
+        self._requested_page = 1
+        self._has_next = True
         self._categories = []
         self._loading = False
         self._catalog = Hanime1Browser.filter_catalog()
@@ -122,6 +125,9 @@ class BrowseController(QObject):
 
     @Property(int, notify=changed)
     def page(self): return self._page
+
+    @Property(bool, notify=changed)
+    def hasNext(self): return self._has_next
 
     @Property(str, notify=changed)
     def site(self): return self._site
@@ -251,18 +257,28 @@ class BrowseController(QObject):
             self._categories = []
             if site != 'Hanime1':
                 self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
-        self._site, self._base, self._query, self._page = site, base, query.strip(), max(1, page)
+        changed_context = site != self._site or base != self._base or query.strip() != self._query
+        self._site, self._base, self._query = site, base, query.strip()
+        self._requested_page = max(1, page)
         language = T('missav_lang') if site == 'MissAV' else T('supjav_lang') if site == 'SupJav' else ''
         self._loading = True
         # Clear obsolete cards immediately; they must not enqueue under a new site.
-        self.model.replace([], site)
+        if changed_context or page == 1:
+            self.model.replace([], site)
+            self._has_next = True
+            self._page = 1
         fetcher = self._fetcher
         self._future = self._worker.submit(lambda: fetcher(site, base, query.strip(), max(1, page), language))
         self.changed.emit()
 
     @Slot(int)
     def turnPage(self, delta):
-        self.load(self._site, self._base, self._query, max(1, self._page + delta))
+        self.jumpPage(self._page + delta)
+
+    @Slot(int)
+    def jumpPage(self, page):
+        if not self._loading and page >= 1 and not (page > self._page and not self._has_next):
+            self.load(self._site, self._base, self._query, page)
 
     @Slot(int, bool)
     def select(self, row, selected):
@@ -308,7 +324,10 @@ class BrowseController(QObject):
             data = future.result()
             self._base = data['base']
             self._categories = data['categories']
-            self.model.replace(data['videos'], self._site)
+            self._has_next = bool(data['videos'])
+            if data['videos'] or self._requested_page == 1:
+                self.model.replace(data['videos'], self._site)
+                self._page = self._requested_page
         except Exception as error:
             self.errorOccurred.emit(str(error))
         self.changed.emit()

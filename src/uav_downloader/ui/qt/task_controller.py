@@ -4,25 +4,33 @@ import time
 import os
 
 from PySide6.QtCore import QDir, QObject, Property, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices
 
 from uav_downloader.core.task_service import TaskService
 from uav_downloader.ui.qt.task_model import DownloadListModel
 from uav_downloader.i18n.locales import T
+from uav_downloader.i18n.qt_strings import translate as QT
 
 
 class TaskController(QObject):
     errorOccurred = Signal(str)
     closingChanged = Signal()
+    preparingClose = Signal()
     readyChanged = Signal()
     closeReady = Signal()
     closeNeedsDecision = Signal(str)
     importsChanged = Signal()
+    inputConsumed = Signal(str)
+    selectionChanged = Signal()
+    logsAppended = Signal(str)
+    logsCleared = Signal()
 
     def __init__(self, path, parent=None, service=None):
         super().__init__(parent)
         self.service = service or TaskService(path)
         self._queue_path = os.path.abspath(path)
         self.model = DownloadListModel(self)
+        self.model.selectionChanged.connect(self.selectionChanged)
         self._closing, self._ready = False, False
         self._view_active = True
         self._close_future = None
@@ -30,6 +38,10 @@ class TaskController(QObject):
         self._close_services = []
         self._other_close_futures = []
         self._pending = [self.service.ready]
+        self._inputs = {}
+        self._folders = {}
+        self.console = None
+        self.stderr_console = None
         self._imports = dict(running=0, added=0)
         self.timer = QTimer(self)
         self.timer.setInterval(100)
@@ -47,6 +59,9 @@ class TaskController(QObject):
     @Property('QVariantMap', notify=importsChanged)
     def imports(self): return self._imports
 
+    @Property(int, notify=selectionChanged)
+    def selectedCount(self): return len(self.model.selected)
+
     @Property(str, constant=True)
     def queuePath(self): return self._queue_path
 
@@ -63,14 +78,29 @@ class TaskController(QObject):
         if self._closing or not self._ready:
             return
         try:
-            self._pending.append(self.service.submit(name, *args))
+            future = self.service.submit(name, *args)
+            self._pending.append(future)
+            return future
         except Exception as exc:
             self.errorOccurred.emit(str(exc))
 
     @Slot(str, str)
     def enqueue(self, urls, dest):
-        for url in urls.split():
-            self._command('enqueue', url, dest.strip() or 'download')
+        future = self._command('enqueue_urls', urls, dest.strip() or 'download')
+        if future is not None:
+            self._inputs[future] = urls
+
+    @Slot(str, str)
+    def queueUrls(self, urls, dest):
+        future = self._command('queue_urls', urls, dest.strip() or 'download')
+        if future is not None:
+            self._inputs[future] = urls
+
+    @Slot('QVariantList', str)
+    def importFiles(self, urls, dest):
+        paths = [QUrl(value).toLocalFile() if not isinstance(value, QUrl) else value.toLocalFile() for value in urls]
+        if paths and all(paths):
+            self._command('import_files', paths, dest.strip() or 'download')
 
     def enqueueVideo(self, video, dest):
         self._command('enqueue_video', dict(video), dest.strip() or 'download')
@@ -79,8 +109,34 @@ class TaskController(QObject):
         self._command('add_video', dict(video), dest.strip() or 'download')
 
     @Slot(str)
-    def downloadAll(self, dest):
-        self._command('download_all', dest.strip() or 'download')
+    @Slot(str, str)
+    def downloadAll(self, dest, urls=''):
+        future = self._command('download_all', dest.strip() or 'download', urls)
+        if future is not None and urls:
+            self._inputs[future] = urls
+
+    @Slot(str, bool)
+    def selectTask(self, url, value): self.model.select(url, value)
+
+    @Slot(bool)
+    def selectTasks(self, value): self.model.select_all(value)
+
+    @Slot()
+    def removeSelected(self):
+        self._command('remove_many', list(self.model.selected))
+
+    @Slot(str)
+    def openFolder(self, path):
+        future = self._command('folder_path', path)
+        if future is not None:
+            self._folders[future] = True
+
+    @Slot()
+    def clearLogs(self):
+        for console in (self.console, self.stderr_console):
+            if console is not None:
+                console.clear()
+        self.logsCleared.emit()
 
     @Slot(str)
     def retry(self, url):
@@ -112,6 +168,7 @@ class TaskController(QObject):
     @Slot()
     def requestClose(self):
         if not self._closing:
+            self.preparingClose.emit()
             self._closing = True
             self.closingChanged.emit()
         self._close_future = self.service.close()
@@ -131,19 +188,37 @@ class TaskController(QObject):
         listings = getattr(self.service, 'listings', None)
         if listings is not None:
             imports = listings.snapshot()
+            files = getattr(self.service, 'files', None)
+            if files is not None:
+                file_imports = files.snapshot()
+                imports = {key: imports[key] + file_imports[key] for key in imports}
             if imports != self._imports:
                 self._imports = imports
                 self.importsChanged.emit()
         for future in self._pending[:]:
             if future.done():
                 self._pending.remove(future)
+                consumed = self._inputs.pop(future, None)
+                folder = self._folders.pop(future, False)
                 try:
-                    future.result()
+                    result = future.result()
+                    if folder and not QDesktopServices.openUrl(QUrl.fromLocalFile(result)):
+                        raise OSError(T('open_folder_failed_title'))
+                    if consumed is not None:
+                        self.inputConsumed.emit(consumed)
+                    if future is not self.service.ready:
+                        self.logsAppended.emit(QT('qt_operation_done'))
                     if future is self.service.ready:
                         self._ready = True
                         self.readyChanged.emit()
                 except Exception as exc:
                     self.errorOccurred.emit(str(exc))
+                    self.logsAppended.emit(str(exc))
+        for console in (self.console, self.stderr_console):
+            if console is not None:
+                text = console.drain()
+                if text:
+                    self.logsAppended.emit(text)
         while True:
             try:
                 self.errorOccurred.emit(self.service.errors.get_nowait())

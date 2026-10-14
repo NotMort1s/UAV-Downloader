@@ -1,6 +1,32 @@
 """Additional workspace text; shared legacy translations stay in locales.py."""
 # English, Traditional Chinese, Simplified Chinese, Japanese.
 TEXT = {
+    'qt_operation_done': ('Operation completed', '操作完成', '操作完成', '操作が完了しました'),
+    'qt_import_files': ('Import TXT / CSV', '匯入 TXT / CSV', '导入 TXT / CSV', 'TXT / CSV を読み込む'),
+    'qt_remove_selected': ('Remove selected', '移除所選', '移除所选', '選択を削除'),
+    'qt_select_tasks': ('Select all tasks', '選取全部任務', '选择全部任务', 'すべてのタスクを選択'),
+    'qt_deselect_tasks': ('Deselect all tasks', '取消全部任務選取', '取消全部任务选择', 'すべてのタスクの選択解除'),
+    'qt_clear_messages': ('Clear messages', '清除訊息', '清除消息', 'メッセージを消去'),
+    'qt_show_messages': ('Messages', '訊息', '消息', 'メッセージ'),
+    'qt_open_destination': ('Open destination', '開啟下載資料夾', '打开下载目录', '保存先を開く'),
+    'qt_go_page': ('Go', '前往', '跳转', '移動'),
+    'qt_badge_uncensored': ('Uncensored', '無碼', '无码', '無修正'),
+    'qt_badge_chinese': ('Chinese subtitles', '中字', '中字', '中国語字幕'),
+    'qt_calendar': ('Calendar', '日曆', '日历', 'カレンダー'),
+    'qt_weekdays': ('Mon,Tue,Wed,Thu,Fri,Sat,Sun', '一,二,三,四,五,六,日', '一,二,三,四,五,六,日', '月,火,水,木,金,土,日'),
+    'qt_all_groups': ('All groups', '所有群組', '所有分组', 'すべてのグループ'),
+    'qt_select_group': ('Select group', '選取群組', '选择分组', 'グループを選択'),
+    'qt_deselect_group': ('Deselect group', '取消群組', '取消分组', 'グループの選択解除'),
+    'qt_collapse_group': ('Collapse group', '收合群組', '折叠分组', 'グループを折りたたむ'),
+    'qt_expand_group': ('Expand group', '展開群組', '展开分组', 'グループを展開'),
+    'qt_next_scan': ('Next scan: {time}', '下次檢查：{time}', '下次检查：{time}', '次の確認：{time}'),
+    'qt_schedule_interval': ('Every {hours} h', '每 {hours} 小時', '每 {hours} 小时', '{hours} 時間ごと'),
+    'qt_schedule_daily': ('Daily at {time} (local time)', '每天 {time}（本地時間）', '每天 {time}（当地时间）', '毎日 {time}（現地時刻）'),
+    'qt_watch_metrics': ('{done}/{total}  |  {speed}', '{done}/{total}  |  {speed}', '{done}/{total}  |  {speed}', '{done}/{total}  |  {speed}'),
+    'qt_candidates': ('Candidates: {n}', '候選影片：{n}', '候选视频：{n}', '候補動画：{n}'),
+    'qt_show_settings': ('Monitoring settings', '監控設定', '监控设置', '監視設定'),
+    'qt_show_activity': ('Activity', '活動記錄', '活动记录', 'アクティビティ'),
+    'qt_selected_tasks': ('Selected: {n}', '已選取：{n}', '已选择：{n}', '選択中：{n}'),
     'qt_update_preview': ('This preview cannot replace itself with a published build. Open the release page to update.', '此預覽版無法自動替換為已發佈版本，請開啟發佈頁更新。', '此预览版无法自动替换为已发布版本，请打开发布页更新。', 'このプレビューは公開版で自動置換できません。リリースページから更新してください。'),
     'qt_release_page': ('Open release page', '開啟發佈頁', '打开发布页', 'リリースページを開く'),
     'qt_title': ('UAV Downloader — Qt preview', 'UAV 下載器 — Qt 預覽版', 'UAV 下载器 — Qt 预览版', 'UAV ダウンローダー — Qt プレビュー'),
@@ -52,3 +78,10 @@ TEXT = {
     'qt_cf_absent': ('No cookie saved for this host', '此網域尚未儲存 Cookie', '此域名尚未保存 Cookie', 'このホストには Cookie が保存されていません'),
     'qt_cf_help': ('Show cookie import instructions', '顯示 Cookie 匯入說明', '显示 Cookie 导入说明', 'Cookie のインポート手順を表示'),
 }
+
+
+def translate(key, **values):
+    from uav_downloader.i18n.locales import get_lang
+    language = get_lang()
+    column = ('en', 'zh', 'zh-Hans', 'ja').index(language) if language in ('en', 'zh', 'zh-Hans', 'ja') else 0
+    return TEXT[key][column].format(**values)

@@ -2,20 +2,24 @@
 import queue
 from concurrent.futures import Future
 from types import SimpleNamespace
+from datetime import datetime
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, QSortFilterProxyModel, Qt, QTimer, Signal, Slot
 
-from uav_downloader.apps.watch_categories import SITES, group_label, target_label
+from uav_downloader.apps.watch_categories import SITES, group_label, target_label, find_target
 from uav_downloader.core.watcher_service import WatcherService
 from uav_downloader.core.futures import all_completed
 from uav_downloader.i18n.locales import T
+from uav_downloader.i18n.qt_strings import translate as QT
+from uav_downloader.core.watcher import _normalize_scan_schedule, _plan_next_scan
+from uav_downloader.core.watcher_dates import preset_date, calendar_seed, month_days
 
 
 class WatchTargetModel(QAbstractListModel):
-    fields = ('site', 'targetId', 'group', 'label', 'selected')
+    fields = ('site', 'targetId', 'group', 'label', 'selected', 'groupId')
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.rows = [dict(site=site, targetId=target['id'], group=group_label(group),
+        self.rows = [dict(site=site, targetId=target['id'], group=group_label(group), groupId=group['id'],
                           label=target_label(target), selected=False)
                      for site, definition in SITES.items() for group in definition['groups']
                      for target in group['targets']]
@@ -32,7 +36,13 @@ class WatchTargetModel(QAbstractListModel):
             return self.rows[index.row()][self.fields[field]]
 
     def restore(self, targets):
-        selected = {(row['site'], row['id']) for row in targets}
+        selected = set()
+        for row in targets:
+            if not isinstance(row, dict) or row.get('site') not in SITES:
+                continue
+            target = find_target(row['site'], row.get('id'), row.get('category'))
+            if target:
+                selected.add((row['site'], target['id']))
         for index, row in enumerate(self.rows):
             self.select(index, (row['site'], row['targetId']) in selected)
 
@@ -59,7 +69,7 @@ class WatcherController(QObject):
     errorOccurred = Signal(str)
     logsAppended = Signal(str)
 
-    def __init__(self, directory, parent=None, service=None, enabled=True):
+    def __init__(self, directory, parent=None, service=None, enabled=True, auto_start=True, startup_ready=True):
         super().__init__(parent)
         if not enabled:
             ready, closed = Future(), Future()
@@ -77,6 +87,12 @@ class WatcherController(QObject):
         self._closed = False
         self._close_future = None
         self._status_key = 'st_idle'
+        self._auto_start = auto_start and enabled
+        self._startup_ready = startup_ready
+        self._startup_consumed = False
+        self._loaded = False
+        self._draft = None
+        self._draft_queued = False
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
@@ -90,25 +106,97 @@ class WatcherController(QObject):
     @Property(bool, notify=changed)
     def busy(self): return bool(self._pending)
 
+    @Property(int, notify=changed)
+    def selectedCount(self): return len(self.model.selection())
+
+    @Property('QVariantList', notify=changed)
+    def groups(self):
+        return [dict(id='', label=QT('qt_all_groups'))] + [dict(id=group['id'], label=group_label(group))
+                                                        for group in SITES[self.targets.site]['groups']]
+
+    @Property(str, notify=changed)
+    def filterGroup(self): return self.targets.group
+
+    @Property('QStringList', notify=changed)
+    def collapsedGroups(self): return sorted(group for site, group in self.targets.collapsed if site == self.targets.site)
+
+    @Slot(bool)
+    def setStartupReady(self, ready):
+        self._startup_ready = ready
+        self._try_autostart()
+
+    def _try_autostart(self):
+        if self._closed or not self._auto_start or self._startup_consumed or not self._loaded or not self._startup_ready or self.busy:
+            return
+        self._startup_consumed = True
+        worker = self.service.worker
+        if (self._config.get('output_folder') and self._config.get('selected_targets') and
+                not (worker and worker.is_running())):
+            self._pending.append(('monitor', self.service.submit('monitor', {'selected_targets': self.model.selection()})))
+            self.changed.emit()
+
+    @Slot(int, result=str)
+    def datePreset(self, index): return preset_date(index)
+
+    @Slot(str, result='QVariantMap')
+    def calendarSeed(self, value): return calendar_seed(value)
+
+    @Slot(int, int, result='QVariantMap')
+    def calendarMonth(self, year, month): return month_days(year, month)
+
+    @Slot('QVariantMap')
+    def prepareClose(self, values):
+        if not self._closed:
+            self._draft = dict(values)
+
     @Slot(int, bool)
     def select(self, row, value):
         self.model.select(self.targets.mapToSource(self.targets.index(row, 0)).row(), value)
+        self.changed.emit()
 
     @Slot(str, str)
     def setFilter(self, site, text):
         self.targets.beginFilterChange()
+        if site != self.targets.site:
+            self.targets.group = ''
         self.targets.site, self.targets.text = site, text.casefold()
         self.targets.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+        self.changed.emit()
+
+    @Slot(str)
+    def setGroup(self, group):
+        self.targets.beginFilterChange()
+        self.targets.group = group
+        self.targets.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+        self.changed.emit()
+
+    @Slot(str, bool)
+    def selectGroup(self, group, value):
+        for index, row in enumerate(self.model.rows):
+            if row['site'] == self.targets.site and (not group or row['groupId'] == group):
+                self.model.select(index, value)
+        self.changed.emit()
+
+    @Slot(str)
+    def toggleGroup(self, group):
+        if group:
+            key = self.targets.site, group
+            self.targets.beginFilterChange()
+            self.targets.collapsed.remove(key) if key in self.targets.collapsed else self.targets.collapsed.add(key)
+            self.targets.endFilterChange(QSortFilterProxyModel.Direction.Rows)
+            self.changed.emit()
 
     @Slot(bool)
     def selectVisible(self, value):
         for row in range(self.targets.rowCount()):
-            self.select(row, value)
+            self.model.select(self.targets.mapToSource(self.targets.index(row, 0)).row(), value)
+        self.changed.emit()
 
     @Slot('QVariantMap', str)
     def apply(self, values, action):
         if self._closed or self.busy:
             return
+        self._startup_consumed = True
         values = dict(values, selected_targets=self.model.selection())
         try:
             self._pending.append((action, self.service.submit(action, values)))
@@ -118,6 +206,7 @@ class WatcherController(QObject):
 
     @Slot()
     def stop(self):
+        self._startup_consumed = True
         if not self._closed:
             self._pending.append(('stop', self.service.submit('stop')))
             self.changed.emit()
@@ -143,6 +232,8 @@ class WatcherController(QObject):
                     self._config = result['config'] if action in {'monitor', 'check'} else result
                     if action == 'load':
                         self.model.restore(self._config.get('selected_targets', []))
+                        self._config['selected_targets'] = self.model.selection()
+                        self._loaded = True
                     self.configChanged.emit()
             except Exception as error:
                 if not self._closed:
@@ -167,16 +258,30 @@ class WatcherController(QObject):
             progress, scan = worker.get_progress(), worker.get_scan_state()
             state.update(running=worker.is_running(), monitoring=worker.is_monitoring(), scanning=worker.is_scanning(),
                          progress=int(progress[0] * 100 / progress[1]) if progress and progress[1] > 0 else -1 if progress else 0,
-                         title=progress[3] if progress else '', scan=f'{scan[0]} / {scan[1]} / {scan[2]}' if scan else '')
+                         title=progress[3] if progress else '', scan=f'{scan[0]} / {scan[1]} / {scan[2]}' if scan else '',
+                         speed=progress[2] if progress else 0, done=progress[0] if progress else 0,
+                         total=progress[1] if progress else 0, candidates=scan[3] if scan else 0)
+        cfg = self.service.schedule_snapshot() if hasattr(self.service, 'schedule_snapshot') else self._config
+        schedule = _normalize_scan_schedule(cfg.get('scan_schedule'))
+        plan = _plan_next_scan(cfg)
+        now = datetime.now().astimezone()
+        state.update(schedule=QT('qt_schedule_daily', time=schedule['daily_time']) if schedule['mode'] == 'daily'
+                     else QT('qt_schedule_interval', hours=schedule['interval_hours']),
+                     timezone=now.strftime('%Z UTC%z'), nextScan=plan.target_local.strftime('%Y-%m-%d %H:%M'))
         if state != self._state:
             self._state = state
             self.changed.emit()
+        self._try_autostart()
 
     def close(self):
         self.freeze()
         if self._close_future is not None and not self._close_future.done():
             return self._close_future
         retry = self._close_future is not None and self._close_future.exception() is not None
+        if self._loaded and self._draft is not None and not self._draft_queued:
+            self._draft_queued = True
+            values = dict(self._draft, selected_targets=self.model.selection())
+            self._pending.append(('save', self.service.submit('save', values)))
         pending = [] if retry else [future for _, future in self._pending]
         self._close_future = all_completed(pending + [self.service.close()])
         return self._close_future
@@ -190,8 +295,12 @@ class WatchTargetFilter(QSortFilterProxyModel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.site, self.text = 'JableTV', ''
+        self.group = ''
+        self.collapsed = set()
 
     def filterAcceptsRow(self, row, parent):
         record = self.sourceModel().rows[row]
         return (record['site'] == self.site and
+                (not self.group or record['groupId'] == self.group) and
+                (record['site'], record['groupId']) not in self.collapsed and
                 self.text in (record['label'] + ' ' + record['group'] + ' ' + record['targetId']).casefold())

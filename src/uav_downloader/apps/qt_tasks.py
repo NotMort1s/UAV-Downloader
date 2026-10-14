@@ -49,7 +49,8 @@ def main(argv=None):
     settings = SettingsController(controller.service)
     watch_directory = args.watch_state or args.queue.parent / 'watcher'
     watcher_service = WatcherService(watch_directory, apply_resolution=True) if args.workspace == 'watcher' else None
-    watcher = WatcherController(watch_directory, service=watcher_service, enabled=args.workspace != 'browser')
+    watcher = WatcherController(watch_directory, service=watcher_service, enabled=args.workspace != 'browser',
+                                auto_start=args.workspace == 'watcher' and not args.smoke_report, startup_ready=False)
     updates = UpdateController(args.update_channel)
     updates.installReady.connect(controller.requestClose)
     i18n = I18nController(settings)
@@ -87,7 +88,7 @@ def main(argv=None):
         browser.close()
         updates.close()
         shiboken6.delete(engine)
-        raise RuntimeError('Qt task workspace could not be loaded')
+        raise RuntimeError('Qt task workspace could not be loaded\n' + '\n'.join(warnings))
     window = engine.rootObjects()[0]
     tabs = window.findChild(QObject, 'workspaceTabs')
     tabs.setProperty('currentIndex', 3 if args.workspace == 'watcher' else 1 if args.workspace == 'browser' and not args.initial_url else 0)
@@ -141,7 +142,15 @@ def main(argv=None):
         controller.closeNeedsDecision.connect(lambda message: (warnings.append(message), controller.discardAndClose()))
         smoke.timeout.connect(finish_smoke)
         smoke.start(100)
-    result = app.exec()
+    from uav_downloader.core.console import ConsoleRelay
+    original_stdout, original_stderr = sys.stdout, sys.stderr
+    controller.console = ConsoleRelay(original_stdout)
+    controller.stderr_console = ConsoleRelay(original_stderr)
+    sys.stdout, sys.stderr = controller.console, controller.stderr_console
+    try:
+        result = app.exec()
+    finally:
+        sys.stdout, sys.stderr = original_stdout, original_stderr
     controller.timer.stop()
     browser.close()
     settings.abandon()

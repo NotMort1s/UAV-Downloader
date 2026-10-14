@@ -95,6 +95,16 @@ ScrollView {
         target: settings
         function onValuesChanged() { pane.syncValues("") }
         function onGroupSaved(group) {
+            if (group === "theme") {
+                pane.syncing = true
+                pane.choose(theme, settings.values.theme)
+                pane.syncing = false
+                if (language.currentText === settings.values.lang) {
+                    pane.clean("appearance")
+                    pane.message("appearance", i18n.strings.qt_settings_saved)
+                }
+                return
+            }
             pane.clean(group)
             pane.syncValues(group)
             pane.message(group, i18n.strings.qt_settings_saved)

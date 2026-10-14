@@ -35,6 +35,7 @@ def qt_runtime(spec_directory):
     if not (qml_directory / 'Tasks.qml').is_file():
         raise FileNotFoundError(f'Missing Qt workspace resource: {qml_directory / "Tasks.qml"}')
     datas.extend((str(file), 'uav_downloader/ui/qt') for file in sorted(qml_directory.glob('*.qml')))
+    datas.extend((str(file), 'uav_downloader/ui/qt/icons') for file in sorted((qml_directory / 'icons').glob('*.svg')))
     return datas, binaries, hidden
 
 

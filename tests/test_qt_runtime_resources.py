@@ -15,6 +15,7 @@ def test_qml_resources_are_collected_without_an_importable_project(monkeypatch, 
     source.mkdir(parents=True)
     for path in (repository / 'src/uav_downloader/ui/qt').glob('*.qml'):
         shutil.copyfile(path, source / path.name)
+    shutil.copytree(repository / 'src/uav_downloader/ui/qt/icons', source / 'icons')
     # No __init__.py or installed distribution exists in this fixture.
     monkeypatch.setattr(hooks, 'collect_all', lambda unused: ([], [], []))
     monkeypatch.setattr(hooks, 'copy_metadata', lambda unused: [])
@@ -28,3 +29,6 @@ def test_qml_resources_are_collected_without_an_importable_project(monkeypatch, 
     expected = {path.name: path.read_bytes() for path in source.glob('*.qml')}
     assert packaged == expected
     assert {'Tasks.qml', 'CalendarDialog.qml', 'WatcherPane.qml', 'SettingsPane.qml'} <= packaged.keys()
+    icons = {Path(path).name: Path(path).read_bytes() for path, dest in data if dest == 'uav_downloader/ui/qt/icons'}
+    assert icons == {path.name: path.read_bytes() for path in (source / 'icons').glob('*.svg')}
+    assert set(icons) == {'sun.svg', 'moon.svg'}

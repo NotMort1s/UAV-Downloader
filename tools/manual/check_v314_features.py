@@ -190,10 +190,13 @@ def main():
                             if len(manager.get_items()) != 2: return
                             assert manager.get_items()[0].url == video
                             self.ok('FP-011 selected-only removal')
-                            self.click('cycleThemeButton'); phase[0] = 7
+                            self.click('themeToggleButton'); phase[0] = 6.5
+                        elif phase[0] == 6.5:
+                            assert config.get_theme() == settings.values['theme'] == 'light'
+                            settings.saveGroup('appearance', dict(theme='system')); phase[0] = 7
                         elif phase[0] == 7:
                             assert config.get_theme() == settings.values['theme'] == 'system'
-                            self.ok('FP-003 three-state theme persisted through QML button')
+                            self.ok('FP-003 global light/dark button persisted; system mode remains available')
                             self.original_palette = QGuiApplication.palette()
                             palette = QPalette(self.original_palette)
                             palette.setColor(QPalette.Window, QColor('black'))
@@ -222,7 +225,7 @@ def main():
                             opened = []
                             task_controller.QDesktopServices.openUrl = lambda url: opened.append(url.toLocalFile()) or True
                             self.opened = opened
-                            self.click('openDestinationButton'); phase[0] = 9
+                            self.click('openDirectoryButton-destinationInput'); phase[0] = 9
                         elif phase[0] == 9:
                             if not self.opened: return
                             assert Path(self.opened[0]) == directory / 'media'

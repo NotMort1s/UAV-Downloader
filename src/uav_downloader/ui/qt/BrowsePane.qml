@@ -6,8 +6,6 @@ ColumnLayout {
     id: pane
     property bool dark: true
     property string destination: "download"
-    signal chooseDirectoryRequested()
-    signal openDirectoryRequested()
     property bool syncing: false
     function syncFilters() {
         syncing = true
@@ -88,7 +86,6 @@ ColumnLayout {
             Button { text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; visible: site.currentText === "Hanime1"; onClicked: filtersDialog.open() }
         }
     }
-    DestinationBar { directory: pane.destination; onChooseRequested: pane.chooseDirectoryRequested(); onOpenRequested: pane.openDirectoryRequested() }
     RowLayout {
         Layout.fillWidth: true
         BusyIndicator { objectName: "browseLoadingIndicator"; running: browser.loading; visible: running; padding: 2; palette.dark: palette.highlight; Layout.preferredWidth: 32; Layout.preferredHeight: 32 }

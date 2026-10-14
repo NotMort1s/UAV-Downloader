@@ -92,6 +92,12 @@ class SettingsController(QObject):
         theme = self._values.get('theme', 'system')
         self.save({'theme': modes[(modes.index(theme) + 1) % len(modes)]})
 
+    @Slot(bool)
+    def toggleTheme(self, dark):
+        # The effective appearance includes system mode. Save only the theme;
+        # unrelated settings-page drafts must never be submitted here.
+        self.saveGroup('theme', {'theme': 'light' if dark else 'dark'})
+
     @Slot(result='QVariantList')
     def compatiblePresets(self):
         from uav_downloader.core.translation_presets import COMPATIBLE_PRESETS

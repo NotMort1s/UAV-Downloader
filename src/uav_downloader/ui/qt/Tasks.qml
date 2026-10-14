@@ -173,7 +173,11 @@ ApplicationWindow {
     }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 16; spacing: 12
-        Label { text: root.applicationTitle; font.pixelSize: 22; color: root.dark ? "white" : "#202430" }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { text: root.applicationTitle; font.pixelSize: 22; color: root.dark ? "white" : "#202430"; Layout.fillWidth: true }
+            ThemeButton { dark: root.dark }
+        }
         TabBar {
             id: tabs; objectName: "workspaceTabs"; Layout.fillWidth: true
             implicitWidth: 400
@@ -186,15 +190,15 @@ ApplicationWindow {
             TabButton { objectName: "monitorTabButton"; text: i18n.strings.qt_monitor; visible: root.workspaceMode !== "browser"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
         }
         DestinationBar {
-            visible: tabs.currentIndex === root.tasksTabIndex
-            directory: root.downloadDestination; inputObjectName: "taskDestinationInput"
+            visible: tabs.currentIndex === root.browseTabIndex || tabs.currentIndex === root.tasksTabIndex
+            directory: root.downloadDestination
             onChooseRequested: downloadFolder.open()
             onOpenRequested: controller.openFolder(root.downloadDestination)
         }
         RowLayout {
             visible: tabs.currentIndex === root.tasksTabIndex; Layout.fillWidth: true
             enabled: controller.ready && !controller.closing
-            Button { id: linkImport; objectName: "linkImportToggle"; text: i18n.strings.qt_link_import; checkable: true }
+            ActionButton { id: linkImport; objectName: "linkImportToggle"; text: i18n.strings.qt_link_import; helpText: i18n.strings.qt_tip_link_import; checkable: true }
             TextArea {
                 id: urls; objectName: "urlInput"; visible: linkImport.checked
                 placeholderText: i18n.strings.qt_link_placeholder; Layout.fillWidth: true
@@ -203,32 +207,35 @@ ApplicationWindow {
                 onTextChanged: if (text.length > 0) linkImport.checked = true
                 ToolTip.visible: hovered; ToolTip.text: i18n.strings.qt_link_help
             }
-            Button { objectName: "queueInputButton"; visible: linkImport.checked; text: i18n.strings.qt_link_queue; enabled: urls.text.trim().length > 0; onClicked: controller.queueUrls(urls.text, root.downloadDestination) }
-            Button { objectName: "downloadInputButton"; visible: linkImport.checked; text: i18n.strings.qt_link_start; enabled: urls.text.trim().length > 0; onClicked: controller.enqueue(urls.text, root.downloadDestination) }
-            Button { visible: linkImport.checked; text: "?"; onClicked: linkHelp.open(); ToolTip.visible: hovered; ToolTip.text: i18n.strings.qt_link_compat_toggle }
+            ActionButton { objectName: "queueInputButton"; visible: linkImport.checked; text: i18n.strings.qt_link_queue; helpText: i18n.strings.qt_tip_queue_input; enabled: urls.text.trim().length > 0; onClicked: controller.queueUrls(urls.text, root.downloadDestination) }
+            ActionButton { objectName: "downloadInputButton"; visible: linkImport.checked; text: i18n.strings.qt_link_start; helpText: i18n.strings.qt_tip_start_input; enabled: urls.text.trim().length > 0; onClicked: controller.enqueue(urls.text, root.downloadDestination) }
+            ActionButton { objectName: "linkHelpButton"; visible: linkImport.checked; text: "?"; Accessible.name: i18n.strings.qt_link_compat_toggle; helpText: i18n.strings.qt_link_compat_toggle; onClicked: linkHelp.open() }
             Item { visible: !linkImport.checked; Layout.fillWidth: true }
         }
         RowLayout {
             visible: tabs.currentIndex === root.tasksTabIndex
             enabled: controller.ready && !controller.closing
-            Button { text: i18n.strings.cancel_all; onClicked: controller.cancelAll() }
-            Button { objectName: "downloadAllButton"; text: i18n.strings.download_all_btn; onClicked: controller.downloadAll(root.downloadDestination, urls.text) }
-            Button { text: i18n.strings.clear_list; onClicked: clearDialog.open() }
-            Button { text: i18n.strings.qt_save_queue; onClicked: controller.save() }
-            Button { objectName: "cycleThemeButton"; text: i18n.strings.qt_theme; enabled: !settings.busy; onClicked: settings.cycleTheme() }
+            ActionButton { objectName: "cancelAllButton"; text: i18n.strings.qt_cancel_tasks; helpText: i18n.strings.qt_tip_cancel_all; onClicked: controller.cancelAll() }
+            ActionButton { objectName: "downloadAllButton"; text: i18n.strings.qt_start_all; helpText: i18n.strings.qt_tip_start_all; onClicked: controller.downloadAll(root.downloadDestination, urls.text) }
+            ActionButton { objectName: "clearAllButton"; text: i18n.strings.qt_clear_tasks; helpText: i18n.strings.qt_tip_clear_all; onClicked: clearDialog.open() }
+            ActionButton { objectName: "saveQueueButton"; text: i18n.strings.qt_save_queue; helpText: i18n.strings.qt_tip_save_queue; onClicked: controller.save() }
             Label { text: i18n.strings.qt_task_count.replace("{n}", taskList.count); color: "#8490a5" }
         }
         Flow {
             visible: tabs.currentIndex === root.tasksTabIndex
             Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
             enabled: controller.ready && !controller.closing
-            Button { objectName: "importUrlsButton"; text: i18n.strings.qt_import_files; onClicked: importDialog.open() }
-            Button { objectName: "localSubtitleButton"; text: i18n.strings.subtitle_local_files; onClicked: subtitleDialog.open() }
-            Button { text: i18n.strings.qt_select_tasks; onClicked: controller.selectTasks(true) }
-            Button { text: i18n.strings.qt_deselect_tasks; onClicked: controller.selectTasks(false) }
-            Button { objectName: "removeSelectedButton"; text: i18n.strings.qt_remove_selected; enabled: controller.selectedCount > 0; onClicked: controller.removeSelected() }
-            Button { objectName: "openDestinationButton"; text: i18n.strings.qt_open_destination; onClicked: controller.openFolder(root.downloadDestination) }
-            CheckBox { id: showMessages; objectName: "showMessages"; text: i18n.strings.qt_show_messages }
+            ActionButton { objectName: "importUrlsButton"; text: i18n.strings.qt_import_files; helpText: i18n.strings.qt_tip_import_files; onClicked: importDialog.open() }
+            ActionButton { objectName: "localSubtitleButton"; text: i18n.strings.subtitle_local_files; helpText: i18n.strings.qt_tip_local_subtitles; onClicked: subtitleDialog.open() }
+            ActionButton { objectName: "selectTasksButton"; text: i18n.strings.qt_select_tasks; helpText: i18n.strings.qt_tip_select_tasks; onClicked: controller.selectTasks(true) }
+            ActionButton { objectName: "deselectTasksButton"; text: i18n.strings.qt_deselect_tasks; helpText: i18n.strings.qt_tip_deselect_tasks; onClicked: controller.selectTasks(false) }
+            ActionButton { objectName: "removeSelectedButton"; text: i18n.strings.qt_remove_selected; helpText: i18n.strings.qt_tip_remove_selected; enabled: controller.selectedCount > 0; onClicked: controller.removeSelected() }
+            CheckBox {
+                id: showMessages; objectName: "showMessages"; text: i18n.strings.qt_show_messages
+                Accessible.description: i18n.strings.qt_tip_messages
+                ToolTip.visible: hovered || (activeFocus && focusReason !== Qt.MouseFocusReason)
+                ToolTip.delay: 500; ToolTip.text: i18n.strings.qt_tip_messages
+            }
         }
         Label { visible: !controller.ready || controller.closing; text: controller.closing ? i18n.strings.qt_stopping : i18n.strings.qt_loading; color: "#8490a5" }
         Label {
@@ -255,7 +262,7 @@ ApplicationWindow {
                 color: root.dark ? "#252b39" : "white"
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 12
-                    CheckBox { checked: selected; enabled: !controller.closing; onClicked: controller.selectTask(url, checked) }
+                    CheckBox { checked: selected; enabled: !controller.closing; Accessible.name: i18n.strings.qt_tip_select_row; Accessible.description: name; ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: i18n.strings.qt_tip_select_row; onClicked: controller.selectTask(url, checked) }
                     ColumnLayout {
                         Layout.fillWidth: true
                         Label { text: name; textFormat: Text.PlainText; color: root.dark ? "white" : "#202430"; elide: Text.ElideRight; Layout.fillWidth: true }
@@ -263,22 +270,22 @@ ApplicationWindow {
                     }
                     Label { text: i18n.states[model.state] || model.state; textFormat: Text.PlainText; color: "#4da6ff" }
                     TaskTransfer { row: model }
-                    Button { objectName: "retryTaskButton-" + url; text: action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short; visible: action !== ""; enabled: !controller.closing; onClicked: controller.retry(url) }
-                    Button { text: i18n.strings.qt_remove; enabled: !controller.closing; onClicked: controller.remove(url) }
+                    ActionButton { objectName: "retryTaskButton-" + url; text: action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short; helpText: action === "requeue" ? i18n.strings.qt_tip_requeue : model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry; visible: action !== ""; enabled: !controller.closing; onClicked: controller.retry(url) }
+                    ActionButton { objectName: "removeTaskButton-" + url; text: i18n.strings.qt_remove; helpText: i18n.strings.qt_tip_remove_task; enabled: !controller.closing; onClicked: controller.remove(url) }
                 }
             }
         }
         RowLayout {
             visible: tabs.currentIndex === root.tasksTabIndex && showMessages.checked
             Label { text: i18n.strings.qt_show_messages; Layout.fillWidth: true }
-            Button { objectName: "clearMessagesButton"; text: i18n.strings.qt_clear_messages; onClicked: controller.clearLogs() }
+            ActionButton { objectName: "clearMessagesButton"; text: i18n.strings.qt_clear_messages; helpText: i18n.strings.qt_tip_clear_messages; onClicked: controller.clearLogs() }
         }
         ScrollView {
             id: messageScroll; visible: tabs.currentIndex === root.tasksTabIndex && showMessages.checked
             Layout.fillWidth: true; Layout.preferredHeight: 100; clip: true
             TextArea { id: messages; objectName: "downloadMessages"; textFormat: TextEdit.PlainText; readOnly: true; wrapMode: TextEdit.Wrap }
         }
-        BrowsePane { visible: tabs.currentIndex === root.browseTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; dark: root.dark; destination: root.downloadDestination; onChooseDirectoryRequested: downloadFolder.open(); onOpenDirectoryRequested: controller.openFolder(root.downloadDestination); enabled: !controller.closing }
+        BrowsePane { visible: tabs.currentIndex === root.browseTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; dark: root.dark; destination: root.downloadDestination; enabled: !controller.closing }
         SettingsPane { visible: tabs.currentIndex === root.settingsTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; watcherOnly: root.workspaceMode === "watcher"; onClearQueueRequested: clearDialog.open() }
         Loader {
             id: watchPane

@@ -149,7 +149,7 @@ def main():
                     elif phase[0] == 8:
                         assert Path(config.get_download_directory()) == chosen, (config.get_download_directory(),str(chosen))
                         assert Path(self.obj('destinationInput').property('text')) == chosen, (self.obj('destinationInput').property('text'),str(chosen))
-                        assert self.obj('taskDestinationInput').property('text') == self.obj('destinationInput').property('text'), (self.obj('taskDestinationInput').property('text'),self.obj('destinationInput').property('text'))
+                        assert len(window.findChildren(QObject, 'destinationInput')) == 1
                         self.click('openDirectoryButton-destinationInput'); phase[0] = 9
                     elif phase[0] == 9:
                         if not opened: return

@@ -64,10 +64,13 @@ configuration/queue loading, QML warnings and normal shutdown before uploading
 artifacts. See the [UAV-001 migration and acceptance record](./known-issues/UAV-001-qt-evaluation.md)
 for measurements and the remaining physical-display checks.
 
-The Qt migration is not yet functionally equivalent to the original desktop
-applications and still uses the pre-v3.2.1 business core. The
-[functional parity audit](./functional-parity-2026-10-14.zh-CN.md) records the
-confirmed omissions, version differences and required acceptance checks.
+The thirteen v3.1.4 operation gaps identified in the
+[functional parity audit](./functional-parity-2026-10-14.zh-CN.md) have been restored
+in Qt, including the classic interface's file import and selection actions.
+The [restoration record](./v3.1.4-feature-restoration-2026-10-14.zh-CN.md) describes
+behavioral checks and their limits. The business core remains pre-v3.2.1;
+upstream integration is tracked separately as UAV-012. Physical-display acceptance
+remains part of UAV-001.
 
 ## Site boundary
 

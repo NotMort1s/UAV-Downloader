@@ -81,7 +81,7 @@ def test_nogui_entrypoint_imports_downloader_and_forwards_output(
         sys.modules, 'uav_downloader.core.crashlog', fake_crashlog)
     monkeypatch.setattr(cli, 'args', fake_args)
     monkeypatch.setattr(uav_downloader, 'sites', fake_downloader)
-    monkeypatch.setattr(apps, 'browse', fake_gui)
+    monkeypatch.setattr(apps, 'browse', fake_gui, raising=False)
     monkeypatch.setattr(core, 'crashlog', fake_crashlog, raising=False)
     monkeypatch.delenv('JABLE_WHISPER_DIAGNOSTIC_INPUT', raising=False)
     monkeypatch.delenv('JABLE_WHISPER_DIAGNOSTIC_OUTPUT', raising=False)
@@ -137,7 +137,7 @@ def test_nogui_entrypoint_propagates_download_failure_exit_code(
         sys.modules, 'uav_downloader.core.crashlog', fake_crashlog)
     monkeypatch.setattr(cli, 'args', fake_args)
     monkeypatch.setattr(uav_downloader, 'sites', fake_downloader)
-    monkeypatch.setattr(apps, 'browse', fake_gui)
+    monkeypatch.setattr(apps, 'browse', fake_gui, raising=False)
     monkeypatch.setattr(core, 'crashlog', fake_crashlog, raising=False)
 
     with pytest.raises(SystemExit) as caught:

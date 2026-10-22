@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 import queue
 import threading
+import time
 from concurrent.futures import Future
 
 from uav_downloader.core.browse_service import fetch_listing_page
@@ -50,9 +51,13 @@ class ListingPool:
                 for _ in self._threads:
                     self._queue.put(None)
 
-    def wait_stopped(self):
+    def wait_stopped(self, timeout=None):
+        deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
         for thread in self._threads:
-            thread.join()
+            thread.join(None if deadline is None else max(0.0, deadline-time.monotonic()))
+            if thread.is_alive():
+                return False
+        return True
 
     def snapshot(self):
         with self._lock:

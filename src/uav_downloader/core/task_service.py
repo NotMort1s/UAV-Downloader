@@ -2,7 +2,7 @@
 import os
 import queue
 import threading
-from uav_downloader.core.stop import StopReason
+from uav_downloader.core.stop import StopReason, StopTimeoutError
 import time
 import shutil
 from concurrent.futures import Future
@@ -47,6 +47,7 @@ class TaskService:
         self._final_snapshot = None
         self._close_future = None
         self._failed_writes = {}
+        self.stop_timeout = 10.0
         self.listings = ListingPool(lambda request, batch: self._put('listing_batch', request, batch),
                                     lambda request, error: self._put('listing_error', request, error), listing_fetcher)
         self.files = FileImporter(lambda request, batch: self._put('import_batch', request, batch),
@@ -339,8 +340,10 @@ class TaskService:
             self.manager.cancel_all(cleanup=False, reason=StopReason.SHUTDOWN)
             if self._abandoned.is_set():
                 raise RuntimeError('Close was abandoned')
-            self.listings.wait_stopped()
-            self.files.wait_stopped()
+            deadline = time.monotonic() + self.stop_timeout
+            for owner in (self.manager, self.listings, self.files):
+                if not owner.wait_stopped(timeout=max(0.0, deadline-time.monotonic())):
+                    raise StopTimeoutError('Work is still stopping; wait for I/O or subprocesses to exit, then retry closing')
             if self._failed_writes:
                 if not args or not args[0]:
                     raise next(iter(self._failed_writes.values()))[2]

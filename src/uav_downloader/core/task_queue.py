@@ -5,7 +5,7 @@ import csv
 import re
 import os
 import threading
-from uav_downloader.core.stop import StopContext, StopReason, stop_scope
+from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, execution_scope, stop_scope
 import time
 import uuid
 from uav_downloader.apps.downloads import (
@@ -213,7 +213,7 @@ class _DownloadTask:
         self.source_subtitle_evidence = (
             normalize_source_subtitle_evidence(
                 source_subtitle_evidence))
-        self.stop = StopContext()
+        self.stop = StopContext(managed=True)
         self.cancelled = self.stop.requested
         self.download_started = None
         self.slow_requeue_checked = False
@@ -258,6 +258,8 @@ class DownloadManager:
             str, tuple[_DownloadTask, str, threading.Event]] = {}
         self._cleanup_inflight: dict[_DownloadTask, int] = {}
         self._deferred_completions = {}
+        self._deferred_subtitles = {}
+        self._worker_threads = {}
         # RLock: enqueue() and cancel_all() call _set_state() while holding
         # the lock — a plain Lock would deadlock the caller (often the main
         # GUI thread, freezing the app).
@@ -412,10 +414,11 @@ class DownloadManager:
             task.stop.request(StopReason.RETRY, cleanup=True)
             task.monitor_stop.set()
             self._set_state(url, '等待中', progress=0, error='')
+            self._register_cleanup_locked([task])
         # Keep cleanup outside the manager lock.  The replacement is created
         # by _complete_download only after start_download() has returned.
         try:
-            self._cancel_contexts([task], cleanup=True)
+            self._finish_cancel([task], cleanup=True, finish_signal=cleanup_done)
         finally:
             # The old worker can finish as soon as its cancel flag changes.
             # This gate also waits for temporary-file cleanup to finish before
@@ -532,7 +535,7 @@ class DownloadManager:
         for task in set(contexts):
             self._cleanup_inflight[task] = self._cleanup_inflight.get(task, 0) + 1
 
-    def _finish_cancel(self, contexts, cleanup=True):
+    def _finish_cancel(self, contexts, cleanup=True, finish_signal=None):
         """Keep old contexts registered until both worker and cleanup finish.
 
         A finishing worker defers its state transition instead of waiting on a
@@ -544,6 +547,8 @@ class DownloadManager:
             self._cancel_contexts(contexts, cleanup=cleanup)
         finally:
             with self._lock:
+                if finish_signal is not None:
+                    finish_signal.set()
                 for task in set(contexts):
                     count = self._cleanup_inflight.get(task, 0) - 1
                     if count > 0:
@@ -553,6 +558,8 @@ class DownloadManager:
                         result = self._deferred_completions.pop(task, None)
                         if result is not None:
                             completed.append((task, result))
+                        elif not self._context_inflight_locked(task):
+                            task.stop.finish()
             for task, (phase, state, progress, error) in completed:
                 finish = self._complete_download if phase == 'download' else self._complete_subtitle
                 finish(task, state, progress, error)
@@ -572,6 +579,32 @@ class DownloadManager:
                 self._active[url] = task
         self._run_download(task)
     def _run_download(self, task: _DownloadTask):
+        try:
+            with execution_scope(task.stop):
+                self._run_download_body(task)
+        except DownloadStopped:
+            self._complete_download(task, '已取消')
+        finally:
+            self._drain_worker_completion(task)
+
+    def _drain_worker_completion(self, task):
+        with self._lock:
+            if task.stop.active_count or self._cleanup_inflight.get(task, 0):
+                return
+            mode = self._deferred_subtitles.pop(task, None)
+            result = self._deferred_completions.pop(task, None)
+        if mode is not None:
+            if not self._queue_subtitle(task, mode):
+                self._complete_download(task, '已取消')
+        elif result is not None:
+            phase, state, progress, error = result
+            finish = self._complete_download if phase == 'download' else self._complete_subtitle
+            finish(task, state, progress, error)
+        with self._lock:
+            if not self._context_inflight_locked(task) and not self._cleanup_inflight.get(task, 0):
+                task.stop.finish()
+
+    def _run_download_body(self, task: _DownloadTask):
         url = task.url
         self._set_context_state(task, '準備中')
         try:
@@ -672,7 +705,8 @@ class DownloadManager:
                 self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
                 self._complete_download(task, '已取消')
                 with self._lock:
-                    self._set_state(url, '未完成', error=str(exc))
+                    if self._task_owns_item_locked(task):
+                        self._set_state(url, '未完成', error=str(exc))
                 return
             if self._context_cancelled(task):
                 self._complete_download(task, '已取消')
@@ -723,6 +757,9 @@ class DownloadManager:
             if (self._active.get(task.url) is not task or
                     self._context_cancelled_locked(task)):
                 return False
+            if task.stop.active_count:
+                self._deferred_subtitles[task] = mode
+                return True
             task.subtitle_mode = mode
             task.monitor_stop.set()
             self._active.pop(task.url, None)
@@ -748,9 +785,17 @@ class DownloadManager:
                 task = candidate
                 break
         if task is not None:
-            threading.Thread(
-                target=self._run_subtitle, args=(task,), daemon=True).start()
+            self._spawn_worker(self._run_subtitle, (task,), task=task, phase='subtitle')
     def _run_subtitle(self, task: _DownloadTask):
+        try:
+            with execution_scope(task.stop):
+                self._run_subtitle_body(task)
+        except DownloadStopped:
+            self._complete_subtitle(task, '已取消')
+        finally:
+            self._drain_worker_completion(task)
+
+    def _run_subtitle_body(self, task: _DownloadTask):
         job = task.job
         if isinstance(job, _LocalSubtitleJob):
             self._record_file_size(task)
@@ -801,7 +846,8 @@ class DownloadManager:
             self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
             self._complete_subtitle(task, '已取消')
             with self._lock:
-                self._set_state(task.url, '未完成', error=str(exc))
+                if self._task_owns_item_locked(task):
+                    self._set_state(task.url, '未完成', error=str(exc))
             return
         except Exception as exc:
             warning = T(
@@ -815,8 +861,58 @@ class DownloadManager:
                 task, completion_state, progress=100,
                 error=warning if warning else None)
     def _start_download_thread(self, task: _DownloadTask):
-        threading.Thread(
-            target=self._run_download, args=(task,), daemon=True).start()
+        self._spawn_worker(self._run_download, (task,), task=task, phase='download')
+
+    def _spawn_worker(self, target, args=(), *, task=None, phase='control', name=None):
+        thread = threading.Thread(target=target, args=args, name=name or f'uav-{phase}', daemon=True)
+        with self._lock:
+            self._worker_threads = {t: owner for t, owner in self._worker_threads.items() if t.is_alive()}
+            self._worker_threads[thread] = (task, phase)
+            try:
+                thread.start()
+            except Exception as error:
+                self._worker_threads.pop(thread, None)
+                if task is not None and phase in {'download', 'subtitle'}:
+                    finish = self._complete_download if phase == 'download' else self._complete_subtitle
+                    finish(task, '未完成', error=str(error))
+                raise
+        return thread
+
+    def wait_stopped(self, timeout=None):
+        """Wait for owned workers and cleanup; a timeout never fakes completion."""
+        deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
+        def remaining():
+            return None if deadline is None else max(0.0, deadline - time.monotonic())
+        while True:
+            with self._lock:
+                contexts = set(self._active.values()) | set(self._subtitle_active.values()) | set(self._cleanup_inflight)
+                threads = dict(self._worker_threads)
+                # Private recording dispatchers (and admission cancelled before
+                # a worker launches) have no I/O owner. Retire them safely; a
+                # later entry cannot reopen an acknowledged managed context.
+                unstarted = [task for task in contexts if task.cancelled.is_set()
+                    and not task.stop.active_count and not self._cleanup_inflight.get(task, 0)
+                    and not any(t.is_alive() and owner[0] is task and owner[1] in {'download', 'subtitle'}
+                                for t, owner in threads.items())]
+            for task in unstarted:
+                finish = self._complete_download if self._active.get(task.url) is task else self._complete_subtitle
+                finish(task, '已取消')
+            for task in contexts:
+                if not task.stop.finished.wait(remaining()):
+                    return False
+            for thread in threads:
+                if thread is threading.current_thread():
+                    return False
+                thread.join(remaining())
+                if thread.is_alive():
+                    return False
+            with self._lock:
+                self._worker_threads = {t: owner for t, owner in self._worker_threads.items() if t.is_alive()}
+                if not (self._active or self._subtitle_active or self._pending or self._subtitle_pending
+                        or self._cleanup_inflight or self._worker_threads):
+                    return True
+            if deadline is not None and remaining() <= 0:
+                return False
     def _url_inflight_locked(self, url: str) -> bool:
         return (
             url in self._active
@@ -867,7 +963,7 @@ class DownloadManager:
         with self._lock:
             if self._active.get(task.url) is not task:
                 return
-            if self._cleanup_inflight.get(task, 0):
+            if self._cleanup_inflight.get(task, 0) or task.stop.active_count:
                 self._deferred_completions[task] = ('download', state, progress, error)
                 return
             restart = self._restart_pending.get(task.url)
@@ -875,14 +971,16 @@ class DownloadManager:
                 restart[2]
                 if restart is not None and restart[0] is task
                 else None)
-        if cleanup_done is not None:
-            cleanup_done.wait()
+        if cleanup_done is not None and not cleanup_done.is_set():
+            with self._lock:
+                self._deferred_completions[task] = ('download', state, progress, error)
+            return
 
 
         with self._lock:
             if self._active.get(task.url) is not task:
                 return
-            if self._cleanup_inflight.get(task, 0):
+            if self._cleanup_inflight.get(task, 0) or task.stop.active_count:
                 self._deferred_completions[task] = ('download', state, progress, error)
                 return
             restart = self._restart_pending.get(task.url)
@@ -894,6 +992,8 @@ class DownloadManager:
                 and task.url in self._items)
             context_cancelled = self._context_cancelled_locked(task)
             self._active.pop(task.url, None)
+            self._deferred_subtitles.pop(task, None)
+            self._deferred_completions.pop(task, None)
             if restart_requested:
                 self._restart_pending.pop(task.url, None)
                 item = self._items[task.url]
@@ -917,6 +1017,7 @@ class DownloadManager:
                         state, progress, error = '已取消', -1, None
                 if task.epoch == self._cancel_epoch and self._task_owns_item_locked(task):
                     self._set_state(task.url, state, progress=progress, error=error)
+            task.stop.finish()
         self._try_next()
 
 
@@ -925,7 +1026,7 @@ class DownloadManager:
         with self._lock:
             if self._subtitle_active.get(task.url) is not task:
                 return
-            if self._cleanup_inflight.get(task, 0):
+            if self._cleanup_inflight.get(task, 0) or task.stop.active_count:
                 self._deferred_completions[task] = ('subtitle', state, progress, error)
                 return
             if task.pause_requested:
@@ -935,6 +1036,8 @@ class DownloadManager:
             if task.epoch == self._cancel_epoch and self._task_owns_item_locked(task):
                 self._set_state(task.url, state, progress=progress, error=error)
             self._subtitle_active.pop(task.url, None)
+            self._deferred_completions.pop(task, None)
+            task.stop.finish()
         self._try_next_subtitle()
         self._try_next()
 
@@ -1070,9 +1173,7 @@ class DownloadManager:
             # inside the crawler's own worker pool (for HLS, its segment
             # ThreadPoolExecutor), and restart() waits on that same pool's
             # cleanup — a synchronous call would deadlock it.
-            threading.Thread(
-                target=self._restart_slow_download, args=(task,),
-                daemon=True).start()
+            self._spawn_worker(self._restart_slow_download, (task,))
 
 
     def _record_file_size(self, task):
@@ -1248,10 +1349,8 @@ class DownloadManager:
             now = time.monotonic()
             task.download_started = task.window_started = now
             task.monitor_unit = getattr(task.job, '_progress_unit', None)
-            task.monitor_thread = threading.Thread(
-                target=self._monitor_slow_download, args=(task,),
-                name='uav-slow-download-monitor', daemon=True)
-            task.monitor_thread.start()
+            task.monitor_thread = self._spawn_worker(self._monitor_slow_download, (task,),
+                task=task, phase='monitor', name='uav-slow-download-monitor')
     def _monitor_slow_download(self, task: _DownloadTask):
         # One bounded watcher per active transfer; no manager-wide thread that
         # could keep a discarded manager alive. Completion/cancel wakes it.
@@ -1373,6 +1472,7 @@ class DownloadManager:
         self._schedule_timer = threading.Timer(
             max(0.05, deadline - time.time()), _wake)
         self._schedule_timer.daemon = True
+        self._worker_threads[self._schedule_timer] = (None, 'schedule')
         self._schedule_timer.start()
 
     def pause_all(self) -> int:
@@ -1438,8 +1538,9 @@ class DownloadManager:
                 self._set_state(url, '已暫停', error='')
                 return True
             self._set_state(url, '已暫停', error='')
+            self._register_cleanup_locked(contexts)
             self._arm_schedule_locked()
-        self._cancel_contexts(contexts, cleanup=False)
+        self._finish_cancel(contexts, cleanup=False)
         self._try_next()
         return True
 

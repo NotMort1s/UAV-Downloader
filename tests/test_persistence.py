@@ -447,8 +447,9 @@ def test_restart_waits_for_old_cleanup_before_starting_replacement(
     completion_thread = threading.Thread(
         target=manager._complete_download, args=(task, '已取消'))
     completion_thread.start()
-    completion_thread.join(0.05)
-    assert completion_thread.is_alive()
+    completion_thread.join(1)
+    assert not completion_thread.is_alive()
+    assert manager._active[url] is task and not task.stop.finished.is_set()
     assert started == []
 
     allow_cleanup_finish.set()

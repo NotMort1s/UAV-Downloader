@@ -17,7 +17,7 @@ import urllib.request
 import m3u8
 from uav_downloader.core import config
 from uav_downloader.core.storage import StorageWriteError, storage_open
-from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, current_stop_context, stop_scope
+from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, current_stop_context, stop_scope, execution_scope
 from Crypto.Cipher import AES
 from uav_downloader.core.config import headers
 import concurrent.futures
@@ -1000,6 +1000,8 @@ class M3U8Crawler:
             return False
 
     def _mergeMp4Chunks(self):
+        if self._cancel_job:
+            return 0
         start_time = time.time()
         saveName = self._get_video_savename()
         part = saveName + '.part'
@@ -1082,9 +1084,40 @@ class M3U8Crawler:
         return spent_time
 
     def _remux_to_mp4(self, merged_ts, out_mp4, workdir):
+        with execution_scope(self._stop()):
+            return self._remux_owned(merged_ts, out_mp4, workdir)
+
+    def _reap_remux_process(self, proc):
+        # The enclosing execution lease, log and work directory stay owned
+        # while the child may still write. The service applies the user-facing
+        # timeout; a failed kill/wait must never acknowledge a fictitious exit.
+        interrupted = None
+        delay = False
+        while True:
+            try:
+                if delay:
+                    time.sleep(0.05)
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                try:
+                    proc.wait(timeout=0.3)
+                    return interrupted
+                except subprocess.TimeoutExpired:
+                    delay = False
+            except BaseException as exc:
+                if not isinstance(exc, Exception):
+                    interrupted = exc
+                    self.request_stop(StopReason.SHUTDOWN)
+                delay = True
+
+    def _remux_owned(self, merged_ts, out_mp4, workdir):
         if self._cancel_job:
             return False
         ffmpeg = locate_ffmpeg()
+        if self._cancel_job:
+            return False
         if not ffmpeg:
             print('[合成] 找不到 ffmpeg，略過重新封裝', flush=True)
             return False
@@ -1099,19 +1132,31 @@ class M3U8Crawler:
         print('正在重新封裝為可正常拖曳的 MP4 ...', flush=True)
         try:
             with storage_open(log_path, 'wb') as errf:
+                if self._cancel_job:
+                    return False
                 proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL,
                                         stdout=subprocess.DEVNULL, stderr=errf,
                                         **_no_window_kwargs())
                 self._ffmpeg_proc = proc
+                reaped = False
                 try:
                     while True:
+                        if self._cancel_job:
+                            try:
+                                proc.kill()
+                            except Exception:
+                                pass
                         try:
-                            proc.wait(timeout=0.3); break
+                            proc.wait(timeout=0.3)
+                            reaped = True
+                            break
                         except subprocess.TimeoutExpired:
-                            if self._cancel_job:
-                                proc.kill(); proc.wait(); return False
+                            continue
                 finally:
+                    interrupted = self._reap_remux_process(proc) if not reaped else None
                     self._ffmpeg_proc = None
+                    if interrupted is not None:
+                        raise interrupted
         except StorageWriteError:
             raise
         except Exception as e:
@@ -1325,7 +1370,7 @@ class M3U8Crawler:
         return storage.cleanup() if storage is not None else False
 
     def start_download(self):
-        with stop_scope(self._stop()):
+        with execution_scope(self._stop()):
             try:
                 self._stop().check()
                 return self._start_download_scoped()
@@ -1378,28 +1423,80 @@ class M3U8Crawler:
         print("\n取消下載....", flush=True)
         context = self._stop()
         context.request(context.reason or StopReason.CANCEL, cleanup=cleanup)
-        if self._t2_executor:
-            try: self._t2_executor.shutdown(wait=False, cancel_futures=True)
-            except TypeError: self._t2_executor.shutdown(wait=False)
-            self._t2_executor = None
-        if self._t_executor:
-            try: self._t_executor.shutdown(wait=False, cancel_futures=True)
-            except TypeError: self._t_executor.shutdown(wait=False)
-            self._t_executor = None
+        with self.__dict__.setdefault('_lifecycle_lock', threading.RLock()):
+            for executor in (getattr(self, '_t2_executor', None), getattr(self, '_t_executor', None)):
+                if executor is not None:
+                    try: executor.shutdown(wait=False, cancel_futures=True)
+                    except TypeError: executor.shutdown(wait=False)
         proc = getattr(self, '_ffmpeg_proc', None)
         if proc is not None:
             try: proc.kill()
             except Exception: pass
         if context.cleanup_requested:
             self.cleanup_temp()
-        print("\n下載已取消", flush=True)
+        print("\n已請求停止下載", flush=True)
 
     def begin_concurrent_download(self):
-        self._t_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
-        self._t_future = self._t_executor.submit(self.start_download)
+        context = self._stop()
+        with self.__dict__.setdefault('_lifecycle_lock', threading.RLock()):
+            if context.requested.is_set():
+                if not context.managed:
+                    context.finish()
+                return False
+            if getattr(self, '_t_executor', None) is not None:
+                raise RuntimeError('The previous download executor must retire before starting another')
+            # Reserve before submit: cancellation can happen before the worker
+            # first enters start_download, including cancellation of its Future.
+            reservation = context.activity()
+            reservation.__enter__()
+            try:
+                self._t_executor = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+                self._t_future = self._t_executor.submit(self.start_download)
+            except BaseException:
+                if self._t_executor is not None:
+                    self._t_executor.shutdown(wait=False, cancel_futures=True)
+                reservation.__exit__(None, None, None)
+                if not context.managed:
+                    context.finish()
+                raise
+            def completed(future):
+                reservation.__exit__(None, None, None)
+                if not context.managed:
+                    context.finish()
+            self._t_future.add_done_callback(completed)
+        return True
+
+    def wait_stopped(self, timeout=None):
+        """Bounded exit confirmation; callers must request stop separately."""
+        deadline = None if timeout is None else time.monotonic() + max(0.0, timeout)
+        def remaining():
+            return None if deadline is None else max(0.0, deadline - time.monotonic())
+        context = self._stop()
+        if not context.managed and not context.active_count and getattr(self, '_ffmpeg_proc', None) is None:
+            context.finish()
+        if not context.finished.wait(remaining()):
+            return False
+        for attribute in ('_t2_executor', '_t_executor'):
+            executor = getattr(self, attribute, None)
+            if executor is None:
+                continue
+            executor.shutdown(wait=False)
+            # ThreadPoolExecutor has no timed shutdown API. Keep its owned
+            # thread handles to join with the same deadline (CPython 3.12+).
+            for thread in tuple(executor._threads):
+                if thread is threading.current_thread():
+                    return False
+                thread.join(remaining())
+                if thread.is_alive():
+                    return False
+            if getattr(self, attribute, None) is executor:
+                setattr(self, attribute, None)
+        return not context.active_count and getattr(self, '_ffmpeg_proc', None) is None
 
     def is_concurrent_dowload_completed(self):
         if not self._t_future or not self._t_future.done():
+            return False
+        if not self.wait_stopped(timeout=0):
             return False
         self._t_future = None
         return True
@@ -1407,7 +1504,8 @@ class M3U8Crawler:
     def end_concurrent_download(self):
         if self._t_executor:
             self._t_executor.shutdown(wait=False)
-            self._t_executor = None
+            if self._stop().finished.is_set():
+                self.wait_stopped(timeout=0)
 
 
 class SiteUrlList_M3U8:

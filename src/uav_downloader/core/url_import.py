@@ -81,8 +81,9 @@ class FileImporter:
                 self._closed = True
                 self._queue.put(None)
 
-    def wait_stopped(self):
-        self._thread.join()
+    def wait_stopped(self, timeout=None):
+        self._thread.join(timeout)
+        return not self._thread.is_alive()
 
     def snapshot(self):
         with self._lock:

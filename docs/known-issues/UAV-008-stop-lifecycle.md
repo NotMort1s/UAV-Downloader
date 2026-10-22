@@ -2,7 +2,9 @@
 
 状态：`IN_PROGRESS`。优先级：P1。完成前依赖：UAV-004、005（均已完成）；生产者前置 006 已完成。范围：Browser/Watcher/CLI 使用的下载停止、线程回收、子进程与缓存清理。执行者：Codex，2026-10-23；分支 `codex/fix-uav-008`，业务基线 `f972e15`。
 
-当前阶段已有 368 项改动相关测试通过（主组 318 项，传输调用方 50 项）。原实现的停止标记被启动重置、写完后仍发布、已停止仍移动/启动 FFmpeg、准备信号量等待等 5 条失败，追加的跨卷/合并读取后仍写入 2 条失败，以及直链探测后仍绑定缓存 1 条失败，均已由相关回归修正。最初 MissAV 门等待夹具未正确观测 Semaphore 的 `__enter__`，已改为真实持有门并等待工作者启动；不把夹具故障当作业务修复证据。详见[阶段证据](evidence/UAV-008-stop-progress-2026-10-23.json)。
+首阶段已有 368 项改动相关测试通过（主组 318 项，传输调用方 50 项）。原实现的停止标记被启动重置、写完后仍发布、已停止仍移动/启动 FFmpeg、准备信号量等待等 5 条失败，追加的跨卷/合并读取后仍写入 2 条失败，以及直链探测后仍绑定缓存 1 条失败，均已由相关回归修正。最初 MissAV 门等待夹具未正确观测 Semaphore 的 `__enter__`，已改为真实持有门并等待工作者启动；不把夹具故障当作业务修复证据。详见[首阶段证据](evidence/UAV-008-stop-progress-2026-10-23.json)。
+
+最新续修（父提交 `cf28f7b`）：已补管理器/独立下载器退出确认、执行器线程回收、FFmpeg 等待与目录保留、Watcher 解析取消及有界关闭、CLI Ctrl+C。最终相关组合 **416 passed，0 failed，0 skipped，13.73 秒**，详见[续修证据](evidence/UAV-008-retirement-progress-2026-10-23.json)。与先前 368/147/181 等范围重叠，不累加计数；网络完整时限、响应关闭、UI 和兼容 Tk 等剩余范围继续保持 `IN_PROGRESS`。
 
 **已实现的部分**
 
@@ -13,13 +15,28 @@
 - [x] 合并及跨卷复制在读写边界检查停止，读取中收到停止后的数据不继续写入；读写句柄先关闭，再清理工作目录。
 - [x] 传输停止不再触发 cffi→requests 新回退；镜像重试/429 等待检查上下文，迟到响应在被拒绝时关闭；直链探测取消后不创建缓存/输出，不再预分配 Range 文件。
 - [x] 存储失败的保留数据意图高于清理请求，关闭明确传递 shutdown；补齐取消覆盖此前暂停的语义。
+- [x] 管理器执行 scope、工作线程登记和 `wait_stopped(timeout)` 接通真实退出确认；TaskService 有界关闭及超时重试，清理/重启完成不再阻塞工作者等待自身退出。
+- [x] 独立 HLS/直链的执行 scope 覆盖实际下载；SupJav 外层 scope 覆盖整个来源回退。异步提交前预留活动引用，Future 取消亦释放；取消保留执行器句柄，确认完成时按同一时限 join 线程。CPython ThreadPoolExecutor 无有界 shutdown，使用其已拥有的 `_threads` 句柄，当前 Python 3.12.10 回归覆盖。
+- [x] FFmpeg 在正常、失败及取消下先 wait/reap，再清空句柄、关闭日志及清理工作目录；kill/wait 失败时继续持有资源，由服务报告停止超时。真实 Python 子进程、受控 kill/wait 失败及真实 TaskService 槽位保留均已回归。已停止的合并也不再删除可恢复 `.part`。
+- [x] Watcher 每次启动前登记独立停止上下文；解析阶段可取消，取消后不新启字幕或记入 seen；存储故障保持保留意图。WatcherService 关闭有界且可重试，正常退出保留部分数据。临时解析失败的正常重试分类仍由 020 完成。
+- [x] CLI Ctrl+C 先传递停止再等待下载线程，取消返回 130、保留数据并恢复旧信号处理器；处理器只写入意图，由通知线程/检查边界转发，避免中断持锁线程后重入死锁。解析、线程池、正常退出码及持锁时收信号已回归；原生请求完整时限仍未完成。
 
 **下一步必须完成，不能因本阶段通过而关闭任务**
 
-1. 将退出完成事件接通真实 I/O、工作线程及 FFmpeg 回收；当前 `StopContext.finished` 只是预留事件，停止请求不等于退出确认。006 的清理引用计数/延迟完成、004 的所有权协议继续复用。
-2. 补齐所有响应和子进程在成功/失败/取消下的关闭与等待；正在执行的原生 HTTP 调用仍主要受既有超时约束，尚未验证慢速持续响应的整个请求时限，不能宣称 50 ms 内结束网络或磁盘操作。
-3. UI 明确 cancelling/pausing，真实回收前保留槽位/状态；TaskService、兼容 Tk、Watcher、CLI 关闭均应等待有界回收，并把未退出如实报告给用户。
-4. 扩展准备、HTTP、合并/发布、字幕与关闭的完整时序测试；覆盖重复停止、失败收尾及没有残留工作线程/FFmpeg。媒体内容有效性、直链跨重启恢复仍分别由 007/017、009 完成。
+历史关闭复核：当时工作区接入 `StopContext.activity()`、管理器线程登记及 TaskService 有界等待，新增 4 项受控回归并调整重启交接测试，相关组合 **147 passed，0 failed，0 skipped，3.72 秒**，XML 为 `build/closure-current-20261023-01.xml`，完整命令见[关闭复核](closure-review-2026-10-23.zh-CN.md)。该记录及首阶段证据保留，最新范围以上文 416 项为准。
+
+1. 补齐所有 HTTP 响应在成功/失败/取消下的关闭，以及整个请求/响应体的绝对时限；正在执行的原生调用仍主要受既有超时约束，慢速持续响应尚未验收，不能宣称 50 ms 内结束网络或磁盘操作。
+2. UI 明确 cancelling/pausing，真实回收前保留槽位/状态；同步五语言、筛选和恢复映射，明确展示服务停止超时及重试，不能只增加英文异常。
+3. 兼容 Tk 的 Browser/Watcher 关闭等待仍需接通；核查字幕组件、模型准备和推理资源的取消回收，不把 Watcher 外层线程退出等同于其所有组件均已退出。
+4. 扩展各入口准备、HTTP、合并/发布、字幕与关闭的完整时序矩阵；覆盖重复停止、失败收尾及无残留工作者/子进程。媒体内容有效性、直链跨重启恢复仍分别由 007/017、009 完成。
+
+本轮最终命令（只测试改动相关范围）：
+
+```powershell
+.venv/Scripts/python.exe -m pytest tests/test_downloader_retirement.py tests/test_console_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_stop_lifecycle.py tests/test_speed_limiter.py tests/test_storage_failures.py tests/test_download_storage.py tests/test_supjav.py tests/test_crawler_naming.py tests/test_listing_cancellation.py tests/test_persistence.py tests/test_subtitle_integration.py tests/test_task_service.py tests/test_slow_requeue.py tests/test_listing_pool.py tests/test_nogui_cli.py tests/test_qt_entrypoints.py tests/test_web_queue.py tests/test_smalltool_categories.py tests/test_smalltool_dates.py tests/test_smalltool_monitoring.py tests/test_smalltool_output.py tests/test_smalltool_schedule.py tests/test_watcher_stop_lifecycle.py tests/test_watcher_service.py tests/test_watcher_storage_safety.py tests/test_watcher_scan_limits.py tests/test_qt_watcher_controller.py -q --tb=short --timeout=20 --basetemp=build/uav008-retirement-delivery-final --junitxml=build/uav008-retirement-delivery-final.xml
+```
+
+首次 CLI 基线测试因未捕获 KeyboardInterrupt 中止了 pytest，改好测试收尾后得到 2 条真实失败；两个 no-GUI 旧测试依赖先导入 `apps.browse`，改为可选属性补丁，消除测试顺序依赖。新增 FFmpeg/服务组合的前两次失败是裸对象夹具缺字段，修正后集成通过，不记为业务故障。详见续修证据中的 `fixture_notes`。
 
 本阶段未访问真实站点、未跑无关全量测试、未构建新 EXE，也未合并到 `main`；`main` 已完成到 006。下文原问题和验收清单保留，尚不勾选整阶段门槛。
 
@@ -29,7 +46,7 @@
 
 2026-10-14：UAV-012 已接入新版磁盘错误停止、慢速重排旧实例/阶段保护，以及 Qt 重复关闭幂等性；共享下载器仍缺完整的停止、工作线程回收、清理所有权协议，不能将本专项标为完成。
 
-当前 `_scrape()` 的网络返回、限速和文件写入路径缺少停止检查；`cancel_download()` 调用线程池 shutdown 后立即清理目录。管理器还可能再次 cleanup_temp。停止请求、停止完成和数据清理混在一起，UI 先显示已取消时工作线程可能仍在执行。
+历史基线中，`_scrape()` 的网络返回、限速和文件写入路径缺少停止检查；`cancel_download()` 调用线程池 shutdown 后立即清理目录，管理器还可能再次 cleanup_temp。当前已补上文列出的停止检查和所有权/回收保护；UI 仍可能先显示已取消，需按剩余清单接通真实过渡状态。
 
 - [base.py](../../src/uav_downloader/sites/base.py)：`_scrape`、`_startCrawl`、`cancel_download`、`cleanup_temp`、`_remux_to_mp4`、`_cancellable_move`。
 - [browse.py](../../src/uav_downloader/apps/browse.py)：`DownloadManager.cancel_all`、`remove_item`、`restart`、`_cancel_contexts`、`_complete_download`、`_run_download`、`ModernApp._on_close`。

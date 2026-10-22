@@ -8,6 +8,7 @@ from uav_downloader.apps.watch_categories import SITES, find_target
 from uav_downloader.core import watcher
 from uav_downloader.core.watcher_store import WatcherStore
 from uav_downloader.core.storage import StorageWriteError
+from uav_downloader.core.stop import StopReason, StopTimeoutError
 
 
 class WatcherService:
@@ -23,6 +24,7 @@ class WatcherService:
         self._accepting = True
         self._close_future = None
         self._failed_save = None
+        self.stop_timeout = 10.0
         self.ready = self._put('load')
         self._thread = threading.Thread(target=self._run, name='watcher-commands', daemon=True)
         self._thread.start()
@@ -56,7 +58,7 @@ class WatcherService:
     def abandon(self):
         self._accepting = False
         if self.worker is not None:
-            self.worker.stop()  # Event notification only; slow cancellation stays on the command thread.
+            self.worker.stop(StopReason.SHUTDOWN, cleanup=False)  # Notification only; cancellation stays on the command thread.
         self._put('abandon')
 
     def _status(self, key, color=None, generation=None):
@@ -152,10 +154,12 @@ class WatcherService:
             return dict(config=cfg, result=result)
         if action in {'stop', 'close', 'abandon'}:
             if self.worker is not None:
-                self.worker.stop()
+                self.worker.stop(StopReason.CANCEL if action == 'stop' else StopReason.SHUTDOWN,
+                                 cleanup=action == 'stop')
                 self.worker.cancel_active_download()
                 if action == 'close':
-                    self.worker.wait_until_stopped()
+                    if not self.worker.wait_until_stopped(timeout=self.stop_timeout):
+                        raise StopTimeoutError('Watcher is still stopping; wait for I/O or subprocesses to exit, then retry closing')
             if action == 'close' and self._failed_save is not None:
                 patch, error = self._failed_save
                 if not args or not args[0]:

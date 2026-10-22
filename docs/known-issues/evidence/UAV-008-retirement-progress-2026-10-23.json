@@ -1,0 +1,141 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-22T18:31:11.756649+00:00",
+  "base_commit": "cf28f7b",
+  "branch": "codex/fix-uav-008",
+  "python": "3.12.10",
+  "runs": [
+    {
+      "scope": "final-related-regression",
+      "junit": "build/uav008-retirement-delivery-final.xml",
+      "passed": 416,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 13.73
+    }
+  ],
+  "unique_passed": 416,
+  "baseline_records": [
+    {
+      "log": "build/uav008-close-baseline.log",
+      "failed": 1,
+      "result": "Service close returned success while a real worker still owned blocked I/O.",
+      "artifact_exists": true
+    },
+    {
+      "junit": "build/uav008-downloader-baseline.xml",
+      "failed": 7,
+      "result": "Standalone transfer acknowledgements, source fallback scope, retained executor handles, background wait and remux retirement failed before these changes.",
+      "artifact_exists": true
+    },
+    {
+      "junit": "build/uav008-watcher-stop-baseline.xml",
+      "failed": 5,
+      "result": "Parsing context, late subtitle admission, bounded close, preservation reason and per-run retirement coverage failed; some assertions expose missing lifecycle interfaces, not five independent field failures.",
+      "artifact_exists": true
+    },
+    {
+      "junit": "build/uav008-console-stop-baseline-02.xml",
+      "failed": 2,
+      "passed": 3,
+      "result": "Real signal.raise_signal(SIGINT) escaped cooperative shutdown during parsing and executor ownership.",
+      "artifact_exists": true
+    },
+    {
+      "junit": "build/uav008-merge-admission-baseline.xml",
+      "failed": 1,
+      "result": "Already-stopped merge deleted an existing recoverable .part before checking stop.",
+      "artifact_exists": true
+    }
+  ],
+  "fixture_notes": [
+    "The initial console baseline interrupted pytest before cases were recorded. The corrected fixture catches KeyboardInterrupt and preserves the two genuine failures in baseline-02.",
+    "Two isolated no-GUI test failures came from assuming apps.browse had already been imported. Patching the optional attribute with raising=False removes test-order dependence.",
+    "The first two new FFmpeg/service integration runs used incomplete bare-job fixtures (missing URL and subtitle evidence). Corrected before the passing integration-03 run; not counted as product defects."
+  ],
+  "proven": [
+    "Managed task I/O leases and tracked workers delay completion and same-resource handoff until real exit; TaskService shutdown times out honestly and can retry.",
+    "Standalone HLS/direct execution scopes acknowledge exit; an outer SupJav scope prevents acknowledgement between provider fallbacks.",
+    "Background admission reserves an activity before submit; completion or Future cancellation releases it. Executor handles survive cancellation and timed waits join owned threads.",
+    "FFmpeg is waited/reaped before clearing its handle, closing its log, removing its work directory or acknowledging exit. Failed kill/wait retains ownership. A real Python child and a controlled service integration exercise these paths.",
+    "Watcher registers a fresh per-run context before starting its thread; parsing inherits stop, stopped work does not start subtitles or enter seen, and storage-error preservation outranks cleanup.",
+    "WatcherService close is bounded and retryable; normal closing preserves partial data.",
+    "Console SIGINT requests shutdown before executor teardown, returns 130, preserves data and restores the previous signal handler. Normal result codes remain unchanged.",
+    "SIGINT latches intent without locking inside the signal handler; a notifier and check boundary forward it. A real signal raised while the interrupted thread owns the stop lock does not deadlock or leak a notifier."
+  ],
+  "remaining": [
+    "Absolute network request/body deadlines and closure of every response, including continuously trickling responses and provider-specific fallback paths.",
+    "Cancelling/pausing UI states, translations, filtering/restoration and error presentation.",
+    "Legacy Tk close/stop waits and all subtitle component/resource cancellation boundaries.",
+    "Full stop timing matrix across all entries and publication/cleanup boundaries; no live-site, physical display or rebuilt-artifact acceptance yet."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/stop.py",
+      "utf8_lf_sha256": "dbfd0b6bb0a5c844c28691db851c7d7bc55bdae1e13bbfe59d9f21cb6a1f6ff0"
+    },
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "utf8_lf_sha256": "4b24692d8ce81640f1f481886be7a083fe890743423e749f7ee1563b414aa649"
+    },
+    {
+      "path": "src/uav_downloader/core/task_service.py",
+      "utf8_lf_sha256": "88fe91677714a23f6580f85fcca7b9079878cde5d67ea8e5f25b603b45061c5c"
+    },
+    {
+      "path": "src/uav_downloader/core/listing_pool.py",
+      "utf8_lf_sha256": "ecea5506b18119791926099cc4ee87ecaa3d43cf0952c4fbf278ea761dc84c24"
+    },
+    {
+      "path": "src/uav_downloader/core/url_import.py",
+      "utf8_lf_sha256": "8d4da3ec366b2884d98d612628781f696edfcea22bdff76e78a5332f3a07d279"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher.py",
+      "utf8_lf_sha256": "f903effa32de4ba211fb6f0e526c455b443dc72969219564d96172c7dc19fe73"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher_service.py",
+      "utf8_lf_sha256": "b00c0aefaed78395cbb2d68de8b91bfe07bf2a4c4a942c3b54966398893bebc3"
+    },
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "49aa0467b2f6606db1a8e4afd1832bd780e773580bebab50c2d827fa51324517"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "utf8_lf_sha256": "707e791eea27a6ea755949ce8d3b3303cef81b58086dab3664b79ea4ab058574"
+    },
+    {
+      "path": "src/uav_downloader/sites/__init__.py",
+      "utf8_lf_sha256": "dc0284a3333e562a33d5b4f1af53c9b560a04a81f75872bb57f30181dc69de0c"
+    },
+    {
+      "path": "tests/test_stop_acknowledgement.py",
+      "utf8_lf_sha256": "440c6440eba415d4ab47e6e5a30227e866fcc5059a1f27ddcc428210feff74b5"
+    },
+    {
+      "path": "tests/test_downloader_retirement.py",
+      "utf8_lf_sha256": "19a33db0b268fa714e4d8d259f19b9f384cdcca234ef96f389e0e420ba0094fd"
+    },
+    {
+      "path": "tests/test_watcher_stop_lifecycle.py",
+      "utf8_lf_sha256": "f64d64ba5799358be84d108b89431bfa20539b15490a7d784c5e9b883816858f"
+    },
+    {
+      "path": "tests/test_console_stop_lifecycle.py",
+      "utf8_lf_sha256": "36cb69c393c5f47977c5ff33b11cc36f235f87a3aa63844fe6a751b23e76f3c9"
+    },
+    {
+      "path": "tests/test_persistence.py",
+      "utf8_lf_sha256": "0d2fea6e24a3fe53ae8db60f2c57c3a16d658deae02140be417266dea89e3daa"
+    },
+    {
+      "path": "tests/test_nogui_cli.py",
+      "utf8_lf_sha256": "02f1fb2eb94df49d6d60b42612d9c0504a2acd41f30426decee680c65603558b"
+    }
+  ]
+}

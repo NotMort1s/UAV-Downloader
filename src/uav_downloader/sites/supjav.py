@@ -393,6 +393,10 @@ class SiteSupJav(M3U8Crawler):
         return bool(self._m3u8url or getattr(self, '_direct_url', None))
 
     def start_download(self):
+        with execution_scope(self._stop()):
+            return self._start_download_sources()
+
+    def _start_download_sources(self):
         sources = getattr(self, '_hls_sources', None) or (
             [('HLS', self._m3u8url, getattr(self, '_extra_headers', {}))] if self._m3u8url else [])
         last_error = None
@@ -426,6 +430,10 @@ class SiteSupJav(M3U8Crawler):
             pass
 
     def _download_direct(self):
+        with execution_scope(self._stop()):
+            return self._download_direct_scoped()
+
+    def _download_direct_scoped(self):
         storage = getattr(self, '_storage', None)
         with storage.session() if storage is not None else nullcontext():
             if self._cancel_job:

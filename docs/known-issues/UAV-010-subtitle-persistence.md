@@ -39,7 +39,9 @@
 
 扩展 [test_persistence.py](../../tests/test_persistence.py)、[test_subtitle_integration.py](../../tests/test_subtitle_integration.py)、[test_locales.py](../../tests/test_locales.py)。
 
-- [ ] 字幕失败保存/重载后仍有阶段、错误提示和 retry 动作；视频文件保持成功结果。
+- [x] 字幕失败保存/重载后保留原视频状态、错误提示及 retry 动作（v3.3.0 E05 与共享快照回归）。
+- [x] “字幕模型準備中”重载为可恢复的未完成，提供 retry（v3.3.0 E05）。
+- [ ] 视频/字幕阶段结果分别持久化，并满足下列统一成功判定与裁剪约束。
 - [ ] 空字幕结果、无日语语音、源字幕已满足和取消各自语义保持正确。
 - [ ] 旧 CSV、缺失/新增列、未知状态和错误字段正常迁移或安全降级，不破坏目的地/来源证据。
 - [ ] 每种字幕非终态重启后归入可恢复状态，不残留虚假的运行中实例。

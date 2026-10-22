@@ -45,10 +45,15 @@ ScrollView {
             workers.value = values.max_workers_per_video
             slowRequeue.value = values.slow_requeue_kbps
             speed.text = String(values.speed_limit_mbps || 0)
+            autoRetry.value = values.auto_retry_count || 0
+            schedule.text = values.download_schedule || ""
+            minimumFree.text = String(values.minimum_free_gb === undefined ? 0.5 : values.minimum_free_gb)
+            notifyComplete.checked = values.notify_on_complete !== false
         }
         if (!dirty.output || force === "output") {
             choose(resolution, values.resolution)
             choose(filename, values.filename_mode)
+            filenameTemplate.text = values.filename_template || "{title}"
         }
         if (!dirty.subtitles || force === "subtitles") {
             choose(subtitles, values.subtitle_mode)
@@ -159,13 +164,23 @@ ScrollView {
                         SpinBox { id: slowRequeue; objectName: "slowRequeueInput"; from: 0; to: 100000; editable: true; Layout.fillWidth: true; onValueChanged: pane.mark("download") }
                     }
                 }
+                SettingField { label: i18n.strings.auto_retry_setting; hint: i18n.strings.auto_retry_desc; visible: !pane.watcherOnly
+                    SpinBox { id: autoRetry; from: 0; to: 10; onValueChanged: pane.mark("download") }
+                }
+                SettingField { label: i18n.strings.download_schedule_setting; hint: i18n.strings.download_schedule_desc; visible: !pane.watcherOnly
+                    TextField { id: schedule; placeholderText: "HH:MM"; Layout.fillWidth: true; onTextEdited: pane.mark("download") }
+                }
+                SettingField { label: i18n.strings.minimum_free_setting; hint: i18n.strings.minimum_free_desc; visible: !pane.watcherOnly
+                    TextField { id: minimumFree; validator: DoubleValidator { bottom: 0; top: 1024; locale: "C" } Layout.fillWidth: true; onTextEdited: pane.mark("download") }
+                }
+                CheckBox { id: notifyComplete; text: i18n.strings.notify_complete_setting; visible: !pane.watcherOnly; onToggled: pane.mark("download") }
                 SettingsActions {
                     group: "download"; buttonObjectName: "saveDownloadSettingsButton"
-                    buttonText: i18n.strings.qt_save_download; valid: speed.acceptableInput
+                    buttonText: i18n.strings.qt_save_download; valid: speed.acceptableInput && minimumFree.acceptableInput
                     dirty: !!pane.dirty.download; feedback: pane.feedback.download || ""
                     onSaveRequested: {
                         const values = {max_workers_per_video: workers.value, speed_limit_mbps: Number(speed.text)}
-                        if (!pane.watcherOnly) { values.download_concurrency = concurrency.value; values.slow_requeue_kbps = slowRequeue.value }
+                        if (!pane.watcherOnly) { values.download_concurrency = concurrency.value; values.slow_requeue_kbps = slowRequeue.value; values.auto_retry_count = autoRetry.value; values.download_schedule = schedule.text; values.minimum_free_gb = Number(minimumFree.text); values.notify_on_complete = notifyComplete.checked }
                         pane.save("download", values)
                     }
                 }
@@ -186,11 +201,14 @@ ScrollView {
                         ChoiceBox { id: filename; objectName: "filenameChoice"; model: ["full-title", "code-only"]; Layout.fillWidth: true; onCurrentIndexChanged: pane.mark("output") }
                     }
                 }
+                SettingField { label: i18n.strings.filename_template_setting; hint: i18n.strings.filename_template_desc
+                    TextField { id: filenameTemplate; Layout.fillWidth: true; onTextEdited: pane.mark("output") }
+                }
                 SettingsActions {
                     group: "output"; buttonObjectName: "saveOutputSettingsButton"
                     dirty: !!pane.dirty.output; feedback: pane.feedback.output || ""
                     onSaveRequested: {
-                        const values = {filename_mode: filename.currentText}
+                        const values = {filename_mode: filename.currentText, filename_template: filenameTemplate.text}
                         if (!pane.watcherOnly) values.resolution = resolution.currentText
                         pane.save("output", values)
                     }
@@ -263,7 +281,7 @@ ScrollView {
                     }
                     SettingField {
                         label: i18n.strings.lang_label; hint: i18n.strings.qt_help_language
-                        ChoiceBox { id: language; objectName: "languageChoice"; model: ["en", "zh", "zh-Hans", "ja"]; labels: ({en: "English", zh: "繁體中文", "zh-Hans": "简体中文", ja: "日本語"}); Layout.fillWidth: true; onCurrentIndexChanged: pane.mark("appearance") }
+                        ChoiceBox { id: language; objectName: "languageChoice"; model: ["en", "zh", "zh-Hans", "ja", "th"]; labels: ({en: "English", zh: "繁體中文", "zh-Hans": "简体中文", ja: "日本語", th: "ไทย"}); Layout.fillWidth: true; onCurrentIndexChanged: pane.mark("appearance") }
                     }
                 }
                 SettingsActions {

@@ -28,9 +28,9 @@ def main(argv=None):
     args = parser.parse_args() if argv is None else parser.parse_args(supplied)
     url_arg = args.url or (av_recommand() or '' if args.random else '')
     if args.nogui:
-        M3U8Sites.consoles_main(
+        result = M3U8Sites.consoles_main(
             url_arg, args.output, args.max_workers_per_video)
-        return 0
+        return 0 if result is None else int(result)
     from uav_downloader.apps.qt_tasks import main as desktop_main
     options = ['--workspace', 'browser', '--update-channel', 'browse',
                '--queue', args.queue or config.queue_csv_path(),
@@ -40,6 +40,7 @@ def main(argv=None):
     if args.smoke_report:
         options += ['--smoke-report', args.smoke_report]
     return desktop_main(options)
+
 
 
 if __name__ == "__main__":

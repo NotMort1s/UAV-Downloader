@@ -32,6 +32,7 @@ ColumnLayout {
         if (row.state === "下載中" && row.size_kind === "segments") parts.push(row.segments_done + "/" + row.segments_total + " " + i18n.strings.qt_segments)
         if (!(row.state === "下載中" && row.size_kind !== "segments" && row.total_bytes < 0)) parts.push(row.progress + "%")
         if (row.speed) parts.push(row.speed.replace(" MB/s", " MiB/s").replace(" KB/s", " KiB/s"))
+        if (row.eta) parts.push("ETA " + row.eta)
         return parts.join(" · ")
     }
     ProgressBar {

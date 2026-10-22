@@ -20,6 +20,7 @@ ColumnLayout {
         function onChanged() { pane.syncFilters() }
     }
     spacing: 10
+    SelectionReview { id: selectionReview; destination: pane.destination }
     Dialog {
         id: filtersDialog; objectName: "hanimeFiltersDialog"
         parent: Overlay.overlay; anchors.centerIn: parent
@@ -100,7 +101,7 @@ ColumnLayout {
         Button { objectName: "browseRetryButton"; visible: browser.status === "error"; text: i18n.strings.retry_short; onClicked: browser.retryLoad() }
         Button { text: i18n.strings.select_all_btn; enabled: !browser.loading; onClicked: browser.selectAll(true) }
         Button { text: i18n.strings.qt_deselect_visible; enabled: !browser.loading; onClicked: browser.selectAll(false) }
-        Button { text: i18n.strings.add_to_queue; enabled: controller.ready && !controller.closing && !browser.loading; onClicked: browser.queueSelected(pane.destination) }
+        Button { text: i18n.strings.review_selected_btn; enabled: controller.ready && !controller.closing && !browser.scanning && browser.selectedCount > 0; onClicked: selectionReview.open() }
     }
     RowLayout {
         Button { text: i18n.strings.prev_page; enabled: browser.page > 1 && !browser.loading; onClicked: browser.turnPage(-1) }
@@ -109,8 +110,18 @@ ColumnLayout {
         TextField { id: jump; objectName: "jumpPageInput"; Layout.preferredWidth: 70; validator: IntValidator { bottom: 1; top: 1000000 } onAccepted: if (acceptableInput) { browser.jumpPage(Number(text)); clear() } }
         Button { objectName: "jumpPageButton"; text: i18n.strings.qt_go_page; enabled: jump.acceptableInput && !browser.loading; onClicked: { browser.jumpPage(Number(jump.text)); jump.clear() } }
         Item { Layout.fillWidth: true }
-        Button { text: i18n.strings.download_selected; enabled: controller.ready && !controller.closing && !browser.loading; onClicked: browser.downloadSelected(pane.destination) }
+        Button { text: i18n.strings.download_selected; enabled: controller.ready && !controller.closing && !browser.loading && !browser.scanning && browser.selectedCount > 0; onClicked: selectionReview.open() }
     }
+    Flow {
+        Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
+        Button { text: i18n.strings.select_all_results_btn; enabled: !browser.loading && !browser.scanning; onClicked: browser.selectAllResults() }
+        Button { text: i18n.strings.selection_preview_cancel; visible: browser.scanning; onClicked: browser.cancelSelectionScan() }
+        Button { text: i18n.strings.clear_selection_btn; enabled: !browser.scanning && browser.selectedCount > 0; onClicked: browser.clearSelection() }
+        Label { text: i18n.strings.qt_selected_tasks.replace("{n}", browser.selectedCount); height: 36; verticalAlignment: Text.AlignVCenter }
+        BusyIndicator { running: browser.scanning; visible: running; width: 32; height: 32 }
+    }
+    Label { visible: browser.selectionMessage.length > 0; text: browser.selectionMessage; wrapMode: Text.Wrap; Layout.fillWidth: true }
+    Label { visible: controller.summary.length > 0; text: controller.summary; wrapMode: Text.Wrap; Layout.fillWidth: true }
     GridView {
         id: cards; objectName: "browseCards"
         Layout.fillWidth: true; Layout.fillHeight: true
@@ -150,7 +161,7 @@ ColumnLayout {
                         }
                         Label { text: duration; textFormat: Text.PlainText; color: "#8490a5"; Layout.fillWidth: true }
                         CheckBox { text: i18n.strings.select; checked: selected; onClicked: browser.select(index, checked) }
-                        Button { text: i18n.strings.open_btn; onClicked: Qt.openUrlExternally(url) }
+                        Button { text: i18n.strings.preview_browser; onClicked: browser.preview(url); ToolTip.visible: hovered; ToolTip.text: i18n.strings.preview_opened }
                     }
                 }
             }

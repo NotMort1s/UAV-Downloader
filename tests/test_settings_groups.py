@@ -126,10 +126,10 @@ def test_saved_proxy_modes_route_real_http_requests(profile, monkeypatch):
         for server in servers: server.shutdown(); server.server_close()
 
 
-def test_speed_readback_is_live_but_not_persisted(profile):
+def test_speed_readback_is_live_and_saved_for_next_start(profile):
     values = preferences.save_preferences(dict(speed_limit_mbps=1.25, max_workers_per_video=3), SimpleNamespace())
     assert values['speed_limit_mbps'] == 1.25
     stored = json.loads((profile / 'prefs.json').read_text(encoding='utf-8'))
-    assert stored['max_workers_per_video'] == 3 and 'speed_limit_mbps' not in stored
+    assert stored['max_workers_per_video'] == 3 and stored['speed_limit_mbps'] == 1.25
     speed_limiter.set_limit(0)
     assert preferences.read_preferences()['speed_limit_mbps'] == 0

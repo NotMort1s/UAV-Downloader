@@ -1,0 +1,1217 @@
+{
+  "schema": 1,
+  "completed_at_utc": "2026-10-22T16:10:47.397844+00:00",
+  "baseline_business_commit": "dad1a1140d97f85c8780351ffeff5deb1155a20c",
+  "preservation_commit": "a28761b228e5b88b5cc5a9a9fbddcbb8b044b855",
+  "upstream_tag": "v3.3.0",
+  "upstream_commit": "831176c58af7aeff21ea165d69c58f53dbbdfb6e",
+  "integration_branch": "codex/integrate-upstream-20261022",
+  "tested_source_identity": "integration working tree; canonical LF hashes below survive Git newline conversion; not the pre-merge HEAD",
+  "full_suite": {
+    "tests": 1075,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "command": ".venv/Scripts/python.exe -m pytest tests -q --tb=short --timeout=20 --basetemp=build/v330-full-acceptance-20261023 --junitxml=build/v330-full-acceptance-20261023.xml"
+  },
+  "qml_workflows": [
+    {
+      "language": "en",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained"
+      ],
+      "errors": [],
+      "exit_code": 0
+    },
+    {
+      "language": "zh",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained"
+      ],
+      "errors": [],
+      "exit_code": 0
+    },
+    {
+      "language": "zh-Hans",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained"
+      ],
+      "errors": [],
+      "exit_code": 0
+    },
+    {
+      "language": "ja",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained"
+      ],
+      "errors": [],
+      "exit_code": 0
+    },
+    {
+      "language": "th",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained"
+      ],
+      "errors": [],
+      "exit_code": 0
+    }
+  ],
+  "legacy_workflows": [
+    {
+      "workspace": "browser",
+      "language": "zh-Hans",
+      "checks": [
+        "FP-002 typed URL -> QML Download All -> one dispatch",
+        "FP-004 unsupported URL retains input, creates no record",
+        "FP-005 real CSV parsing through FileDialog accepted; deduped, queued only",
+        "FP-011 explicit queue-only input",
+        "FP-011 selected-only removal",
+        "FP-003 global light/dark button persisted; system mode remains available",
+        "FP-003 system theme follows runtime application-palette changes",
+        "FP-011 visible message panel and clear",
+        "FP-007 real directory validation and local URL handoff",
+        "FP-008 card model badge",
+        "FP-006 jump, empty next page preserves cards, next disabled",
+        "FP-012 all five compatible presets fill editable endpoint/model",
+        "FP-013 update discovered -> visible prompt/notes -> later",
+        "UP-002 QML slow-requeue threshold persisted; original defaults remain off",
+        "UP-001 QML local-file subtitle queue/retry creates SRT, preserves video, excludes path from CSV"
+      ],
+      "errors": [],
+      "captures": [
+        "v330-legacy-browser-tasks.png",
+        "v330-legacy-browser-browse.png",
+        "v330-legacy-browser-update.png",
+        "v330-legacy-browser-local-subtitle-error.png",
+        "v330-legacy-browser-local-subtitle-completed.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    },
+    {
+      "workspace": "watcher",
+      "language": "th",
+      "checks": [
+        "FP-001 formal Watcher autostarts restored configuration once",
+        "FP-010 speed/candidates/schedule/timezone projected",
+        "FP-009 staged leap-day selection committed only on acceptance",
+        "FP-010 QML group select/collapse/expand preserves stable selections",
+        "FP-010 configuration/activity folding",
+        "UP-005 QML all-versions selection saved and requests baseline rescan",
+        "FP-010 unsaved interface edits/selections persisted before formal shutdown"
+      ],
+      "errors": [],
+      "captures": [
+        "v330-legacy-watcher-calendar.png",
+        "v330-legacy-watcher-monitor.png",
+        "v330-legacy-watcher-activity.png",
+        "v330-legacy-watcher-all-versions.png"
+      ],
+      "exit_code": 0,
+      "final_phase": 99
+    }
+  ],
+  "early_close": [
+    {
+      "workspace": "browser",
+      "errors": [],
+      "closed_during_queue_load": true,
+      "save_barrier_pending": true,
+      "close_ready": true,
+      "exit_code": 0,
+      "queue_preserved": true,
+      "qml_errors": []
+    },
+    {
+      "workspace": "watcher",
+      "errors": [],
+      "closed_during_queue_load": true,
+      "save_barrier_pending": true,
+      "close_ready": true,
+      "exit_code": 0,
+      "queue_preserved": true,
+      "qml_errors": []
+    }
+  ],
+  "frozen": [
+    {
+      "artifact": "dist/v3.3.0-qt/UAV_Browser.exe",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "browser",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "browser",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "browser",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "browser",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "browser",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        }
+      ]
+    },
+    {
+      "artifact": "dist/v3.3.0-qt/UAV_Watcher.exe",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        }
+      ]
+    },
+    {
+      "artifact": "dist/v3.3.0-qt/UAV_Watcher_portable/UAV_Watcher.exe",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true,
+          "workspace": "watcher",
+          "graphics_api": "GraphicsApi.Direct3D11",
+          "errors": []
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "artifact": "dist/v3.3.0-qt/UAV_Browser.exe",
+      "qml_matches": 15
+    },
+    {
+      "artifact": "dist/v3.3.0-qt/UAV_Watcher.exe",
+      "qml_matches": 15
+    },
+    {
+      "artifact": "dist/v3.3.0-qt/UAV_Watcher_portable",
+      "qml_matches": 15
+    }
+  ],
+  "pe_versions": [
+    {
+      "path": "dist/v3.3.0-qt/UAV_Browser.exe",
+      "file_version": "3.3.0.0",
+      "product_version": "3.3.0.0"
+    },
+    {
+      "path": "dist/v3.3.0-qt/UAV_Watcher.exe",
+      "file_version": "3.3.0.0",
+      "product_version": "3.3.0.0"
+    },
+    {
+      "path": "dist/v3.3.0-qt/UAV_Watcher_portable/UAV_Watcher.exe",
+      "file_version": "3.3.0.0",
+      "product_version": "3.3.0.0"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "dist/v3.3.0-qt/UAV_Browser.exe",
+      "bytes": 149061893,
+      "sha256": "b2c8debf8956c4ec47f0f92fb4b78cf6e985aad1993703d9d51cbd106a98885e"
+    },
+    {
+      "path": "dist/v3.3.0-qt/UAV_Watcher.exe",
+      "bytes": 149060767,
+      "sha256": "1dc7b8efd14db010bb100749d47a18ceb56c948bdf87ad0439b79f6b0f90d563"
+    },
+    {
+      "path": "dist/v3.3.0-qt/UAV_Watcher_portable.zip",
+      "bytes": 149976716,
+      "sha256": "7502e6e0e90f4c494dffe427389d6d8aa3a8a8b9582387f8186a2c946d9f8630"
+    },
+    {
+      "path": "dist/v3.3.0-qt/UAV_Watcher_portable/UAV_Watcher.exe",
+      "bytes": 8681391,
+      "sha256": "9b57d40d965d1e45fb195cce31aeb0f906a298b3790e70eec2d3045973398ecb"
+    }
+  ],
+  "portable_zip": {
+    "crc_valid": true,
+    "entries": 2089
+  },
+  "wheel": {
+    "path": "build/v330-wheel/uav_downloader-3.3.0-py3-none-any.whl",
+    "sha256": "391332102916badf3b597e5885bc8f633f5fc037b3b40d794de434937ef597c3",
+    "version": "3.3.0",
+    "extras": [
+      "dev",
+      "qt"
+    ],
+    "qml_matches": 15,
+    "entry_points_valid": true
+  },
+  "nas_native_runtime": {
+    "passed": true,
+    "checks": [
+      "actual-cli-help",
+      "ffmpeg-and-socks-runtime-dependencies",
+      "actual-web-entrypoint-root-assets-auth-host-origin",
+      "halted-offline-queue-add-cancel-retry-and-atomic-persistence",
+      "actual-web-process-restart-and-clear-finished"
+    ],
+    "external_downloads": 0
+  },
+  "baseline_probe": {
+    "schema": 1,
+    "audit_date": "2026-10-21",
+    "run_time_utc": "2026-10-22T15:49:46.847884+00:00",
+    "source_commit": "a28761b228e5b88b5cc5a9a9fbddcbb8b044b855",
+    "python": "3.12.10",
+    "scope": "offline baseline diagnostics, not repaired-behavior acceptance",
+    "network": "fake responses only; no live requests",
+    "data": "temporary synthetic media and application state only",
+    "probes": [
+      {
+        "id": "E01",
+        "issues": [
+          "UAV-005"
+        ],
+        "name": "limiter_wait",
+        "observed": {
+          "blocked_after_unlimited": true,
+          "recovered_after_positive_limit": true
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E02",
+        "issues": [
+          "UAV-004"
+        ],
+        "name": "resource_identity",
+        "observed": {
+          "cache_same": true,
+          "segment_same": true,
+          "output_same": true
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E03",
+        "issues": [
+          "UAV-007"
+        ],
+        "name": "zero_cache",
+        "observed": {
+          "pending": 0,
+          "download_started": false
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E04",
+        "issues": [
+          "UAV-008"
+        ],
+        "name": "late_segment",
+        "observed": {
+          "published_after_cancel": true,
+          "worker_result": [
+            true
+          ]
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E05",
+        "issues": [
+          "UAV-010"
+        ],
+        "name": "restored_state",
+        "observed": {
+          "warning_before": "synthetic subtitle failure",
+          "warning_after": "synthetic subtitle failure",
+          "action_before": "retry",
+          "action_after": "retry",
+          "model_state_after": "未完成",
+          "model_action_after": "retry"
+        },
+        "baseline_anomaly_observed": false
+      },
+      {
+        "id": "E06",
+        "issues": [
+          "UAV-018"
+        ],
+        "name": "independent_writers",
+        "observed": {
+          "expected_records": 2,
+          "retained_records": 1,
+          "method": "two independent in-process managers; not a two-GUI integration test"
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E07",
+        "issues": [
+          "UAV-017"
+        ],
+        "name": "existing_output",
+        "observed": {
+          "download_reported_success": true,
+          "actual_bytes": 0
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E08",
+        "issues": [
+          "UAV-020"
+        ],
+        "name": "watcher_temporary_failure",
+        "observed": {
+          "saved_as_seen": true,
+          "skipped": true,
+          "reason": null
+        },
+        "baseline_anomaly_observed": true
+      },
+      {
+        "id": "E09",
+        "issues": [
+          "UAV-019"
+        ],
+        "name": "queue_capacity",
+        "observed": {
+          "unfinished_created": 5001,
+          "unfinished_saved": 5001,
+          "unfinished_restored": 5000
+        },
+        "baseline_anomaly_observed": true
+      }
+    ],
+    "diagnostic_errors": 0,
+    "observed_baseline_anomalies": 8
+  },
+  "probe_note": "audit_date and source_commit are legacy script fields; see run_time_utc and tested source manifest for the actual integrated code; anomalies are diagnostic findings, not passing repaired-behavior tests",
+  "limits": [
+    "No remote push, release or remote CI",
+    "Docker unavailable; amd64/arm64 containers unverified",
+    "No real supported-site/media download or subtitle-quality acceptance",
+    "UAV-001 original-machine drag/resize/multi-monitor/DPI physical display acceptance pending",
+    "UAV-002/010/023/025 partially improved; 21 original issues remain open or in progress"
+  ],
+  "source_manifest": [
+    {
+      "path": ".github/workflows/docker-publish.yml",
+      "sha256": "a1dc5b341c1b410cc7536046b0add5062619b1181f7822c22bc743dbb6b64d19",
+      "utf8_lf_sha256": "1c2c5309a9a2ac7e9a3cb6e510b89cb46b008f992a229118a60df6703ab60e56"
+    },
+    {
+      "path": ".github/workflows/windows-build.yml",
+      "sha256": "e503421b6e26083eac37384758d196cf72f2ea8497de02ba2e4f932a0408bbcc",
+      "utf8_lf_sha256": "6bee3847a48132b5883ae1c54ff81f0b14be26765f72e1d7e4e2e6b4ac80ebff"
+    },
+    {
+      "path": "docker-compose.yml",
+      "sha256": "d91bec6d21acbca34816fcc2d1fb7cf08ef50922feba8a129d01db2dfab03ae2",
+      "utf8_lf_sha256": "7fa6bd62584f5d6b61832f8ac8cda1932415e5f820a6b1b0fd796c7efda72b95"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "8a6ff62417bfe540352a25f1f624221ee9ab1a0fc3d2fe7c8815a9cbff364213",
+      "utf8_lf_sha256": "a6128ce04d013f6a6ad0c602dd6ee7abd4d82caf9185eb5a6a664dd4a8900dfc"
+    },
+    {
+      "path": "packaging/windows/gen_version.py",
+      "sha256": "a047126bfc7448beb545040cbfdb691aa4f8ee3517f43f36708ad665921813cd",
+      "utf8_lf_sha256": "4f73f4f48b069d8a31d6c8731e836029098720f1cd34e83e96fd73b02189394b"
+    },
+    {
+      "path": "packaging/windows/hooks/hook-PySide6.QtGui.py",
+      "sha256": "2f784f8b4d2bce464d3ea5b578f7d76c71bc576b148107dea30eaa25bd70c04f",
+      "utf8_lf_sha256": "2f784f8b4d2bce464d3ea5b578f7d76c71bc576b148107dea30eaa25bd70c04f"
+    },
+    {
+      "path": "packaging/windows/hooks/hook-PySide6.QtQml.py",
+      "sha256": "b85f9000fc1550fcf8b1cdc458242b929e9c34004b017a2a8a3321137675cad2",
+      "utf8_lf_sha256": "b85f9000fc1550fcf8b1cdc458242b929e9c34004b017a2a8a3321137675cad2"
+    },
+    {
+      "path": "packaging/windows/qt_runtime.py",
+      "sha256": "2b6b70e828795f8674e1ef5c9ac510bfdca6be7cfb0fc6dd5d968b1885e55a69",
+      "utf8_lf_sha256": "aaa59e77d310911d65b6b1dcd440013a94817eb67652b3590cb23009c3bb04d0"
+    },
+    {
+      "path": "packaging/windows/UAV_Browser.spec",
+      "sha256": "cd3854918040e8c12d8de32db38d40cb76933d23fdc886f5ebe8ce175d4b2f84",
+      "utf8_lf_sha256": "7d8e7cd9fbd0c3343d35552e92bef9b013e046f4f54abbd369aed6482ca2d0cf"
+    },
+    {
+      "path": "packaging/windows/UAV_Browser.version",
+      "sha256": "b44c5dd2b5085d79fbcff21b5bf9ac2c8383a66b4da26d0b4437863b707611ad",
+      "utf8_lf_sha256": "2f66cb58fa6331505a907d8b28787da836ecc8d1603fdcf0262a5a1e12d856ee"
+    },
+    {
+      "path": "packaging/windows/UAV_Qt_Preview.spec",
+      "sha256": "7f1dbe09e209c870694da75878b5697a825b6dd113f326c7736541811fd89fef",
+      "utf8_lf_sha256": "abf44783cba1647badf466edcf5693a70ce51c82d1b6748596c0d678397d636e"
+    },
+    {
+      "path": "packaging/windows/UAV_Watcher.spec",
+      "sha256": "d503e40dd492463343e44f987ceedbd9fd12eab88e049ac6c1348b95d8eb05f2",
+      "utf8_lf_sha256": "16cdbf60647c6d7f2b2ce7f7be5db571366b470fb87657c7edc809c33a13eebd"
+    },
+    {
+      "path": "packaging/windows/UAV_Watcher.version",
+      "sha256": "0c3d8dd17678ea09f5186fe149116a6ead0739f5b53fed11034bc34e9b32b814",
+      "utf8_lf_sha256": "029a879441e0d2bc4393a7db398c60afde2e5c3c9dd9678a07a7a4f8209fc71a"
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "fb71211adc11f12359f5c68252aaa255a5e967c1e576ef78808f75362a6e8d1e",
+      "utf8_lf_sha256": "5676f5940ae69db0e1a3ece68c52f291e1f7bd13b95410262e4d732f0adad079"
+    },
+    {
+      "path": "requirements-docker.txt",
+      "sha256": "7f67cd0f8a356761ed2b56cb6c021532dfdff8b5d68c65593fd15706f2145526",
+      "utf8_lf_sha256": "3420e5305c7fde74fd4f96004755050bd3d0fa0713231ef4441e294dc71f2696"
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "40ddda3ef1e963f8116e5e27555ac459ce5402cb2883433d9eea7bf134deb1e4",
+      "utf8_lf_sha256": "7c39b082ce8b5727368a2bf902db46781ac5b0a1a6c76cc92c3d35d33bf0019f"
+    },
+    {
+      "path": "scripts/docker_runtime_smoke.py",
+      "sha256": "9eecb53c53b262cd958b143476f2a7ab342c553f70c1f55a72f9788224777971",
+      "utf8_lf_sha256": "1a20aa23f01fde3860d3b5babae76c3a54a891f04ba3e08b06e8bb0612e3962c"
+    },
+    {
+      "path": "src/uav_downloader/__init__.py",
+      "sha256": "636f49c28b086ce3fedaf8b4417ae82b86d27b32c5c1b276547840f5dcce695b",
+      "utf8_lf_sha256": "0c6c24a3b3a319bf03187c79f981d91d3a54112bdef5401445efb83e23109112"
+    },
+    {
+      "path": "src/uav_downloader/apps/__init__.py",
+      "sha256": "86ff2998813ba8698975c9d7bf7cbc8742f37c4a59b4bfd7906859dbc7d13947",
+      "utf8_lf_sha256": "6429a3f9b0bc1f9e2bdb6ffa0d8553c354a51ce6f2b8f976ee9c94f739f18a06"
+    },
+    {
+      "path": "src/uav_downloader/apps/browse.py",
+      "sha256": "aa571c3b8fedd6f1a8ae053093a02009bbbc7da0f27670de47de9e65b39d3a16",
+      "utf8_lf_sha256": "193a07e10371db0557f6f80d6b85c0fab71c2179ea42e6a3069dd23073752b3c"
+    },
+    {
+      "path": "src/uav_downloader/apps/downloads.py",
+      "sha256": "d7c4a67c7caad49183b70325c89d453cc5414318f74cb02ca2ee0aa19ed0cdb9",
+      "utf8_lf_sha256": "34baf8237f60ce650e088a64bbdab897abd01c3c929ac25bf2ac85f65345a7c2"
+    },
+    {
+      "path": "src/uav_downloader/apps/qt_tasks.py",
+      "sha256": "c059981ed1d17ab3aa0a23486562c42a415af664e7ebeb2de1de02c7514e372e",
+      "utf8_lf_sha256": "429797ca2f2f2ac8fd8360d252523fbe8dd42dfed61638b31423049998ac256b"
+    },
+    {
+      "path": "src/uav_downloader/apps/watch.py",
+      "sha256": "bbee3d10d62a8f2619c2a56cf41f3a9bc8d70cd2597c2b7ef1670ce420a97d88",
+      "utf8_lf_sha256": "432ccb1e3f85b014c50c540ef66b548dbef5bf69ea9546518e5b03ddad5a0407"
+    },
+    {
+      "path": "src/uav_downloader/apps/watch_categories.py",
+      "sha256": "cf37e29c4004f6d5692dc9c35c4faa2aa0d85000cde1a6dde04d47e4a431c47b",
+      "utf8_lf_sha256": "65f60de2e88dac9aa5797af0b9cb113c1a2fa608f67c73b95e99067f2dc75b76"
+    },
+    {
+      "path": "src/uav_downloader/cli/__init__.py",
+      "sha256": "f7a55480bb3d290b3f00fef2bf4623258c7e421a8b4529a2ec18d7ec14568b04",
+      "utf8_lf_sha256": "6b3ca07563f59ac62e6b66bd29ae8d89472a3a3dbe5b1faa8dc88600d9c3cf66"
+    },
+    {
+      "path": "src/uav_downloader/cli/args.py",
+      "sha256": "d6c4053afb979be59da75b49815ad4bf4d2df0e2b6f3697a90e7552ea71c4e27",
+      "utf8_lf_sha256": "fcdedd160b3ef3ac9d87d78b3c8de0c1108c866e992e726874d15294e5d9b1fb"
+    },
+    {
+      "path": "src/uav_downloader/cli/headless.py",
+      "sha256": "944a1db84cc0b779b98182668206373c3c9d53a7844321a9922e5b6f78ce6fb1",
+      "utf8_lf_sha256": "ceda9231e777322d284413d5bc7832b17da2c55c699bfea6c23ce0616895adf4"
+    },
+    {
+      "path": "src/uav_downloader/cli/main.py",
+      "sha256": "8e89a9fe959dd2c9a9cae4089ca07e82c800e5e09a184bd981b4bc2678ab9382",
+      "utf8_lf_sha256": "7baf8b45a630713e4efb42c99d7b588ca9e7ab9a69f0cda886149743d8be6ab9"
+    },
+    {
+      "path": "src/uav_downloader/core/__init__.py",
+      "sha256": "a81c04035ba6c3fd59b157838e29bae9ab07a40bdd7debe32986a5fa1c359324",
+      "utf8_lf_sha256": "fce92e852cae0fb2d802fcd0cbba0ac6d6d4305dcca44085dbe65d8d353f4b5a"
+    },
+    {
+      "path": "src/uav_downloader/core/bootstrap.py",
+      "sha256": "9024e7bd46325e53a5bbefca0cdc1e0822aa1faef0464679c8a14a047e476c6b",
+      "utf8_lf_sha256": "9af51b7b439bc5d18b1d27ba1b1d14e2a85c3cffc254440917c580d42251d13c"
+    },
+    {
+      "path": "src/uav_downloader/core/browse_service.py",
+      "sha256": "fa0d03252316eff8aa53f80bd0ef95a9d09f40265355450bbbdc628119e2535c",
+      "utf8_lf_sha256": "fa0d03252316eff8aa53f80bd0ef95a9d09f40265355450bbbdc628119e2535c"
+    },
+    {
+      "path": "src/uav_downloader/core/config.py",
+      "sha256": "2bfbacc0d4d2e5c5e9e41f4e52e3dc3bffd7a02a33f580d8db4c74f13afb77c4",
+      "utf8_lf_sha256": "21eb16369b7c3480156247ec3acc34d7272528abb39a5ab3a0212f45994d17bc"
+    },
+    {
+      "path": "src/uav_downloader/core/console.py",
+      "sha256": "e65e43f0e3ff895b122fbef0f65ad2a8fa27cb932066c7a91150fdeaf0b9504c",
+      "utf8_lf_sha256": "e65e43f0e3ff895b122fbef0f65ad2a8fa27cb932066c7a91150fdeaf0b9504c"
+    },
+    {
+      "path": "src/uav_downloader/core/crashlog.py",
+      "sha256": "844d38802b3f267613d78fcae8fa0dcb4d6c9ff44ca7a65a2a058c2afaacbb68",
+      "utf8_lf_sha256": "2d6ce3f5dc866ed0119e55954d75042e7647f9db92665932af62090f810a5ea9"
+    },
+    {
+      "path": "src/uav_downloader/core/futures.py",
+      "sha256": "56c203559bbb56992a87c211b62702f1ea75d1234535f69d14c2e5c36b243379",
+      "utf8_lf_sha256": "56c203559bbb56992a87c211b62702f1ea75d1234535f69d14c2e5c36b243379"
+    },
+    {
+      "path": "src/uav_downloader/core/latest_job.py",
+      "sha256": "e9b34d13e2ab4e554ad50014bd92ded7385bfe68db47f09c243b95cabbfe7fb3",
+      "utf8_lf_sha256": "e9b34d13e2ab4e554ad50014bd92ded7385bfe68db47f09c243b95cabbfe7fb3"
+    },
+    {
+      "path": "src/uav_downloader/core/listing_pool.py",
+      "sha256": "09027c2346af21e6aee87627f20b9eecbe0619d2fb173710e2022798813208ae",
+      "utf8_lf_sha256": "09027c2346af21e6aee87627f20b9eecbe0619d2fb173710e2022798813208ae"
+    },
+    {
+      "path": "src/uav_downloader/core/paths.py",
+      "sha256": "d3a1e3ec91b8a067787b3245806315d816246c896630188f0c286f6d35249cb4",
+      "utf8_lf_sha256": "be72c3e2dc6a6b0e39a05124f84863bc39d1d7ed1daeac2d2162218feb633c65"
+    },
+    {
+      "path": "src/uav_downloader/core/preferences.py",
+      "sha256": "76d2af82ed28a87a21d56e41e16c0eb60a7e7d8045ef287814b0b4421dcecf9f",
+      "utf8_lf_sha256": "7c2e701452d39d44428682fdd382ebec3dafb78036054cb36d3de6b3dd694a49"
+    },
+    {
+      "path": "src/uav_downloader/core/queue_store.py",
+      "sha256": "7068d25177b5f0dba69d5b87ed9fd7c3114fd9cca2415f8772d8d98da0fc1337",
+      "utf8_lf_sha256": "7068d25177b5f0dba69d5b87ed9fd7c3114fd9cca2415f8772d8d98da0fc1337"
+    },
+    {
+      "path": "src/uav_downloader/core/ssl.py",
+      "sha256": "e7c5a4fd562ec5f4fc9dac058366ccb36b09606101139da57a9228b5a5310336",
+      "utf8_lf_sha256": "b25e5f1fda710d9cbd18b857b241321fea7dcd6a03aba8998b1038e7afa2b4cd"
+    },
+    {
+      "path": "src/uav_downloader/core/storage.py",
+      "sha256": "910165dd058311742ccc8382d2614fa27fc37ea89a869f02d7f6f00df9103801",
+      "utf8_lf_sha256": "371fe2ce78043b8e135404ca623579f1dd3905245950dfc5fc383001ec3cb4b6"
+    },
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "sha256": "1e3e3262642bbcf0230d00ef88db9dadeacea34f6d272884e1edcf4b34c78bfd",
+      "utf8_lf_sha256": "9b77134f1e96e03825e6f6b361fd64f5d6ff9dedfedacfed8bd98dd5ecfbc6b0"
+    },
+    {
+      "path": "src/uav_downloader/core/task_service.py",
+      "sha256": "f7f17b58d017bc74390ae6035b1b670d565acb7254f0b92578650198c01974c4",
+      "utf8_lf_sha256": "011b8528f957a0536ac1b8501ca5f7b13fc6cf37e8dd432907ce50409f9db2aa"
+    },
+    {
+      "path": "src/uav_downloader/core/thumbnails.py",
+      "sha256": "8115cc630f7e57db3db79fc1d812903a539a0438b4210aa986b4d53345a87fbd",
+      "utf8_lf_sha256": "2b22d65ebfb5cdd5555168f4f7f225df9ff4d22438e03a2428deb296908285a8"
+    },
+    {
+      "path": "src/uav_downloader/core/translation_presets.py",
+      "sha256": "87576d894aa48c0827bbac21042e068616ed54c8f6607cfdec8bc57caf7727fb",
+      "utf8_lf_sha256": "87576d894aa48c0827bbac21042e068616ed54c8f6607cfdec8bc57caf7727fb"
+    },
+    {
+      "path": "src/uav_downloader/core/update_service.py",
+      "sha256": "41adb9747a096d69f1565d74fd6b8caa9f6416b80fcf2f3078822a068637cf9f",
+      "utf8_lf_sha256": "41adb9747a096d69f1565d74fd6b8caa9f6416b80fcf2f3078822a068637cf9f"
+    },
+    {
+      "path": "src/uav_downloader/core/updater.py",
+      "sha256": "3fee3596e8dc017547cb98cb9a1cbf657759d4b8c6ced04196979f718d118289",
+      "utf8_lf_sha256": "c6c3a7f47e6d021ebe223cfe90483f020f136c25a1206c21b83ea9aa91ad2620"
+    },
+    {
+      "path": "src/uav_downloader/core/url_import.py",
+      "sha256": "864a0fda69246d54addfd9dbc837dc2bbda48ebbca8923f7814c35895322f485",
+      "utf8_lf_sha256": "864a0fda69246d54addfd9dbc837dc2bbda48ebbca8923f7814c35895322f485"
+    },
+    {
+      "path": "src/uav_downloader/core/video_identity.py",
+      "sha256": "9a85e0a5cd22486a7d08c943082eb852e3f182fbbdec795e44972678e3236a0b",
+      "utf8_lf_sha256": "49eab0f292073f7927066f60537cb5864873936f2214200e7711e2d711ef5a40"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher.py",
+      "sha256": "bbbaa5051ab0f7de420ab61fd97698fcb8906d0516f5e7562296f8672b0bec42",
+      "utf8_lf_sha256": "4a269886499dc12217e7df9e9a1afeff43755343e1c73c6148aed3141fb32584"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher_dates.py",
+      "sha256": "bdda0eebbdd68130744f20cee79b82f326ed7afe9568f2e03d0f3af8f1d38597",
+      "utf8_lf_sha256": "bdda0eebbdd68130744f20cee79b82f326ed7afe9568f2e03d0f3af8f1d38597"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher_service.py",
+      "sha256": "0cf4cd5319392507b35ba89e001b52aa4e571cba22ed226f6a2ec25c96fd6399",
+      "utf8_lf_sha256": "b67cea359b0de14997806c1fdada9295c5bb1547f9ea0e4d653c9ff9dfa1d634"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher_store.py",
+      "sha256": "e40424c847c103b7c3da19c4725fee1afec45f6e2d96b88a750bb3798c70eea6",
+      "utf8_lf_sha256": "e40424c847c103b7c3da19c4725fee1afec45f6e2d96b88a750bb3798c70eea6"
+    },
+    {
+      "path": "src/uav_downloader/entrypoints/__init__.py",
+      "sha256": "c0e7facd33ee42d6645d0de0e97cbb85dde5e63d9e2ae99d0d56cddb5974420d",
+      "utf8_lf_sha256": "42fd62e55d397fe3b94f3d4ed4f155745fcc072b49e074b76d3f8da14f9f8535"
+    },
+    {
+      "path": "src/uav_downloader/entrypoints/browse.py",
+      "sha256": "374b50c9b82e1fd20a0fe258b329479726374450b7cae0e02d766b7327dccc08",
+      "utf8_lf_sha256": "e5bb6cf093535d7f1b8aa4e0a3770a894101d2f31bb1860527128ebe30b31a36"
+    },
+    {
+      "path": "src/uav_downloader/entrypoints/qt_preview.py",
+      "sha256": "feeacab01495e5657a70ed26ebfdf4bb0feecf03aa3b4c1f4880b815aa95f29f",
+      "utf8_lf_sha256": "feeacab01495e5657a70ed26ebfdf4bb0feecf03aa3b4c1f4880b815aa95f29f"
+    },
+    {
+      "path": "src/uav_downloader/entrypoints/watch.py",
+      "sha256": "89fecce374d0a534adfbc8de7f4f8cf48fce3f261d3c98b93439714808c26eac",
+      "utf8_lf_sha256": "b5f5375ddb6b3e3291612e229aeac7f8314f4f99c1d8a4beeea039d0f5e69b18"
+    },
+    {
+      "path": "src/uav_downloader/i18n/__init__.py",
+      "sha256": "e275f52e9092324f6aa3d90bf48771241c3d4cfcd0510609dd255212f3577d71",
+      "utf8_lf_sha256": "248fce17d48920622b39df21a9bddea06a7a1658aa617f3c2aca2f62c11eecce"
+    },
+    {
+      "path": "src/uav_downloader/i18n/locales.py",
+      "sha256": "4217fcbbe52d01303da50d60b7d8292ae905bb3c0205bfd7ca8053c8b904e1ae",
+      "utf8_lf_sha256": "ad2d1b2297fdd0e87aada9ff3a2140d9236cae9c7bbdac1913e6a320a4ca7d3e"
+    },
+    {
+      "path": "src/uav_downloader/i18n/qt_strings.py",
+      "sha256": "367bf5270a0df5c433f13f3ebbe880a023328b2c8a12d7c44141c062c3081208",
+      "utf8_lf_sha256": "bbd8d47b1c6ef46bb3cffc5bde8e15b050088f90187e559ad9483b87d9587b37"
+    },
+    {
+      "path": "src/uav_downloader/i18n/sites.py",
+      "sha256": "30e4330d0cf591160a414902ade45c06101f4ed4f9223be4551aa4e755097d35",
+      "utf8_lf_sha256": "447b9e2042d9137fdfbb6c54d8b88531ab6b44a21360dfe4992fc67dadcc7bda"
+    },
+    {
+      "path": "src/uav_downloader/legacy/__init__.py",
+      "sha256": "777652bf83d71fe6b85f465961fc7a1719eb640e5f99a76921c3986c8a4cfd48",
+      "utf8_lf_sha256": "54078384114bfa4b267c4b3ff7b8b4f0b0df33e418a2358e522109e5ef51f117"
+    },
+    {
+      "path": "src/uav_downloader/legacy/browser.py",
+      "sha256": "11607054f490a5a55e2e1f5eaa18ea42a2c901d5c31fdcfa08f96ed1651a6df8",
+      "utf8_lf_sha256": "32e2aea5bb455b3d3967647ae96db771b90551cce8c31b7f3f63c8f842f33bb5"
+    },
+    {
+      "path": "src/uav_downloader/legacy/gui.py",
+      "sha256": "16ab7b5cd3b8eed3f6bcc49652b66de990f40c6f25a9273fe66447ca5732f917",
+      "utf8_lf_sha256": "62266d6879710f372cfd16f0a5e282f45b722a1a917aaa368182c8a0ce3a3533"
+    },
+    {
+      "path": "src/uav_downloader/legacy/widgets.py",
+      "sha256": "c839af57bd6e08a066a9c41dea767f08ea441d1885a0d643ea7f611e6bf8fbb7",
+      "utf8_lf_sha256": "c55a2e776aba551f640f8637fab07e6b14a05de45e3504f7bcb163648822785b"
+    },
+    {
+      "path": "src/uav_downloader/metadata.py",
+      "sha256": "08a941ea73c04f77fac3eb3bab4ea054c4e83f38facf9fde3b674ec5a1d0c9ad",
+      "utf8_lf_sha256": "20b952d4fe99a1f62b57644c631c6489dceb355b0bda6b277551b74c0672eeea"
+    },
+    {
+      "path": "src/uav_downloader/sites/__init__.py",
+      "sha256": "b73a94f2aeb71eec1c2893d55b254490bd019ad570bbb0c95f901d4336b78106",
+      "utf8_lf_sha256": "2acf9562ca9d66f3b236d518c94def007e2ffddf2cc8e414e9ce17ddee16a549"
+    },
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "sha256": "85228a9c2e20ea444e5917f4480c8f5242cc2ad320fdb8cfd9b8edbb2f34a1ef",
+      "utf8_lf_sha256": "324e6f46b632508453b426b4f670d721ac527311bc56825261b2c1182432c105"
+    },
+    {
+      "path": "src/uav_downloader/sites/hanime1.py",
+      "sha256": "23222f102202aa4b6d553bd3c935fb2d17d7cee95c2cbe0cad73fb48caba997a",
+      "utf8_lf_sha256": "8b5b4f299e2744b0514574ba19e7bc3ea503c4c8c49ebf9da4b8d9070ad24516"
+    },
+    {
+      "path": "src/uav_downloader/sites/jabletv.py",
+      "sha256": "fd3c10959b6b13832a46a423403fc7648b19789724e6f4ca265247d1b420a466",
+      "utf8_lf_sha256": "06d4400ae99724dccadf180bc17d3fe7c2dd195faa2c2634bafd35ed57bab6a6"
+    },
+    {
+      "path": "src/uav_downloader/sites/legacy/__init__.py",
+      "sha256": "5aebff645a8b6101ae24380a58ea8a72e6c191fb6b281b6c348a9f2e4598aded",
+      "utf8_lf_sha256": "eede3de9eb1447192c6a498ee0fb2c65c6e56a646d739abdd8b972d4e95bfcf0"
+    },
+    {
+      "path": "src/uav_downloader/sites/legacy/sites_91porn.py",
+      "sha256": "41a175f88b59c9ece4d4cf423b96caa2510410e78573e51c622321a1ed406412",
+      "utf8_lf_sha256": "fb8a6f57fa250bf16073088d4af710a908235189a1c41f63cd8453265ccec684"
+    },
+    {
+      "path": "src/uav_downloader/sites/legacy/sites_javdb.py",
+      "sha256": "26df5be557121702097bfbf60798490437f353683b54d3fb5a8f0370b23e409d",
+      "utf8_lf_sha256": "879cb46916603e6edaa94dbd9e533cfab55d5548a94711611cc344de7bf88a3c"
+    },
+    {
+      "path": "src/uav_downloader/sites/missav.py",
+      "sha256": "a72b7b0343ee97723c0bd3a582c10f00f015019dbc1abebcc55ba8adff089131",
+      "utf8_lf_sha256": "bef8b628ac1debc25991e53aa332275221266cc59fc56869f9522b45f436356e"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "sha256": "e23464ce6c0594ed10a97f8737b49130243c4accee9e72e1eba1145c6494e121",
+      "utf8_lf_sha256": "18b383b2d610af7e05be411cb29b04f74ee451ca6bfaf9af1f76b8bdb38c2ff9"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/__init__.py",
+      "sha256": "9636a7a37801341661a9d91b8a00146888854ffd2db98ef068bac451a3739d90",
+      "utf8_lf_sha256": "07d5790156350d4278ea0d1601505649985f70e159083f2c66c1f0b15542fddd"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/domain.py",
+      "sha256": "1fd28ce3e89040ac5d7c20401f8b13d0c170dd75f2589ece2f39c3404f591858",
+      "utf8_lf_sha256": "9eda1ab96b41f07bf4167c4b5721e92812b4d44cbaeb66e8294d3eeb0ed4958e"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/engine.py",
+      "sha256": "34d788d171ece889a97a9f5eee20256f1e33cd9d9e357cbe5827e6db1e194ae6",
+      "utf8_lf_sha256": "f44a0d14333330081b529b94b1f03bee76df686fab408872736f8e5fe3570641"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/errors.py",
+      "sha256": "8d9ba21c726d9fe3f8ec11999070ccba255f6cedab4e231ad3bde54af4df04e6",
+      "utf8_lf_sha256": "8d9ba21c726d9fe3f8ec11999070ccba255f6cedab4e231ad3bde54af4df04e6"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/llm.py",
+      "sha256": "b85dfb1cf8703816924ad61697d373a2777eea2800ab965f97e6296458201394",
+      "utf8_lf_sha256": "ea3e945811c5065f1de5bd297839000aa0a74e6d504102050fdb3c22e80acd17"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/settings.py",
+      "sha256": "18e0bc92837ab5a69883113c18f29b99f1f83a764155d4285bd902b48cfe0cad",
+      "utf8_lf_sha256": "021f2d7fd24fcaf32e42185d70bbc5f60b14115997ae85dc7cd14b2063047f62"
+    },
+    {
+      "path": "src/uav_downloader/ui/__init__.py",
+      "sha256": "9985243b56ca164b7b8c3b293128fdd0001ddf2fd7c9649f4fdf55a1387e69e2",
+      "utf8_lf_sha256": "21e78b0de5b1c2c9195a1ae2bf295e259fb30264975097fd9dee0b589d1569f9"
+    },
+    {
+      "path": "src/uav_downloader/ui/preview.py",
+      "sha256": "7e6fbb513cba3bfd390540621f5bad8a79c1ec8c309666fc7e725feb83808edd",
+      "utf8_lf_sha256": "8e3b1052f83b79b84004d4fbbe4bea507bcefdadededc1c69e5885d79d8a5eeb"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/__init__.py",
+      "sha256": "98602df3b6497c6e0d0de0736d45d73aa6450153f51c971b4fb061ddf223b2f2",
+      "utf8_lf_sha256": "98602df3b6497c6e0d0de0736d45d73aa6450153f51c971b4fb061ddf223b2f2"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/ActionButton.qml",
+      "sha256": "08cbcb55c0640f494a8bc017da0941a460313fd1b879c7899d29609860868e0b",
+      "utf8_lf_sha256": "2e8742ea6a768cfc5ffc67477ecd63cbc8804926f386f4da1857e24d33eeb402"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/browse_controller.py",
+      "sha256": "5ef52298ddcc4fd8ca614f0029c3801f13e6b5f651f5ca2fc66d4bd400b1a758",
+      "utf8_lf_sha256": "da27eaa7707da5a975f1bdf1a937b7f59fda5eb8e5da843737aa76cbbcd9ecba"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/BrowsePane.qml",
+      "sha256": "b2ee1c0cd4a11b3fb36c5bcc39dda5cd23216cfcce925e744a272493452b355a",
+      "utf8_lf_sha256": "70e36b2b2c4561de1c7025f496f15e5d583750fb08766888d28230f59a82aee9"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/CalendarDialog.qml",
+      "sha256": "89e8e33c50060aa26497b52e0886e8bafe8af95fc1e4cb1ddeeddbc2784637c1",
+      "utf8_lf_sha256": "89e8e33c50060aa26497b52e0886e8bafe8af95fc1e4cb1ddeeddbc2784637c1"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/choice_model.py",
+      "sha256": "19c059912bba561d7e85d42e27779a786e6f283ca6fca4190b8170a4360a34a6",
+      "utf8_lf_sha256": "19c059912bba561d7e85d42e27779a786e6f283ca6fca4190b8170a4360a34a6"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/ChoiceBox.qml",
+      "sha256": "9e172745350daedd559b33b59758a5d8c3718d52aa2d9501615382758f3c0ae8",
+      "utf8_lf_sha256": "3da83893207bf9a83da2fc6e6057799e521938908e7bfeb3017e0ff5180252ad"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/DestinationBar.qml",
+      "sha256": "bb04a714ba1b351186a975db5c189608c06feedf140e3266aea7956ac897aad8",
+      "utf8_lf_sha256": "181f71f1ac9f070698906aa0baea620e0c9a33873b379e19949459358d1c9e48"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/HanimeFilters.qml",
+      "sha256": "5d381e50df0a28b44d1bc70388800ec5d8e68721c8fc7de658538ae8225c0f76",
+      "utf8_lf_sha256": "5d381e50df0a28b44d1bc70388800ec5d8e68721c8fc7de658538ae8225c0f76"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/i18n_controller.py",
+      "sha256": "82169a106b7df03f80ef9f3d029b41c7cbf7cbc5a7c872e75385ec5075bc7b5f",
+      "utf8_lf_sha256": "82169a106b7df03f80ef9f3d029b41c7cbf7cbc5a7c872e75385ec5075bc7b5f"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/icons/moon.svg",
+      "sha256": "85cd1ace469db5220a31ddfe3fc9d299298e1f8baaace5e1103af60ee698abd3",
+      "utf8_lf_sha256": "aa943c3e5b5556768eaec3f886c66a4252ac39c87cefe1e169c0029fe3e3ea5d"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/icons/sun.svg",
+      "sha256": "8b2d7b4c64595d9cefec48102be11af26bfcc768274bc1691362b6b32bd4746d",
+      "utf8_lf_sha256": "cfb36fb252000889e553c212d59b92eb7a9d027fc8310f373bbeaf83cfdaa022"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/SelectionReview.qml",
+      "sha256": "66a478d9ebd0ddc4ec97592b49b4800bf97b204001ffc258f68782ad7956d52c",
+      "utf8_lf_sha256": "66a478d9ebd0ddc4ec97592b49b4800bf97b204001ffc258f68782ad7956d52c"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/SettingField.qml",
+      "sha256": "5094ac12493c9b90297088432a7858cfc4e6cf27551a1d3e12224dbcec3ae732",
+      "utf8_lf_sha256": "195579c3d3704a7c99a01fdfc404ecd3c1b9a7e775d87f582ac4a8b2de7db9a6"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/settings_controller.py",
+      "sha256": "ede1de986b6a1f2c41b826b201f706760a4b8b3d5947f06cb22f00f390ba6867",
+      "utf8_lf_sha256": "06260e0446c76f3ccea2d7acc39d2e4440728ee975afe31d9dbba1e3f666061b"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/SettingsActions.qml",
+      "sha256": "60443d8ac1128055acfd5c05a0b9e2a818083b5f6db79435f9c96baa58de67c7",
+      "utf8_lf_sha256": "46c964460f1026abfe2789051674ddbdbae6ecf7b2dac1544f6b8e685ba4a6b0"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/SettingsCard.qml",
+      "sha256": "00eee1ea68ddcb37776955cda2945575bf19782391bc506657bccb4cea3cf54c",
+      "utf8_lf_sha256": "f45f0407ffef31e5af461e658943ba80ceadf78c5983d05a00c3fea03ac3a5be"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/SettingsPane.qml",
+      "sha256": "3962d98819a7f763360a23bc57383e7a10f90ec40dfeea9d1e55f0c8803cf76d",
+      "utf8_lf_sha256": "f1ce6cca4d5979e1a554225da6a4058dd4ac986f09072a87c7dbff26c29e6638"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/task_controller.py",
+      "sha256": "9b980df9ab8180fa2103c98f319652e5e0217217d35596d4530c0ae47311992f",
+      "utf8_lf_sha256": "b275f34cfa291a11ef9d61c09ad0d07bc97a928f7ef773af9c0ce2ba5631b2b8"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/task_model.py",
+      "sha256": "22bf235c603f9630dfb540222aa9c92ab3aca96e4aa565bcb8c304beca938279",
+      "utf8_lf_sha256": "d93c795589b9f7056f98e7aa969e097c3c82b06b789137f7e2800e17bc542526"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/Tasks.qml",
+      "sha256": "e8dcce308ba538e03b13a21721c4fa95d02c5bdfb04042bcf9091c505a5d4a88",
+      "utf8_lf_sha256": "f2c1e8bbe69e21de9492db7451214623a585db77c349e7dd29f6def24afd5256"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/TaskTransfer.qml",
+      "sha256": "98f6f8c3b06011125d1ca9e31f2e77f2db13a8f7b08498d796dc8f035d1c7386",
+      "utf8_lf_sha256": "be58b80656ea332247a230e7e243767cdf5cbf175da2a93974205e87a0746d3b"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/ThemeButton.qml",
+      "sha256": "4a480e928132f7b69160a0625bbcda9b5f744641e88cf18c34734f48397d14ea",
+      "utf8_lf_sha256": "ef63e888980c8a138517a090c8635593980eba17830cf814a42fce921a99d8ad"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/update_controller.py",
+      "sha256": "2cda4b4c8945c6a2d42b25cd5507b5a1e769c7ea9671423de667a7e654294da7",
+      "utf8_lf_sha256": "2cda4b4c8945c6a2d42b25cd5507b5a1e769c7ea9671423de667a7e654294da7"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/watcher_controller.py",
+      "sha256": "e5c7e8fa712d86a793460761fe193b504fa0d9e0f7ed2f0c29d485d0cd52496e",
+      "utf8_lf_sha256": "0c2ab1f2947dc948c8f8b868b1c8dfc6bdf4bfa133f156b29143b70e3cd1ef7b"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/WatcherPane.qml",
+      "sha256": "ee8374a0b691dea328e3aabcfdf18f1184a9216789292e382461edea4d6bac94",
+      "utf8_lf_sha256": "7507025d661f989f553b5cf6fa81bb2a8afb036b4d19d105d86afbe8c2ef89c0"
+    },
+    {
+      "path": "src/uav_downloader/ui/rendering.py",
+      "sha256": "bc4194403cf2b50a95931bad0e6a84a74a7f1e351a5c87322e0faaa066bf3011",
+      "utf8_lf_sha256": "bc4194403cf2b50a95931bad0e6a84a74a7f1e351a5c87322e0faaa066bf3011"
+    },
+    {
+      "path": "src/uav_downloader/ui/scrolling.py",
+      "sha256": "d29db945650d541f24bcbee83f7cf0d44264063dfa6513a23444093591020e4c",
+      "utf8_lf_sha256": "d29db945650d541f24bcbee83f7cf0d44264063dfa6513a23444093591020e4c"
+    },
+    {
+      "path": "src/uav_downloader/ui/theme.py",
+      "sha256": "6dc6496c922d2aeae0219a701079bf82efd0a1e16694321a1c7ef7c9ba8c29f2",
+      "utf8_lf_sha256": "29f377a0831c1c6b2f41c898f73e8b72dc046f362d45548e1808d49e88059802"
+    },
+    {
+      "path": "src/uav_downloader/ui/translation_settings.py",
+      "sha256": "f0776559ff3a9872edee21e0a76cfadc8b3aa236f92192a1cc40dd11e8c1f8ad",
+      "utf8_lf_sha256": "1692fd1e896dd105c68102a14d101b0dd5e9899660ab14bcbc15a3a3854f1033"
+    },
+    {
+      "path": "src/uav_downloader/web/__init__.py",
+      "sha256": "d0fc33fbf94c26d3960262195bf0ca631661f18a386f5fc0da5b4b58b4b03266",
+      "utf8_lf_sha256": "924d1250b14d038a3e3ad7b2e4ee5bc6e4f9d238bb3fd6b6d9ab17dd87d729bd"
+    },
+    {
+      "path": "src/uav_downloader/web/__main__.py",
+      "sha256": "9d884c0941643f4df9a7fac1d06a030acfbc7afd85709a392e8f148dad348e99",
+      "utf8_lf_sha256": "cd9fec00843d41940239618970724d757bd445286712ae88d544da2211bd6076"
+    },
+    {
+      "path": "src/uav_downloader/web/queue.py",
+      "sha256": "983e928e99e889ea1f6693c28e51d4f33c968e5e2d5d30f51cbbf5d3fe5e124c",
+      "utf8_lf_sha256": "77d395d34fc4806986e8ac4138f6cd4548a7579173c7e584b824189993d8060f"
+    },
+    {
+      "path": "src/uav_downloader/web/server.py",
+      "sha256": "3e4dabacf56bb09c8190c863cec995cc00fbd65ad899fad774e44d26c2ff5ac0",
+      "utf8_lf_sha256": "2accc100a7cb7893007629459621fb801968bfb14dfd78fba7ef0888ba7ceaee"
+    },
+    {
+      "path": "src/uav_downloader/web/ui.py",
+      "sha256": "33e0ed4b5dec84e798725d533c75f770b4e0ddddd2fef794af65315da010fa55",
+      "utf8_lf_sha256": "7416d443014c4e4dfbc8e76c105b40a702f5344b401380e4b6b1ce9c4da6b8e8"
+    }
+  ],
+  "task_layout": {
+    "successful_runs": [
+      {
+        "language": "zh-Hans",
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "live preparing-to-completed change hides action without shifting geometry",
+          "retry button pointer click dispatches the correct task once"
+        ],
+        "dpr": 2.0,
+        "scenarios": 6,
+        "measured_rows": 66,
+        "errors": []
+      },
+      {
+        "language": "en",
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "1600px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1600px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "live preparing-to-completed change hides action without shifting geometry",
+          "retry button pointer click dispatches the correct task once"
+        ],
+        "dpr": 2.0,
+        "scenarios": 6,
+        "measured_rows": 66,
+        "errors": []
+      }
+    ],
+    "first_attempt": {
+      "language": "zh-Hans",
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels"
+      ],
+      "errors": [
+        "AttributeError: 'NoneType' object has no attribute 'property' (phase 2)"
+      ],
+      "final_phase": 2
+    },
+    "note": "First harness failure retained. Production code unchanged; added traceback capture only. Subsequent complete Chinese and English checks passed; the initial null-object cause is not yet identified."
+  },
+  "validation_tools": [
+    {
+      "path": "tools/manual/check_browser_workflow.py",
+      "sha256": "3718d5757517ffb0d05a76ceffac32eb4fa4104a9131b70edbfe23b44eeed0b7"
+    },
+    {
+      "path": "tools/manual/check_feature_parity.py",
+      "sha256": "d6c7a1ed4b6e6de6f7b1c6bb23318eda1afd4e8065f93ad7d97a754489152aab"
+    },
+    {
+      "path": "tools/manual/check_global_actions.py",
+      "sha256": "87ce85850649cc1f2cdbe8fbfa2b109b526a007cf8f4f96e4bb7853215aa51af"
+    },
+    {
+      "path": "tools/manual/check_qt_early_close.py",
+      "sha256": "929c2e7401c91a4823a1e76a450f34f0866f42d9a369eb26b955dc593c7e0dad"
+    },
+    {
+      "path": "tools/manual/check_qt_executable.py",
+      "sha256": "6ed9ced76437b33f5b46b0cdff97152f997d4ba7ae314b7997b0ae14ec39f4bb"
+    },
+    {
+      "path": "tools/manual/check_qt_formal.py",
+      "sha256": "334400c1257fa80f13cdbf2355aa11284e00ca99fc254a23655e21294256efee"
+    },
+    {
+      "path": "tools/manual/check_qt_rendering.py",
+      "sha256": "60b48ed6969430c6140413ea340c13f9b3599e99e86c46988a2d1f22a2ee6aa3"
+    },
+    {
+      "path": "tools/manual/check_qt_tasks.py",
+      "sha256": "34b90350aa4c409c6a63a7174f0a0a081c908df6be27410e4d7f1cb0f6127a50"
+    },
+    {
+      "path": "tools/manual/check_settings_ui.py",
+      "sha256": "93606748c086e190c0a499232d7e46ef383c284d93b12d85ba8a0fd3287f8f1f"
+    },
+    {
+      "path": "tools/manual/check_task_row_layout.py",
+      "sha256": "4ba892de54becdd95bad2dfddd999a1d6d628bc7a7cecec5c09e20c3900d57ee"
+    },
+    {
+      "path": "tools/manual/check_v314_features.py",
+      "sha256": "c209fcf546b2b68505579a4f5c2b64cb56f5eaece545800ab8c6a48568f99dd8"
+    },
+    {
+      "path": "tools/manual/check_v330_features.py",
+      "sha256": "86edbee4efb2a143642d92a7dea9f56bdc27127c8ad9e238f0cd52cd0a70f5cb"
+    },
+    {
+      "path": "tools/manual/check_window_rendering.py",
+      "sha256": "46bb76ec7477efe35363f2c3a77e38802ea435b039d6de945ffd62a6a3574893"
+    }
+  ],
+  "upstream_comparison": {
+    "cli": "headless equals v3.3.0; args retains three hidden local smoke/state options",
+    "sites": "equals v3.3.0 except local cached-HLS-byte accounting in base.py",
+    "web": "equals v3.3.0",
+    "storage": "equals v3.3.0",
+    "subtitles": "equals v3.3.0 plus existing localized API error hint helper"
+  }
+}

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workspace', choices=['browser', 'watcher'], required=True)
-    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja'], default='zh-Hans')
+    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja', 'th'], default='zh-Hans')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--include-v321', action='store_true', help='Also exercise the integrated v3.2.1 controls')
     args = parser.parse_args()

@@ -10,6 +10,7 @@ from uav_downloader.core.task_service import TaskService
 from uav_downloader.ui.qt.task_model import DownloadListModel
 from uav_downloader.i18n.locales import T
 from uav_downloader.i18n.qt_strings import translate as QT
+from uav_downloader.apps.downloads import filter_items, ACTIVE_STATES, QUEUED_STATES
 
 
 class TaskController(QObject):
@@ -24,6 +25,9 @@ class TaskController(QObject):
     selectionChanged = Signal()
     logsAppended = Signal(str)
     logsCleared = Signal()
+    workflowChanged = Signal()
+    batchCompleted = Signal(str)
+    batchAdded = Signal('QVariantList')
 
     def __init__(self, path, parent=None, service=None):
         super().__init__(parent)
@@ -40,6 +44,10 @@ class TaskController(QObject):
         self._pending = [self.service.ready]
         self._inputs = {}
         self._folders = {}
+        self._batch_futures = {}
+        self._filter = 'all'
+        self._summary = ''
+        self._batch_busy = False
         self.console = None
         self.stderr_console = None
         self._imports = dict(running=0, added=0)
@@ -61,6 +69,38 @@ class TaskController(QObject):
 
     @Property(int, notify=selectionChanged)
     def selectedCount(self): return len(self.model.selected)
+
+    @Property(str, notify=workflowChanged)
+    def summary(self): return self._summary
+
+    @Slot(str)
+    def setFilter(self, value):
+        if value in {'all', 'active', 'queued', 'failed', 'done', 'paused'}:
+            self._filter = value
+            self.poll()
+
+    @Slot('QVariantList', str, bool, 'QVariantMap')
+    def addBatch(self, videos, dest, start, options):
+        future = self._command('add_batch', videos, dest, start, options)
+        if future is not None:
+            self._batch_futures[future] = [video.get('url', '') for video in videos]
+
+    @Slot(QUrl)
+    def exportQueue(self, url):
+        if url.toLocalFile():
+            self._command('export', url.toLocalFile())
+
+    @Slot(str)
+    def copyDetails(self, url):
+        import json
+        from dataclasses import asdict
+        from PySide6.QtGui import QGuiApplication
+        row = next((row for row in self.service.manager.snapshot_items() if row.url == url), None)
+        if row:
+            values = asdict(row)
+            # Raw exception strings can contain authenticated request URLs.
+            values.pop('error', None)
+            QGuiApplication.clipboard().setText(json.dumps(values, ensure_ascii=False, indent=2))
 
     @Property(str, constant=True)
     def queuePath(self): return self._queue_path
@@ -146,7 +186,17 @@ class TaskController(QObject):
 
     @Slot(str)
     def retry(self, url):
-        self._command('retry', url)
+        item = next((row for row in self.service.manager.snapshot_items() if row.url == url), None)
+        self._command('pause' if item and item.action == 'pause' else 'resume' if item and item.action == 'resume' else 'retry', url)
+
+    @Slot()
+    def pauseAll(self): self._command('pause_all')
+
+    @Slot()
+    def completionAlert(self):
+        if os.name == 'nt':
+            import winsound
+            winsound.MessageBeep()
 
     @Slot(str)
     def remove(self, url):
@@ -210,6 +260,11 @@ class TaskController(QObject):
                 folder = self._folders.pop(future, False)
                 try:
                     result = future.result()
+                    if future in self._batch_futures:
+                        submitted_urls = self._batch_futures.pop(future)
+                        self._summary = T('queue_summary', **result)
+                        self.workflowChanged.emit()
+                        self.batchAdded.emit(submitted_urls)
                     if folder and not QDesktopServices.openUrl(QUrl.fromLocalFile(result)):
                         raise OSError(T('open_folder_failed_title'))
                     if consumed is not None:
@@ -220,6 +275,7 @@ class TaskController(QObject):
                         self._ready = True
                         self.readyChanged.emit()
                 except Exception as exc:
+                    self._batch_futures.pop(future, None)
                     self.errorOccurred.emit(str(exc))
                     self.logsAppended.emit(str(exc))
         for console in (self.console, self.stderr_console):
@@ -233,7 +289,15 @@ class TaskController(QObject):
             except queue.Empty:
                 break
         if not self._closing and self._view_active:
-            self.model.refresh(self.service.manager.snapshot_items())
+            self.model.refresh(filter_items(self.service.manager.snapshot_items(), self._filter))
+        if not self._closing:
+            rows = self.service.manager.snapshot_items()
+            busy = any(row.state in ACTIVE_STATES or row.state in QUEUED_STATES for row in rows)
+            if self._batch_busy and not busy:
+                from uav_downloader.core import config
+                if config.get_notify_on_complete():
+                    self.batchCompleted.emit(T('batch_complete'))
+            self._batch_busy = busy
         if self._close_future is not None and self._close_deadline is not None:
             futures = [self._close_future, *self._other_close_futures]
             if all(future.done() for future in futures):

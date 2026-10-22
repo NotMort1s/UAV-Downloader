@@ -91,7 +91,7 @@ def main():
     cases = []
     subtitle_case = None
     with tempfile.TemporaryDirectory(prefix='uav-qt-exe-') as directory:
-        for language in ('en', 'zh', 'zh-Hans', 'ja'):
+        for language in ('en', 'zh', 'zh-Hans', 'ja', 'th'):
             root = Path(directory) / language
             profile = root / PRODUCT_NAME
             profile.mkdir(parents=True)

@@ -11,6 +11,8 @@ core:
 
 Supporting references:
 
+- [v3.3.0 integration and validation (中文)](./v3.3.0-integration-2026-10-23.zh-CN.md) —
+  current Qt upgrade, preserved snapshots, local builds and remaining issue status.
 - [Current issues and UX backlog (中文, 2026-10-21)](./known-issues/current-backlog-2026-10-21.zh-CN.md) —
   system defects, workflow gaps, candidate improvements, evidence, and pending validation.
 - [Next repair task and dependency plan (中文, 2026-10-21)](./known-issues/next-task-plan-2026-10-21.zh-CN.md) —

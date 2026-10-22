@@ -79,7 +79,7 @@ def main(argv=None):
     context.setContextProperty('i18n', i18n)
     context.setContextProperty('updates', updates)
     engine.addImageProvider('thumbnails', ThumbnailProvider())
-    context.setContextProperty('initialDestination', str(Path(args.dest or config.get_download_directory()).resolve()))
+    context.setContextProperty('initialDestination', str(Path(args.dest or config.get_download_directory() or 'download').resolve()))
     engine.load(QUrl.fromLocalFile(str(Path(__file__).parents[1] / 'ui' / 'qt' / 'Tasks.qml')))
     if not engine.rootObjects():
         controller.service.abandon()

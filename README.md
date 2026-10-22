@@ -1,5 +1,5 @@
 <p align="center">
-  <strong>繁體中文</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.en.md">English</a> · <a href="./README.ja.md">日本語</a>
+  <strong>繁體中文</strong> · <a href="./README.zh-CN.md">简体中文</a> · <a href="./README.en.md">English</a> · <a href="./README.ja.md">日本語</a> · <a href="./MANUAL.th.md">คู่มือภาษาไทย</a>
 </p>
 
 <h1 align="center">UAV Downloader</h1>
@@ -38,7 +38,14 @@
 
 ## 三種工作模式，一個下載核心
 
-### v3.2.1 新功能
+### v3.3.0 新功能
+
+- 泰文介面與[泰文手冊](MANUAL.th.md)，並強化持久化佇列：匯入／匯出、篩選、暫停／恢復、排程與有限次重試。
+- [選用 Docker Web UI](docs/docker-cli.md#nas-web-queue-opt-in)：具驗證的持久化網址佇列、進度、取消／重試與磁碟錯誤停止保護；CLI 仍是預設。
+- 卡片「預覽 ↗」可在系統瀏覽器開啟來源完整播放器，不會下載；程式內嵌播放仍為開放提案。
+- 補強檔名模板、MissAV 版本識別、網址／路徑驗證、CSV 匯出及磁碟診斷；完整結果掃描不再默默停在 50 頁。
+
+### 前版：v3.2.1
 
 已修正 Browser 在啟動過程中立即關閉的競態；背景 UI 更新改由主執行緒處理。
 
@@ -144,12 +151,11 @@ Hanime1 支援官方 `watch?v=` 網址、站內搜尋、分頁，以及可組合
 
 ## 從原始碼執行
 
-需要 **Python 3.10+** 與 Tk。舊 README 的 Python 3.8+ 已不符合目前原始碼語法需求。
+需要 **Python 3.12+** 與 Tk；這與目前固定版本的 NumPy 最低需求一致。
 
 ```bash
 git clone https://github.com/Alos21750/UAV-Downloader.git
 cd UAV-Downloader
-python -m pip install -r requirements.txt
 python -m pip install -e .
 
 # 完整 GUI

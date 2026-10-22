@@ -29,7 +29,7 @@ ApplicationWindow {
     FileDialog {
         id: importDialog; objectName: "urlImportDialog"
         fileMode: FileDialog.OpenFiles
-        nameFilters: ["TXT / CSV (*.txt *.csv)", "All files (*)"]
+        nameFilters: ["TXT / CSV / JSON (*.txt *.csv *.json)", "All files (*)"]
         onAccepted: controller.importFiles(selectedFiles, root.downloadDestination)
     }
     FileDialog {
@@ -46,6 +46,19 @@ ApplicationWindow {
             Label { text: i18n.strings.qt_link_help; wrapMode: Text.Wrap; Layout.fillWidth: true }
             Label { text: i18n.strings.qt_link_compat; wrapMode: Text.Wrap; Layout.fillWidth: true }
         }
+    }
+    FileDialog {
+        id: exportDialog; objectName: "queueExportDialog"; fileMode: FileDialog.SaveFile
+        nameFilters: ["JSON (*.json)", "CSV (*.csv)"]
+        onAccepted: controller.exportQueue(selectedFile)
+    }
+    Dialog { id: completionDialog; anchors.centerIn: parent; width: Math.min(500, root.width - 40); title: root.applicationTitle; standardButtons: Dialog.Ok; contentItem: Label { id: completionText; wrapMode: Text.Wrap } }
+    Dialog {
+        id: cancelDialog; anchors.centerIn: parent; title: i18n.strings.qt_cancel_tasks
+        width: Math.min(600, root.width - 40)
+        standardButtons: Dialog.Yes | Dialog.No
+        contentItem: Label { text: i18n.strings.cancel_all_confirm; wrapMode: Text.Wrap }
+        onAccepted: controller.cancelAll()
     }
     SystemPalette { id: systemColors }
     palette.window: color
@@ -89,6 +102,7 @@ ApplicationWindow {
             if (nearEnd) messageScroll.contentItem.contentY = Math.max(0, messageScroll.contentItem.contentHeight - messageScroll.height)
         }
         function onLogsCleared() { messages.clear() }
+        function onBatchCompleted(message) { completionText.text = message; completionDialog.open(); controller.completionAlert() }
     }
     Connections {
         target: browser
@@ -127,7 +141,7 @@ ApplicationWindow {
         contentItem: ColumnLayout {
             Repeater {
                 model: [{code: "en", label: "English"}, {code: "zh", label: "繁體中文"},
-                        {code: "zh-Hans", label: "简体中文"}, {code: "ja", label: "日本語"}]
+                        {code: "zh-Hans", label: "简体中文"}, {code: "ja", label: "日本語"}, {code: "th", label: "ไทย"}]
                 Button {
                     required property var modelData
                     text: modelData.label; Layout.fillWidth: true
@@ -215,7 +229,8 @@ ApplicationWindow {
         RowLayout {
             visible: tabs.currentIndex === root.tasksTabIndex
             enabled: controller.ready && !controller.closing
-            ActionButton { objectName: "cancelAllButton"; text: i18n.strings.qt_cancel_tasks; helpText: i18n.strings.qt_tip_cancel_all; onClicked: controller.cancelAll() }
+            ActionButton { objectName: "pauseAllButton"; text: i18n.strings.pause_all; helpText: i18n.strings.pause_all; onClicked: controller.pauseAll() }
+            ActionButton { objectName: "cancelAllButton"; text: i18n.strings.qt_cancel_tasks; helpText: i18n.strings.qt_tip_cancel_all; onClicked: cancelDialog.open() }
             ActionButton { objectName: "downloadAllButton"; text: i18n.strings.qt_start_all; helpText: i18n.strings.qt_tip_start_all; onClicked: controller.downloadAll(root.downloadDestination, urls.text) }
             ActionButton { objectName: "clearAllButton"; text: i18n.strings.qt_clear_tasks; helpText: i18n.strings.qt_tip_clear_all; onClicked: clearDialog.open() }
             ActionButton { objectName: "saveQueueButton"; text: i18n.strings.qt_save_queue; helpText: i18n.strings.qt_tip_save_queue; onClicked: controller.save() }
@@ -225,6 +240,8 @@ ApplicationWindow {
             visible: tabs.currentIndex === root.tasksTabIndex
             Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
             enabled: controller.ready && !controller.closing
+            ActionButton { objectName: "exportQueueButton"; text: i18n.strings.export_queue; helpText: i18n.strings.export_queue; onClicked: exportDialog.open() }
+            ComboBox { objectName: "taskFilterChoice"; model: ["all", "active", "queued", "failed", "done", "paused"]; displayText: i18n.strings["queue_filter_" + currentText]; delegate: ItemDelegate { required property string modelData; text: i18n.strings["queue_filter_" + modelData]; width: ListView.view.width } onActivated: controller.setFilter(currentText) }
             ActionButton { objectName: "importUrlsButton"; text: i18n.strings.qt_import_files; helpText: i18n.strings.qt_tip_import_files; onClicked: importDialog.open() }
             ActionButton { objectName: "localSubtitleButton"; text: i18n.strings.subtitle_local_files; helpText: i18n.strings.qt_tip_local_subtitles; onClicked: subtitleDialog.open() }
             ActionButton { objectName: "selectTasksButton"; text: i18n.strings.qt_select_tasks; helpText: i18n.strings.qt_tip_select_tasks; onClicked: controller.selectTasks(true) }
@@ -243,6 +260,7 @@ ApplicationWindow {
             text: controller.imports.running > 0 ? i18n.strings.crawling_url : i18n.strings.crawl_added.replace("{n}", controller.imports.added)
             color: "#8490a5"
         }
+        Label { visible: tabs.currentIndex === root.tasksTabIndex && controller.summary.length > 0; text: controller.summary; wrapMode: Text.Wrap; Layout.fillWidth: true }
         ListView {
             id: taskList; objectName: "taskList"
             readonly property real transferColumnWidth: width < 1100 ? 240 : 270
@@ -267,10 +285,18 @@ ApplicationWindow {
                 RowLayout {
                     anchors.fill: parent; anchors.margins: 12; spacing: 12
                     CheckBox { Layout.minimumWidth: 40; Layout.preferredWidth: 40; Layout.maximumWidth: 40; checked: selected; enabled: !controller.closing; Accessible.name: i18n.strings.qt_tip_select_row; Accessible.description: name; ToolTip.visible: hovered; ToolTip.delay: 500; ToolTip.text: i18n.strings.qt_tip_select_row; onClicked: controller.selectTask(url, checked) }
+                    Image { visible: model.thumbnail.length > 0; source: visible ? browser.thumbnailSource(model.site, model.thumbnail) : ""; asynchronous: true; fillMode: Image.PreserveAspectFit; Layout.preferredWidth: visible ? 56 : 0; Layout.preferredHeight: 50 }
                     ColumnLayout {
                         Layout.fillWidth: true; Layout.minimumWidth: 0
                         Label { text: name; textFormat: Text.PlainText; color: root.dark ? "white" : "#202430"; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
-                        Label { text: error || url; textFormat: Text.PlainText; color: error ? "#ed916c" : "#8490a5"; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                        Label {
+                            text: error || model.site + " · " + model.resolution + " · " + url
+                            textFormat: Text.PlainText; color: error ? "#ed916c" : "#8490a5"
+                            elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0
+                            HoverHandler { id: detailHover }
+                            ToolTip.visible: detailHover.hovered; ToolTip.text: text
+                            TapHandler { onTapped: controller.copyDetails(taskRow.url) }
+                        }
                     }
                     Label {
                         objectName: "taskStatusLabel"
@@ -294,8 +320,8 @@ ApplicationWindow {
                             ActionButton {
                                 anchors.fill: parent
                                 objectName: "retryTaskButton-" + taskRow.url
-                                text: taskRow.action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short
-                                helpText: taskRow.action === "requeue" ? i18n.strings.qt_tip_requeue : taskRow.model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry
+                                text: taskRow.action === "pause" ? i18n.strings.pause_short : taskRow.action === "resume" ? i18n.strings.resume_short : taskRow.action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short
+                                helpText: taskRow.action === "pause" ? i18n.strings.pause_short : taskRow.action === "resume" ? i18n.strings.resume_short : taskRow.action === "requeue" ? i18n.strings.qt_tip_requeue : taskRow.model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry
                                 visible: taskRow.action !== ""; enabled: !controller.closing
                                 onClicked: controller.retry(taskRow.url)
                             }

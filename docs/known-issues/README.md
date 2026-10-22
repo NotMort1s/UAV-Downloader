@@ -1,11 +1,12 @@
 # 已知问题与智能体修复任务
 
-当前梳理：2026-10-21（Asia/Hong_Kong），源码 `dad1a11` / 基础版本 3.2.1。历史初始基线：`f7332e8` / v3.1.4，2026-10-08。
+当前版本：2026-10-23（Asia/Hong_Kong），已接入 v3.3.0，见[集成与复测记录](../v3.3.0-integration-2026-10-23.zh-CN.md)。2026-10-21 的 `dad1a11` / 3.2.1 梳理保留为升级前基线；历史初始基线为 `f7332e8` / v3.1.4。
 
 此目录保留[原始问题分析](../issue-analysis-and-fix-plan.zh-CN.md)和 UAV-001～016 的任务/交付历史，新增 UAV-017～027。这里维护修复状态、依赖和验收结果；文档落地不代表代码已修复。
 
 **当前入口**
 
+- [v3.3.0 升级及已知问题变化](../v3.3.0-integration-2026-10-23.zh-CN.md)：UAV-028 集成完成；002/010/023/025 部分改善，仍有 21 项未关闭，7 项完成。9 组旧诊断有 8 组异常仍观察到，E05 的错误/retry 和模型阶段恢复已改善。
 - [全部问题、候选优化及待验收清单](current-backlog-2026-10-21.zh-CN.md)：21 项未关闭任务、12 项候选优化、6 组待验收和 6 项已完成历史，分别标明层级、影响、证据及依赖。
 - [下一轮执行计划](next-task-plan-2026-10-21.zh-CN.md)：下次唯一主任务为 **UAV-005**；包括范围、步骤、完成门槛、后续依赖队列及可直接使用的任务指令。
 - [2026-10-21 诊断说明](evidence/2026-10-21-audit.md)：9 组离线诊断及 36 项相关回归的命令、原始结果和限制。观察到基线异常不等于修复验收通过。
@@ -31,7 +32,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | 编号 | 问题及执行文档 | 优先级 | 状态 | 完成前置依赖 |
 | --- | --- | --- | --- | --- |
 | UAV-001 | [缩放与拖动时画面异常](UAV-001-window-rendering.md) | 优先处理，视觉影响待实机定级 | IN_PROGRESS | 011（正式迁移的功能保留验收） |
-| UAV-002 | [下载任务暂停与继续](UAV-002-pause-resume.md) | P2，已确认需求 | OPEN | 005、006、007、008、009、010 |
+| UAV-002 | [下载任务暂停与继续](UAV-002-pause-resume.md) | P2，已确认需求 | IN_PROGRESS | 005、006、007、008、009、010 |
 | UAV-003 | [清除已完成任务](UAV-003-clear-completed.md) | P2，已确认需求 | OPEN | 006、010 |
 | UAV-004 | [分片缓存与输出路径冲突](UAV-004-storage-isolation.md) | P1 | OPEN | 无 |
 | UAV-005 | [切换不限速导致下载等待不结束](UAV-005-rate-limiter.md) | P1 | OPEN | 无 |
@@ -39,7 +40,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-007 | [分片写入与断点完整性](UAV-007-segment-integrity.md) | P1 | OPEN | 004、008 |
 | UAV-008 | [取消、线程退出与清理时序](UAV-008-stop-lifecycle.md) | P1 | OPEN | 004、005 |
 | UAV-009 | [直链下载保留进度与恢复](UAV-009-direct-resume.md) | P2 | OPEN | 004、005、008 |
-| UAV-010 | [字幕错误和阶段状态持久化](UAV-010-subtitle-persistence.md) | P1 | OPEN | 无 |
+| UAV-010 | [字幕错误和阶段状态持久化](UAV-010-subtitle-persistence.md) | P1 | IN_PROGRESS | 无 |
 | UAV-011 | [补齐 v3.1.4 的 Qt 功能遗漏](UAV-011-feature-migration-parity.md) | P1/P2 | DONE | 无 |
 | UAV-012 | [接入上游 v3.2.1](UAV-012-upstream-v3.2.1-integration.md) | P1/P2 | DONE | 011（已完成） |
 | UAV-013 | [页签顺序、代理配置与设置布局](UAV-013-navigation-and-settings.md) | P2 | DONE | 无 |
@@ -52,11 +53,12 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-020 | [Watcher 临时失败与重试分类](UAV-020-watcher-retry-classification.md) | P1 | OPEN | 无；与 010 协同 |
 | UAV-021 | [定制更新渠道、构建校验与回退](UAV-021-update-channel.md) | P1，分发前完成 | OPEN | 无 |
 | UAV-022 | [单任务停止并保留记录](workflow-backlog-2026-10-21.zh-CN.md#uav-022) | P2 | OPEN | 008、010；与 002 共用协议 |
-| UAV-023 | [批量导入与抓取结算](workflow-backlog-2026-10-21.zh-CN.md#uav-023) | P2 | OPEN | 006、010；复用 020 分类 |
+| UAV-023 | [批量导入与抓取结算](workflow-backlog-2026-10-21.zh-CN.md#uav-023) | P2 | IN_PROGRESS | 006、010；复用 020 分类 |
 | UAV-024 | [错误上下文与恢复入口](workflow-backlog-2026-10-21.zh-CN.md#uav-024) | P2 | OPEN | 010、020 结果语义 |
-| UAV-025 | [浏览选择、入队反馈和上下文](workflow-backlog-2026-10-21.zh-CN.md#uav-025) | P2 | OPEN | 023；资源标记复用 004 |
+| UAV-025 | [浏览选择、入队反馈和上下文](workflow-backlog-2026-10-21.zh-CN.md#uav-025) | P2 | IN_PROGRESS | 023；资源标记复用 004 |
 | UAV-026 | [视频与字幕阶段分别呈现](workflow-backlog-2026-10-21.zh-CN.md#uav-026) | P2 | OPEN | 010、017 |
 | UAV-027 | [字幕组件与首次资源预检](workflow-backlog-2026-10-21.zh-CN.md#uav-027) | P2 | OPEN | 010、024；复用组件接口 |
+| UAV-028 | [接入上游 v3.3.0](UAV-028-upstream-v3.3.0-integration.md) | P1/P2 | DONE | 本地集成与构建范围；外部验收另列 |
 
 UAV-001 已实现布局复用、UI 回调队列、后台保存及滚动条递归刷新修复，全量 658 项测试通过；仍有重负载/主题/DPI 延迟，原生拖拽及完整视觉验收未完成，详见[验证记录](UAV-001-validation.md)。
 

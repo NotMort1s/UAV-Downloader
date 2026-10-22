@@ -38,7 +38,14 @@
 
 ## 三种工作模式，一个下载核心
 
-### v3.2.1 新功能
+### v3.3.0 新功能
+
+- 泰语界面与[泰语手册](MANUAL.th.md)，增强持久队列：导入／导出、筛选、暂停／恢复、计划与有限次重试。
+- [可选 Docker Web UI](docs/docker-cli.md#nas-web-queue-opt-in)：经过验证的持久网址队列、进度、取消／重试及磁盘错误停止保护；CLI 仍是默认方式。
+- 卡片“预览 ↗”在系统浏览器打开来源完整播放器，不会下载；程序内嵌播放仍为开放提案。
+- 加固文件名模板、MissAV 版本识别、网址／路径验证、CSV 导出及磁盘诊断；完整结果扫描不再默默停在 50 页。
+
+### 前版：v3.2.1
 
 已修复 Browser 启动过程中立即关闭的竞态；后台 UI 更新由主线程处理。
 
@@ -144,12 +151,11 @@ Hanime1 支持官方 `watch?v=` 网址、站内搜索、分页，以及可组合
 
 ## 从源代码运行
 
-需要 **Python 3.10+** 与 Tk。旧 README 中的 Python 3.8+ 已不符合当前源代码的语法要求。
+需要 **Python 3.12+** 与 Tk；这与当前固定版本的 NumPy 最低要求一致。
 
 ```bash
 git clone https://github.com/Alos21750/UAV-Downloader.git
 cd UAV-Downloader
-python -m pip install -r requirements.txt
 python -m pip install -e .
 
 # 完整 GUI

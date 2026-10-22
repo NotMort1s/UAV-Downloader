@@ -6,6 +6,11 @@ import time
 import shutil
 from concurrent.futures import Future
 from copy import deepcopy
+from dataclasses import asdict
+from uav_downloader.apps.downloads import (
+    ACTIVE_STATES, QUEUED_STATES, QueueAddSummary, export_items,
+    next_schedule_epoch, storage_preflight,
+)
 
 from uav_downloader.core.queue_store import QueueSnapshotWriter
 from uav_downloader.core.task_queue import DownloadManager, _download_row_action
@@ -60,6 +65,7 @@ class TaskService:
             raise RuntimeError('Task service is closing')
         if action not in {'enqueue', 'enqueue_video', 'add_video', 'enqueue_urls', 'queue_urls', 'import_files',
                           'local_subtitles', 'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
+                          'pause', 'resume', 'pause_all', 'add_batch', 'export',
                           'get_preferences', 'set_preferences', 'get_system_proxy',
                           'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
             raise ValueError(f'Unknown task command: {action}')
@@ -129,6 +135,9 @@ class TaskService:
             os.makedirs(destination, exist_ok=True)
         except OSError as error:
             raise StorageWriteError(destination, error) from error
+        result = storage_preflight(destination, minimum_free_bytes=int(config.get_minimum_free_gb() * 1024**3))
+        if not result.ok:
+            raise StorageWriteError(destination, OSError(result.error))
 
     def _execute(self, action, args):
         if action == 'load':
@@ -142,6 +151,9 @@ class TaskService:
                 os.makedirs(os.path.dirname(os.path.abspath(self.path)), exist_ok=True)
                 shutil.copy2(legacy, self.path)
             self.manager.load_csv(self.path)
+            if self._owns_manager:
+                from uav_downloader.sites.base import speed_limiter
+                speed_limiter.set_limit(config.get_speed_limit_mbps())
         elif action == 'get_preferences':
             return preferences.read_preferences()
         elif action == 'get_system_proxy':
@@ -164,6 +176,42 @@ class TaskService:
             return preferences.read_cloudflare(*args)
         elif action == 'set_cf':
             return preferences.save_cloudflare(args[0])
+        elif action == 'add_batch':
+            videos, dest, start, options = args
+            resolution = str(options.get('resolution') or config.get_resolution_pref())
+            template = str(options.get('filename_template') or config.get_filename_template())
+            if resolution not in config.VALID_RESOLUTION_PREFS or config.normalize_filename_template(template) != template:
+                raise ValueError('Invalid batch options')
+            if start:
+                self._prepare_destination(dest)
+            added = duplicates = unsupported = started = 0
+            from uav_downloader import sites
+            for video in videos:
+                url = video.get('url', '')
+                if not sites.VaildateUrl(url):
+                    unsupported += 1
+                    continue
+                if self.manager.contains(url):
+                    duplicates += 1
+                    continue
+                self.manager.add_item(url, name=video.get('title', ''), state='等待中', dest=dest,
+                    source_subtitle_evidence=trusted_chinese_subtitle_evidence(video),
+                    resolution=resolution, filename_template=template, thumbnail=video.get('thumbnail', ''),
+                    not_before=next_schedule_epoch(config.get_download_schedule()))
+                added += 1
+                if start:
+                    started += bool(self.manager.enqueue(url, dest))
+            return asdict(QueueAddSummary(len(videos), added, duplicates, unsupported, started))
+        elif action == 'pause':
+            return self.manager.pause(*args)
+        elif action == 'resume':
+            return self.manager.resume(*args)
+        elif action == 'pause_all':
+            self.listings.stop_all()
+            self.files.stop_all()
+            return self.manager.pause_all()
+        elif action == 'export':
+            return export_items(self.manager.snapshot_items(), args[0])
         elif action in {'enqueue_urls', 'queue_urls'}:
             text, dest = args
             urls = input_urls(text)
@@ -203,7 +251,9 @@ class TaskService:
             if site is not None:
                 return self.listings.start(site, url, dest, self.manager.cancellation_epoch)
             self.manager.add_item(url, name=video.get('title', ''), state='等待中', dest=dest,
-                                  source_subtitle_evidence=trusted_chinese_subtitle_evidence(video))
+                                  source_subtitle_evidence=trusted_chinese_subtitle_evidence(video),
+                                  thumbnail=video.get('thumbnail', ''),
+                                  not_before=next_schedule_epoch(config.get_download_schedule()))
             if action != 'add_video':
                 self.manager.enqueue(url, dest)
         elif action == 'download_all':
@@ -214,7 +264,7 @@ class TaskService:
                 if item.local or item.url in supplied:
                     continue
                 with self.manager._lock:
-                    if item.state in {'已下載', '未偵測到日語語音', '下載中', '準備中', '字幕準備中',
+                    if item.state in {'已暫停', '已下載', '未偵測到日語語音', '下載中', '準備中', '字幕準備中',
                                       '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}:
                         continue
                     item.progress, item.speed, item.error = 0, '', ''
@@ -280,7 +330,7 @@ class TaskService:
             if self._final_snapshot is None:
                 # Capture recoverable states before cancellation changes them.
                 rows = self.manager.snapshot_csv()
-                active = {'準備中', '下載中', '等待中', '字幕準備中',
+                active = {'準備中', '下載中', '等待中', '等待重試', '已排程', '字幕準備中',
                           '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}
                 self._final_snapshot = (rows[0],) + tuple(
                     ('未完成', row[1], row[2], '', *row[4:]) if row[0] in active else row

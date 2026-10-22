@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import traceback
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -64,8 +65,9 @@ def main():
                 remove = row.findChild(QObject,'removeTaskButton-' + row.property('url'))
                 assert retry.property('visible') == bool(expected_action), f'{row.property("url")}: retry visibility does not follow task action {expected_action!r}'
                 if expected_action:
-                    assert retry.property('text') == texts['requeue_short' if expected_action == 'requeue' else 'retry_short'], f'{row.property("url")}: action {expected_action} has incorrect button label'
-                    expected_tip = texts['qt_tip_requeue' if expected_action == 'requeue' else 'qt_tip_retry']
+                    label_key = {'pause': 'pause_short', 'resume': 'resume_short', 'requeue': 'requeue_short'}.get(expected_action, 'retry_short')
+                    assert retry.property('text') == texts[label_key], f'{row.property("url")}: action {expected_action} has incorrect button label'
+                    expected_tip = texts[{'pause': 'pause_short', 'resume': 'resume_short', 'requeue': 'qt_tip_requeue'}.get(expected_action, 'qt_tip_retry')]
                     assert retry.property('helpText') == expected_tip
                 bounds = info.mapToScene(QPointF())
                 origin = row.mapToScene(QPointF())
@@ -171,6 +173,7 @@ def main():
                         self.timer.stop(); tasks.requestClose()
                 except Exception as error:
                     observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})')
+                    observed['traceback'] = traceback.format_exc()
                     self.timer.stop(); tasks.discardAndClose()
         QtQml.QQmlApplicationEngine=Engine
         result=desktop_main(['--workspace','browser','--queue',str(directory/'queue.csv'),'--watch-state',str(directory/'watcher')])

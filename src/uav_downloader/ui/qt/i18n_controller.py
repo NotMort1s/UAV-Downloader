@@ -27,7 +27,8 @@ class I18nController(QObject):
         self._language = language
         set_lang(language)
         self._strings = {**STRINGS['en'], **STRINGS[language]}
-        column = ('en', 'zh', 'zh-Hans', 'ja').index(language)
+        # Qt-only strings fall back to English where upstream has no Thai label.
+        column = ('en', 'zh', 'zh-Hans', 'ja').index(language) if language != 'th' else 0
         self._strings.update({key: values[column] for key, values in TEXT.items()})
         self._states = {code: state_label(code) for code in STATE_LABELS}
         options = {

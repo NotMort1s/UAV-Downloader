@@ -20,20 +20,26 @@ CHOICES = {
     'recognition_quality': config.VALID_RECOGNITION_QUALITIES,
     'proxy_mode': config.VALID_PROXY_MODES,
     'theme': {'system', 'light', 'dark'},
-    'lang': {'en', 'zh', 'zh-Hans', 'ja'},
+    'lang': {'en', 'zh', 'zh-Hans', 'ja', 'th'},
 }
 LIMITS = {
     'download_concurrency': (config.MIN_DOWNLOAD_CONCURRENCY, config.MAX_DOWNLOAD_CONCURRENCY),
     'max_workers_per_video': (config.MIN_WORKERS_PER_VIDEO, config.MAX_WORKERS_PER_VIDEO),
     'slow_requeue_kbps': (config.MIN_SLOW_REQUEUE_KBPS, config.MAX_SLOW_REQUEUE_KBPS),
+    'auto_retry_count': (0, config.MAX_AUTO_RETRY_COUNT),
 }
 
 
 def read_preferences():
     return dict(resolution=config.get_resolution_pref(),
-                download_directory=config.get_download_directory(),
+                download_directory=config.get_download_directory() or 'download',
                 subtitle_mode=config.get_subtitle_pref(),
                 filename_mode=config.get_filename_mode(),
+                filename_template=config.get_filename_template(),
+                download_schedule=config.get_download_schedule(),
+                minimum_free_gb=config.get_minimum_free_gb(),
+                auto_retry_count=config.get_auto_retry_count(),
+                notify_on_complete=config.get_notify_on_complete(),
                 recognition_quality=config.get_recognition_quality(),
                 download_concurrency=config.get_download_concurrency(),
                 max_workers_per_video=config.get_max_workers_per_video(),
@@ -45,9 +51,29 @@ def read_preferences():
 
 def save_preferences(values, manager):
     values = dict(values)
-    unknown = values.keys() - (CHOICES.keys() | LIMITS.keys() | {'proxy_url', 'speed_limit_mbps', 'download_directory'})
+    unknown = values.keys() - (CHOICES.keys() | LIMITS.keys() | {
+        'proxy_url', 'speed_limit_mbps', 'download_directory', 'filename_template',
+        'download_schedule', 'minimum_free_gb', 'notify_on_complete'})
     if unknown:
         raise ValueError('Unknown preference')
+    if 'filename_template' in values:
+        raw = str(values['filename_template']).strip() or config.DEFAULT_FILENAME_TEMPLATE
+        if config.normalize_filename_template(raw) != raw:
+            raise ValueError('Invalid filename template')
+        values['filename_template'] = raw
+    if 'download_schedule' in values:
+        raw = str(values['download_schedule']).strip()
+        normalized = config.normalize_download_schedule(raw)
+        if raw and not normalized:
+            raise ValueError('Schedule must use HH:MM')
+        values['download_schedule'] = normalized
+    if 'minimum_free_gb' in values:
+        value = float(values['minimum_free_gb'])
+        if not math.isfinite(value) or not 0 <= value <= config.MAX_MINIMUM_FREE_GB:
+            raise ValueError('Invalid minimum free space')
+        values['minimum_free_gb'] = value
+    if 'notify_on_complete' in values and not isinstance(values['notify_on_complete'], bool):
+        raise ValueError('Notification setting must be boolean')
     if 'download_directory' in values:
         value = str(values['download_directory']).strip()
         if not value or '\x00' in value:
@@ -75,6 +101,8 @@ def save_preferences(values, manager):
     with config._prefs_lock:
         prefs = config._load_prefs()
         prefs.update(values)
+        if speed is not None:
+            prefs['speed_limit_mbps'] = speed
         if prefs.get('proxy_mode') == 'manual' and not prefs.get('proxy_url'):
             raise ValueError('Manual proxy mode requires a proxy URL')
         config._save_prefs(prefs)

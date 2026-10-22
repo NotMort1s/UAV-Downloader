@@ -38,7 +38,14 @@
 
 ## 3 つのワークフロー、1 つのダウンロードコア
 
-### v3.2.1 の新機能
+### v3.3.0 の新機能
+
+- タイ語 UI と[タイ語マニュアル](MANUAL.th.md)。永続キューのインポート／エクスポート、絞り込み、一時停止／再開、予約、回数制限付き再試行を追加。
+- [任意の Docker Web UI](docs/docker-cli.md#nas-web-queue-opt-in)：認証付き永続 URL キュー、進捗、キャンセル／再試行、ストレージ障害時の停止。既定は引き続き CLI です。
+- カードの「プレビュー ↗」で既定ブラウザーの配信元プレーヤーを開きます。ダウンロードは開始しません。アプリ内埋め込み再生は未実装です。
+- ファイル名テンプレート、MissAV バージョン識別、URL／パス検証、CSV 出力、ストレージ診断を強化。全件走査の 50 ページ上限を撤廃。
+
+### 前版：v3.2.1
 
 Browser 起動中の終了競合を修正し、バックグラウンド UI 更新をメインスレッドで処理します。
 
@@ -144,12 +151,11 @@ Hanime1 は公式 `watch?v=` URL、サイト内検索、ページ送りに加え
 
 ## ソースコードから実行
 
-現在のコードには **Python 3.10+** と Tk が必要です。以前の README にあった Python 3.8+ という記載は、現在使用している構文には対応しません。
+現在のコードには **Python 3.12+** と Tk が必要です。これは固定された NumPy バージョンの最低要件と一致します。
 
 ```bash
 git clone https://github.com/Alos21750/UAV-Downloader.git
 cd UAV-Downloader
-python -m pip install -r requirements.txt
 python -m pip install -e .
 
 # フル GUI

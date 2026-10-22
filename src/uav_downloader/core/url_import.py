@@ -23,7 +23,15 @@ def input_urls(text, allow_listing=True):
 
 
 def file_urls(paths, stopped):
+    from uav_downloader.apps.downloads import load_url_file
     for path in paths:
+        if str(path).lower().endswith('.json'):
+            for url in load_url_file(path):
+                if stopped.is_set():
+                    return
+                if sites.VaildateUrl(url):
+                    yield url
+            continue
         with open(path, encoding='utf-8-sig', errors='ignore') as stream:
             for line in stream:
                 if stopped.is_set():

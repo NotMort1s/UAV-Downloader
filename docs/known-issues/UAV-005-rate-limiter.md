@@ -1,6 +1,6 @@
 # UAV-005：切换不限速导致下载等待不结束
 
-状态：`OPEN`。优先级：P1。依赖：无。范围：HLS 和直链共享限速器。证据：已离线复现。
+状态：`DONE`。优先级：P1。依赖：无。范围：HLS 和直链共享限速器。执行者：Codex，2026-10-23；分支 `codex/fix-uav-005`。原实现先经新增回归确认失败，修复后 193 项改动相关测试通过，详见[证据](evidence/UAV-005-rate-limiter-2026-10-23.json)。下文问题描述和离线复现为修复前基线。
 
 **问题与定位**
 
@@ -31,11 +31,25 @@
 
 建议新增 `tests/test_speed_limiter.py`，使用受控时钟及同步事件验证行为；调用方回归覆盖 HLS 和直链。
 
-- [ ] 有限速率→不限速会释放所有既有等待者；新 acquire 也不等待。
-- [ ] 提高速率、降低速率、反复切换不会永久等待、产生负令牌或异常突发预算。
-- [ ] 限速等待期间取消/暂停信号能在约定的有界时间内退出；以受控等待条件验证，不使用脆弱的极短 wall-clock 断言。
-- [ ] 停止后调用方不会继续写入该批数据；多个任务共享总速率的行为保留。
-- [ ] 系统时钟变化不影响预算计算，测试结束无存活工作线程。
-- [ ] 记录最终停止参数、返回/异常语义和等待上限，供后续任务复用。
+- [x] 有限速率→不限速会释放所有既有等待者；新 acquire 也不等待。
+- [x] 提高速率、降低速率、反复切换不会永久等待、产生负令牌或异常突发预算。
+- [x] 限速等待期间取消/暂停信号能在约定的有界时间内退出；以受控等待条件验证，不使用脆弱的极短 wall-clock 断言。
+- [x] 停止后调用方不会继续写入该批数据；多个任务共享总速率的行为保留。
+- [x] 系统时钟变化不影响预算计算，测试结束无存活工作线程。
+- [x] 记录最终停止参数、返回/异常语义和等待上限，供后续任务复用。
 
-执行记录：未开始；尚无修复或新增回归测试。
+## 执行结果与调用约定
+
+`_SpeedLimiter.acquire(nbytes, cancel_check=None) -> bool`：获准返回 `True`，停止返回 `False`。原单参数且忽略返回值的调用兼容；停止回调必须快速、非阻塞且不得重入限速器。共享同一个令牌桶，首次启用限速/由不限速转限速允许最多一秒初始预算；正限速间调整只保留并夹紧已有预算，不因反复保存设置额外补满。部分已消费预算停止时不退回。
+
+使用 `Condition.notify_all()` 唤醒速率变化等待者，使用 `monotonic()` 累积预算。停止回调等待间隔最多 **50 ms**，不包括操作系统调度及其他网络、锁、磁盘阶段；本项不承诺整个任务在 50 ms 内停止。HLS、直链串行/Range 在限速获准后再查停止状态，`False` 不写入本批数据。Range 同伴失败也能通过已有 `stop_event` 结束其他分段的限速等待。
+
+新增 `tests/test_speed_limiter.py` 的 14 项行为用例（含参数化）覆盖 4 个既有等待线程、动态预算、停止和三类调用路径。既有 SupJav 四个限速替身仅增加接收新可选参数，原数据/重试断言保留。请求刚返回后的取消保护在限速入口也改善，但文件发布与清理的完整竞争协议仍属于 UAV-008，不能随本项关闭。
+
+命令：
+
+```powershell
+.venv/Scripts/python.exe -m pytest tests/test_speed_limiter.py tests/test_supjav.py tests/test_storage_failures.py tests/test_slow_requeue.py tests/test_settings_groups.py tests/test_web_queue.py tests/test_task_service.py tests/test_nogui_cli.py tests/test_watcher_storage_safety.py -q --tb=short --timeout=20 --basetemp=build/uav005-final --junitxml=build/uav005-final.xml
+```
+
+结果：**193 passed，0 failed，0 skipped，7.48 秒**。按用户本轮明确要求仅测试改动相关范围，未运行无关全量测试。Browser 配置/服务、Watcher 存储安全、CLI/Web 及 HLS/直链相关行为覆盖；没有访问真实站点或构建新版 EXE。`dist/v3.3.0-qt` 仍是上次升级工件，不包含本次修复。

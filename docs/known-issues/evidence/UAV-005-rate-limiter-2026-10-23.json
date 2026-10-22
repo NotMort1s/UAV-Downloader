@@ -1,0 +1,60 @@
+{
+  "issue": "UAV-005",
+  "status": "DONE",
+  "date": "2026-10-23",
+  "run_time_utc": "2026-10-22T16:27:22.302640+00:00",
+  "base_commit": "58c8983",
+  "baseline": {
+    "test": "test_unlimited_releases_all_existing_waiters_and_new_calls",
+    "result": "failed before fix: four waiters remained blocked after unlimited; finally restored positive cap and joined all workers"
+  },
+  "related_suite": {
+    "tests": 193,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "limiter_test_cases": [
+    "test_unlimited_releases_all_existing_waiters_and_new_calls",
+    "test_stop_exits_wait_without_changing_other_download_limits",
+    "test_already_stopped_unlimited_and_empty_calls_are_rejected",
+    "test_consecutive_downloads_share_one_global_budget",
+    "test_rate_changes_do_not_replenish_spent_budget[10-1]",
+    "test_rate_changes_do_not_replenish_spent_budget[20-0.5]",
+    "test_rate_changes_do_not_replenish_spent_budget[5-2]",
+    "test_lowering_limit_clamps_accrued_credit_to_one_bucket",
+    "test_alternating_caps_share_spent_budget_without_new_bursts",
+    "test_wall_clock_changes_do_not_affect_budget",
+    "test_hls_cancel_while_throttled_does_not_write_or_publish",
+    "test_direct_cancel_while_throttled_does_not_write_chunk[False]",
+    "test_direct_cancel_while_throttled_does_not_write_chunk[True]",
+    "test_parallel_peer_failure_interrupts_other_throttled_range"
+  ],
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_speed_limiter.py tests/test_supjav.py tests/test_storage_failures.py tests/test_slow_requeue.py tests/test_settings_groups.py tests/test_web_queue.py tests/test_task_service.py tests/test_nogui_cli.py tests/test_watcher_storage_safety.py -q --tb=short --timeout=20 --basetemp=build/uav005-final --junitxml=build/uav005-final.xml",
+  "contracts": {
+    "acquire": "acquire(nbytes, cancel_check=None): True permitted; False stopped; old one-argument callers may ignore result",
+    "stop_poll_seconds": 0.05,
+    "clock": "monotonic",
+    "budget": "single shared bucket; max one second credit; positive rate changes preserve spent budget; cancellation does not refund partial consumption"
+  },
+  "scope": "Changed code and related callers only, as explicitly requested; no unrelated full suite, live sites, UI stress or rebuilt EXEs. Existing v3.3.0 artifacts are unchanged.",
+  "remaining": "UAV-008 network/merge/publish/cleanup lifecycle, UAV-002 full pause recovery, and all other open issues remain separate.",
+  "sources": [
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "6396f392b4228ab4d265edadcfba1b878b2044f805b6176efbe9973c8fabafdd"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "utf8_lf_sha256": "7f00e737d400c8cf34ebd0ab7fda905d9b5fa54845535d6caa967b5a5d5abb81"
+    },
+    {
+      "path": "tests/test_speed_limiter.py",
+      "utf8_lf_sha256": "4b985fee20daaaf9a21115b72ae35ec24af39c5043a7fce232b7848a3cea1473"
+    },
+    {
+      "path": "tests/test_supjav.py",
+      "utf8_lf_sha256": "3d2aca895ae85a9dc210b15a03b88cb2e4406a5a00bcad86c3da1aa2ee886816"
+    }
+  ]
+}

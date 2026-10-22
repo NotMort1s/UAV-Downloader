@@ -6,6 +6,7 @@ import time
 from concurrent.futures import Future
 
 from uav_downloader.core.browse_service import fetch_listing_page
+from uav_downloader.core.stop import StopContext, StopReason, execution_scope
 
 
 @dataclass(eq=False)
@@ -16,6 +17,12 @@ class ListingRequest:
     epoch: int
     stopped: threading.Event = field(default_factory=threading.Event)
     done: Future = field(default_factory=Future)
+    stop: StopContext = field(default_factory=lambda: StopContext(managed=True), init=False, repr=False)
+
+    def __post_init__(self):
+        # Keep the former public Event and constructor compatible while fetch
+        # adapters inherit the same stop context as the listing producer.
+        self.stop.requested = self.stopped
 
 
 class ListingPool:
@@ -44,7 +51,7 @@ class ListingPool:
     def stop_all(self, close=False):
         with self._lock:
             for request in self._requests:
-                request.stopped.set()
+                request.stop.request(StopReason.SHUTDOWN if close else StopReason.CANCEL)
             self._added = 0
             if close and not self._closed:
                 self._closed = True
@@ -71,35 +78,37 @@ class ListingPool:
             if not request.done.set_running_or_notify_cancel():
                 with self._lock:
                     self._requests.discard(request)
+                request.stop.finish()
                 continue
             added = 0
             seen = set()
             try:
-                for page in range(1, self.max_pages + 1):
-                    if request.stopped.is_set():
-                        break
-                    videos = self.fetcher(request.site, request.url, page)
-                    if request.stopped.is_set() or not videos:
-                        break
-                    batch = []
-                    for video in videos:
-                        url = video.get('url', '')
-                        if url and url not in seen:
-                            seen.add(url)
-                            batch.append(dict(video))
-                    if not batch or request.stopped.is_set():
-                        break
-                    # At most one outstanding batch per worker, so command and
-                    # memory growth are bounded even while a network request is fast.
-                    with self._lock:
+                with execution_scope(request.stop):
+                    for page in range(1, self.max_pages + 1):
                         if request.stopped.is_set():
                             break
-                        published = self.publish(request, batch)
-                    count = published.result()
-                    added += count
-                    with self._lock:
-                        if not request.stopped.is_set():
-                            self._added += count
+                        videos = self.fetcher(request.site, request.url, page)
+                        if request.stopped.is_set() or not videos:
+                            break
+                        batch = []
+                        for video in videos:
+                            url = video.get('url', '')
+                            if url and url not in seen:
+                                seen.add(url)
+                                batch.append(dict(video))
+                        if not batch or request.stopped.is_set():
+                            break
+                        # At most one outstanding batch per worker keeps
+                        # command/memory growth bounded during a fast fetch.
+                        with self._lock:
+                            if request.stopped.is_set():
+                                break
+                            published = self.publish(request, batch)
+                        count = published.result()
+                        added += count
+                        with self._lock:
+                            if not request.stopped.is_set():
+                                self._added += count
                 request.done.set_result(added)
             except Exception as error:
                 if not request.stopped.is_set():
@@ -110,3 +119,4 @@ class ListingPool:
             finally:
                 with self._lock:
                     self._requests.discard(request)
+                request.stop.finish()

@@ -25,6 +25,7 @@ from bs4 import BeautifulSoup
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import config
 from uav_downloader.core.download_storage import ResourceChangedError, file_digest
+from uav_downloader.core.http import controlled_get, controlled_request
 
 
 SUPREMEJAV = 'https://lk1.supremejav.com/supjav.php?c={}'
@@ -32,6 +33,9 @@ _BLOCKED_MSG = "所有鏡像都被 Cloudflare 阻擋（可能是你的網路/IP 
 _DIRECT_RANGE_WORKERS = 4
 _DIRECT_RANGE_RETRIES = 4
 _DIRECT_RETRY_BASE_DELAY = 1.0
+# Bound a single large-media response without imposing the 60 s header/idle
+# timeout on a complete movie. Range/serial retries retain this attempt's bytes.
+_DIRECT_REQUEST_BUDGET_SECONDS = 3600.0
 
 _browser_scraper = None
 _browser_scraper_lock = _threading.Lock()
@@ -178,7 +182,7 @@ def _fetch_embed(scraper, url, referer):
     for _ in range(6):
         if not _public_https_url(url):
             raise ValueError('Unsafe playback source URL')
-        response = scraper.get(
+        response = controlled_get(scraper,
             url, headers={'Referer': referer}, timeout=25,
             allow_redirects=False, **config.proxy_request_kwargs())
         if not _public_https_url(str(response.url)):
@@ -325,7 +329,7 @@ class SiteSupJav(M3U8Crawler):
                 return None, source_headers
             query = urlencode([(k, v) for k, v in parse_qsl(parts.query) if k != 'filecode'])
             api_url = origin + '/api/stream' + ('?' + query if query else '')
-            api_response = scraper.post(
+            api_response = controlled_request(scraper, 'post',
                 api_url, headers=source_headers,
                 json={'filecode': filecode, 'device': 'web', 'codecs': []},
                 timeout=25, allow_redirects=False, **config.proxy_request_kwargs(),
@@ -461,9 +465,9 @@ class SiteSupJav(M3U8Crawler):
         response = None
         descriptor = dict(kind='direct', url=url_fingerprint(self._direct_url))
         try:
-            response = _get_session().get(self._direct_url,
+            response = controlled_get(_get_session(), self._direct_url,
                 headers={'Referer': self._direct_referer or self.direct_default_referer, 'Range': 'bytes=0-0'},
-                timeout=60, stream=True, allow_redirects=True, **config.proxy_request_kwargs())
+                timeout=60, stream=True, context=self._stop(), allow_redirects=True, **config.proxy_request_kwargs())
             headers = getattr(response, 'headers', {}) or {}
             info = _content_range(headers.get('content-range'))
             status = getattr(response, 'status_code', 0)
@@ -587,11 +591,12 @@ class SiteSupJav(M3U8Crawler):
                     return None
                 total = cached_probe['total']
             else:
-                probe = session.get(
+                probe = controlled_get(session,
                     self._direct_url,
                     headers={'Referer': ref, 'Range': 'bytes=0-0'},
                     timeout=60,
                     stream=True,
+                    context=self._stop(),
                     allow_redirects=True,
                     **config.proxy_request_kwargs(),
                 )
@@ -640,11 +645,13 @@ class SiteSupJav(M3U8Crawler):
                     expected_etag = getattr(self, '_direct_expected_etag', '')
                     if expected_etag:
                         request_headers['If-Match'] = expected_etag
-                    response = session.get(
+                    response = controlled_get(session,
                         self._direct_url,
                         headers=request_headers,
                         timeout=60,
                         stream=True,
+                        context=self._stop(), cancel_check=stop_event.is_set,
+                        total_timeout=_DIRECT_REQUEST_BUDGET_SECONDS,
                         allow_redirects=True,
                         **config.proxy_request_kwargs(),
                     )
@@ -740,11 +747,12 @@ class SiteSupJav(M3U8Crawler):
                 request_headers['Range'] = f'bytes={done}-'
             resp = None
             try:
-                resp = session.get(
+                resp = controlled_get(session,
                     self._direct_url,
                     headers=request_headers,
                     timeout=60,
                     stream=True,
+                    context=self._stop(), total_timeout=_DIRECT_REQUEST_BUDGET_SECONDS,
                     allow_redirects=True,
                     **config.proxy_request_kwargs(),
                 )

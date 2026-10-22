@@ -8,6 +8,7 @@ import re
 import threading
 import requests
 from uav_downloader.core.ssl import SharedSSLAdapter, get_shared_ssl_context
+from uav_downloader.core.http import controlled_get, close_response, response_scope, RequestDeadlineExceeded
 try:
     from curl_cffi import requests as _cffi_requests
     _use_cffi = True
@@ -215,7 +216,7 @@ def fetch_with_mirrors(scraper, url, site_key, validate, timeout=15, headers_fac
                 if context is not None:
                     context.check()
                 try:
-                    r = scraper.get(
+                    r = controlled_get(scraper,
                         target, timeout=timeout, headers=hdrs or {}, cookies=cookies,
                         **config.proxy_request_kwargs())
                 except Exception:
@@ -547,24 +548,36 @@ def _http_get(url, headers=None, timeout=20):
     context = current_stop_context()
     if context is not None:
         context.check()
+    deadline = time.monotonic() + timeout
+    def remaining_budget():
+        if context is not None:
+            context.check()
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RequestDeadlineExceeded('HTTP setup or fallback exhausted the request budget')
+        return remaining
     if _use_cffi:
         try:
             cffi_headers = {
                 k: v for k, v in dict(headers or {}).items()
                 if str(k).lower() != 'user-agent'
             }
-            response = _get_cffi_session().get(
-                url, headers=cffi_headers, timeout=timeout,
-                **config.proxy_request_kwargs())
+            session = _get_cffi_session()
+            routes = config.proxy_request_kwargs()
+            response = controlled_get(session,
+                url, headers=cffi_headers, timeout=remaining_budget(),
+                **routes)
             return _check_response_stop(response, context)
-        except DownloadStopped:
+        except (DownloadStopped, RequestDeadlineExceeded):
             raise
         except Exception:
             if context is not None:
                 context.check()
-    response = _get_session().get(
-        url, headers=dict(headers or {}), timeout=timeout,
-        **config.proxy_request_kwargs())
+    session = _get_session()
+    routes = config.proxy_request_kwargs()
+    response = controlled_get(session,
+        url, headers=dict(headers or {}), timeout=remaining_budget(),
+        **routes)
     return _check_response_stop(response, context)
 
 
@@ -843,22 +856,22 @@ class M3U8Crawler:
         return {**headers, **self._extra_headers}
 
     def _load_m3u8(self, url):
-        resp = _http_get(url, self._m3u8_headers(), timeout=20)
-        status = getattr(resp, 'status_code', 0)
-        if status != 200:
-            if _is_cf_block_resp(resp):
-                raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
-            raise Exception(f"m3u8 取得失敗 (HTTP {status}): {url}")
-        text = resp.text or ''
-        if '#EXTM3U' not in text:
-            content = getattr(resp, 'content', b'') or b''
-            head = content[:3000]
-            if isinstance(head, str):
-                head = head.encode('utf-8', errors='ignore')
-            if _is_cf_block_resp(resp) or b'cloudflare' in head.lower():
-                raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
-            raise Exception(f"m3u8 內容無效（可能被阻擋或改版）: {url}")
-        return m3u8.loads(text, uri=str(getattr(resp, 'url', url)))
+        with response_scope(_http_get(url, self._m3u8_headers(), timeout=20)) as resp:
+            status = getattr(resp, 'status_code', 0)
+            if status != 200:
+                if _is_cf_block_resp(resp):
+                    raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
+                raise Exception(f"m3u8 取得失敗 (HTTP {status}): {url}")
+            text = resp.text or ''
+            if '#EXTM3U' not in text:
+                content = getattr(resp, 'content', b'') or b''
+                head = content[:3000]
+                if isinstance(head, str):
+                    head = head.encode('utf-8', errors='ignore')
+                if _is_cf_block_resp(resp) or b'cloudflare' in head.lower():
+                    raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
+                raise Exception(f"m3u8 內容無效（可能被阻擋或改版）: {url}")
+            return m3u8.loads(text, uri=str(getattr(resp, 'url', url)))
 
     def _getm3u8PlayList(self, uri):
         if uri.startswith(('http://', 'https://', '//')):
@@ -902,13 +915,13 @@ class M3U8Crawler:
                 m3u8_key_uri = key.uri
                 if not m3u8_key_uri.startswith('http'):
                     m3u8_key_uri = downloadurl + m3u8_key_uri
-                resp = _http_get(m3u8_key_uri, self._m3u8_headers(), timeout=15)
-                blocked = _is_cf_block_resp(resp)
-                if resp.status_code != 200 or blocked:
-                    if blocked:
-                        raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
-                    raise Exception("AES 金鑰取得失敗")
-                self._key_content = resp.content
+                with response_scope(_http_get(m3u8_key_uri, self._m3u8_headers(), timeout=15)) as resp:
+                    blocked = _is_cf_block_resp(resp)
+                    if resp.status_code != 200 or blocked:
+                        if blocked:
+                            raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
+                        raise Exception("AES 金鑰取得失敗")
+                    self._key_content = resp.content
                 self._key_method = getattr(key, 'method', 'AES-128')
                 self._key_iv = getattr(key, 'iv', None)
                 break  # use first key
@@ -1207,6 +1220,7 @@ class M3U8Crawler:
                 self._pending_set.discard((seq_num, url))
             return True
 
+        response = None
         try:
             storage = getattr(self, '_storage', None)
             request_headers = self._m3u8_headers()
@@ -1282,6 +1296,8 @@ class M3U8Crawler:
             raise
         except Exception:
             return False
+        finally:
+            close_response(response)
 
     def _startCrawl(self):
         self._storage_error = None
@@ -1351,18 +1367,42 @@ class M3U8Crawler:
             self._startCrawl()
 
     def download_image(self):
+        if self._cancel_job:
+            return None
         if not self.is_target_image_exist():
             self._create_dest_folder()
+            part = None
             try:
-                response = _http_get(self._imageUrl, self._m3u8_headers(), timeout=15)
-                if response.status_code != 200:
-                    return None
-                with storage_open(self._get_image_savename(), 'wb') as fs:
-                    fs.write(response.content)
+                with response_scope(_http_get(self._imageUrl, self._m3u8_headers(), timeout=15)) as response:
+                    if response.status_code != 200:
+                        return None
+                    content = response.content
+                    if self._cancel_job:
+                        return None
+                    image = self._get_image_savename()
+                    try:
+                        fd, part = tempfile.mkstemp(prefix='.uav-cover-', suffix='.part', dir=self._dest_folder)
+                        os.close(fd)
+                    except OSError as exc:
+                        raise StorageWriteError(image, exc) from exc
+                    with storage_open(part, 'wb') as fs:
+                        fs.write(content)
+                    if self._cancel_job:
+                        return None
+                    try:
+                        os.replace(part, image)
+                    except OSError as exc:
+                        raise StorageWriteError(image, exc) from exc
             except StorageWriteError:
                 raise
             except Exception:
                 return None
+            finally:
+                if part and os.path.exists(part):
+                    try:
+                        os.remove(part)
+                    except OSError:
+                        pass
         return self._get_image_savename()
 
     def cleanup_temp(self):

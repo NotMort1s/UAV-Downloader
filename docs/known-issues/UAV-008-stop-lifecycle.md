@@ -4,7 +4,9 @@
 
 首阶段已有 368 项改动相关测试通过（主组 318 项，传输调用方 50 项）。原实现的停止标记被启动重置、写完后仍发布、已停止仍移动/启动 FFmpeg、准备信号量等待等 5 条失败，追加的跨卷/合并读取后仍写入 2 条失败，以及直链探测后仍绑定缓存 1 条失败，均已由相关回归修正。最初 MissAV 门等待夹具未正确观测 Semaphore 的 `__enter__`，已改为真实持有门并等待工作者启动；不把夹具故障当作业务修复证据。详见[首阶段证据](evidence/UAV-008-stop-progress-2026-10-23.json)。
 
-最新续修（父提交 `cf28f7b`）：已补管理器/独立下载器退出确认、执行器线程回收、FFmpeg 等待与目录保留、Watcher 解析取消及有界关闭、CLI Ctrl+C。最终相关组合 **416 passed，0 failed，0 skipped，13.73 秒**，详见[续修证据](evidence/UAV-008-retirement-progress-2026-10-23.json)。与先前 368/147/181 等范围重叠，不累加计数；网络完整时限、响应关闭、UI 和兼容 Tk 等剩余范围继续保持 `IN_PROGRESS`。
+退出回收续修（父提交 `cf28f7b`，交付提交 `8ef2ed8`）：已补管理器/独立下载器退出确认、执行器线程回收、FFmpeg 等待与目录保留、Watcher 解析取消及有界关闭、CLI Ctrl+C。当时相关组合 **416 passed，0 failed，0 skipped，13.73 秒**，详见[回收证据](evidence/UAV-008-retirement-progress-2026-10-23.json)。原记录保留，不与后续数量累加。
+
+最新网络续修（父提交 `8ef2ed8`）：新增共享 `core/http.py`，补齐已连接 Requests 请求的停止/完整时限、响应关闭、curl 缓冲回调、直链并发同伴停止及封面原子发布；站点解析与保留的 URL 适配器均已接入。**538 passed，0 failed，0 skipped，23.63 秒**，其中 48 项网络专项，见[最新证据及完整命令](evidence/UAV-008-network-progress-2026-10-23.json)。仍需 UI 过渡状态、兼容 Tk 关闭、字幕资源回收和全入口时序验收，继续 `IN_PROGRESS`。
 
 **已实现的部分**
 
@@ -19,24 +21,33 @@
 - [x] 独立 HLS/直链的执行 scope 覆盖实际下载；SupJav 外层 scope 覆盖整个来源回退。异步提交前预留活动引用，Future 取消亦释放；取消保留执行器句柄，确认完成时按同一时限 join 线程。CPython ThreadPoolExecutor 无有界 shutdown，使用其已拥有的 `_threads` 句柄，当前 Python 3.12.10 回归覆盖。
 - [x] FFmpeg 在正常、失败及取消下先 wait/reap，再清空句柄、关闭日志及清理工作目录；kill/wait 失败时继续持有资源，由服务报告停止超时。真实 Python 子进程、受控 kill/wait 失败及真实 TaskService 槽位保留均已回归。已停止的合并也不再删除可恢复 `.part`。
 - [x] Watcher 每次启动前登记独立停止上下文；解析阶段可取消，取消后不新启字幕或记入 seen；存储故障保持保留意图。WatcherService 关闭有界且可重试，正常退出保留部分数据。临时解析失败的正常重试分类仍由 020 完成。
-- [x] CLI Ctrl+C 先传递停止再等待下载线程，取消返回 130、保留数据并恢复旧信号处理器；处理器只写入意图，由通知线程/检查边界转发，避免中断持锁线程后重入死锁。解析、线程池、正常退出码及持锁时收信号已回归；原生请求完整时限仍未完成。
+- [x] CLI Ctrl+C 先传递停止再等待下载线程，取消返回 130、保留数据并恢复旧信号处理器；处理器只写入意图，由通知线程/检查边界转发，避免中断持锁线程后重入死锁。解析、线程池、正常退出码及持锁时收信号已回归；网络控制及其原生调用边界见下文。
+- [x] Requests 连接池借用/归还登记请求归属，共用一个观察线程检查完整时限与停止；只 shutdown 当前请求的 socket，由 I/O 所有者关闭响应，闲置后 join 观察线程。保留原会话、适配器、SSLContext、代理管理器及 Cookie，不全局替换网络库。
+- [x] HTTP/证书校验的 HTTPS 持续响应头、响应体和零输出 gzip 慢速流，重定向链、普通/压缩内容、连接归还后被新任务借用，均有真实本地服务回归。curl 使用原生总超时与 `CURL_WRITEFUNC_ERROR` 回调退出；cffi→requests 回退共用同一单调时钟预算。
+- [x] 直链串行/四路 Range 显式绑定任务停止上下文及同伴失败信号；探测/响应头/闲置超时维持 60 秒，大文件每次响应总预算 3600 秒，沿用当前进程内已写入字节重试。此项不等于 009 的跨重启恢复。
+- [x] 缓冲响应关闭后保留字节/文本/JSON；播放列表、密钥、拒绝分片及异常附带响应均关闭。封面使用唯一自有临时文件，读取/写入后检查停止，关闭写句柄后才发布；不删除未知的旧 `.jpg.part`。
+- [x] 正式 `ListingPool` 与兼容 Tk 列表生产者把原有停止 Event 绑定到受管理 `StopContext`，请求 scope 贯穿实际抓取，退出后才确认完成；保留原构造参数、epoch、入队结算和取消行为。实际 HTTP/HTTPS 抓取中停止的 4 条失败已闭环；会话准备后仍错误重置预算的 2 条失败也已补测修复。
+
+**网络验证边界**：已连接 Requests socket 可由观察线程中断；系统 DNS/connect/SSL 原生调用尚未暴露可用 socket 时不强制终止线程。受控 DNS 阻塞已证明服务如实报告可重试停止超时、保留活动槽位与所有权，原生调用返回后才确认退出。curl 在无响应体回调的响应头/完全停滞阶段依赖其原生请求总超时；不能宣称所有网络/磁盘操作在 20/50 ms 内结束。当前验证版本为 Python 3.12.10、Requests 2.34.2、urllib3 2.8.0、curl_cffi 0.16.3；连接登记使用 urllib3 私有池接口，升级依赖时须重跑真实连接矩阵。HTTP 代理与 HTTPS 源站分别通过，不冒称已验收 TLS 代理或真实站点。
 
 **下一步必须完成，不能因本阶段通过而关闭任务**
 
-历史关闭复核：当时工作区接入 `StopContext.activity()`、管理器线程登记及 TaskService 有界等待，新增 4 项受控回归并调整重启交接测试，相关组合 **147 passed，0 failed，0 skipped，3.72 秒**，XML 为 `build/closure-current-20261023-01.xml`，完整命令见[关闭复核](closure-review-2026-10-23.zh-CN.md)。该记录及首阶段证据保留，最新范围以上文 416 项为准。
+历史关闭复核：当时工作区接入 `StopContext.activity()`、管理器线程登记及 TaskService 有界等待，新增 4 项受控回归并调整重启交接测试，相关组合 **147 passed，0 failed，0 skipped，3.72 秒**，XML 为 `build/closure-current-20261023-01.xml`，完整命令见[关闭复核](closure-review-2026-10-23.zh-CN.md)。该记录及首阶段证据保留，最新范围以上文 538 项为准。
 
-1. 补齐所有 HTTP 响应在成功/失败/取消下的关闭，以及整个请求/响应体的绝对时限；正在执行的原生调用仍主要受既有超时约束，慢速持续响应尚未验收，不能宣称 50 ms 内结束网络或磁盘操作。
-2. UI 明确 cancelling/pausing，真实回收前保留槽位/状态；同步五语言、筛选和恢复映射，明确展示服务停止超时及重试，不能只增加英文异常。
-3. 兼容 Tk 的 Browser/Watcher 关闭等待仍需接通；核查字幕组件、模型准备和推理资源的取消回收，不把 Watcher 外层线程退出等同于其所有组件均已退出。
-4. 扩展各入口准备、HTTP、合并/发布、字幕与关闭的完整时序矩阵；覆盖重复停止、失败收尾及无残留工作者/子进程。媒体内容有效性、直链跨重启恢复仍分别由 007/017、009 完成。
+1. UI 明确 cancelling/pausing，真实回收前保留槽位/状态；同步五语言、筛选和恢复映射，明确展示服务停止超时及重试，不能只增加英文异常。网络/回收超时不能显示为已完成退出。
+2. 兼容 Tk 的 Browser/Watcher 关闭等待仍需接通；核查字幕组件、模型准备和推理资源的取消回收，不把 Watcher 外层线程退出等同于其所有组件均已退出。
+3. 扩展各入口准备、HTTP、合并/发布、字幕与关闭的完整时序矩阵；覆盖重复停止、失败收尾及无残留工作者/子进程。复核上文原生调用不可抢占边界，保留有界服务等待和真实归属，不以强杀或提前确认退出掩盖未完成 I/O。
+4. 最终按原验收清单逐项闭环后才能关闭 008；媒体内容有效性、直链跨重启恢复仍分别由 007/017、009 完成。
 
-本轮最终命令（只测试改动相关范围）：
+退出回收阶段命令（416 项历史，只测试改动相关范围；最新 538 项完整命令在网络证据的 `command` 字段）：
 
 ```powershell
 .venv/Scripts/python.exe -m pytest tests/test_downloader_retirement.py tests/test_console_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_stop_lifecycle.py tests/test_speed_limiter.py tests/test_storage_failures.py tests/test_download_storage.py tests/test_supjav.py tests/test_crawler_naming.py tests/test_listing_cancellation.py tests/test_persistence.py tests/test_subtitle_integration.py tests/test_task_service.py tests/test_slow_requeue.py tests/test_listing_pool.py tests/test_nogui_cli.py tests/test_qt_entrypoints.py tests/test_web_queue.py tests/test_smalltool_categories.py tests/test_smalltool_dates.py tests/test_smalltool_monitoring.py tests/test_smalltool_output.py tests/test_smalltool_schedule.py tests/test_watcher_stop_lifecycle.py tests/test_watcher_service.py tests/test_watcher_storage_safety.py tests/test_watcher_scan_limits.py tests/test_qt_watcher_controller.py -q --tb=short --timeout=20 --basetemp=build/uav008-retirement-delivery-final --junitxml=build/uav008-retirement-delivery-final.xml
 ```
 
 首次 CLI 基线测试因未捕获 KeyboardInterrupt 中止了 pytest，改好测试收尾后得到 2 条真实失败；两个 no-GUI 旧测试依赖先导入 `apps.browse`，改为可选属性补丁，消除测试顺序依赖。新增 FFmpeg/服务组合的前两次失败是裸对象夹具缺字段，修正后集成通过，不记为业务故障。详见续修证据中的 `fixture_notes`。
+
+网络阶段先确认 8 条原始失败，再补正式/兼容列表停止 4 条及会话准备预算 2 条失败，最终扩展到 48 项 HTTP/HTTPS、响应关闭和发布专项。初实现被真实 curl 回调和生成器关闭用例揭示的错误均已修正；连接池失败归还也纠正为只由 urllib3 归还一个占位项。首次 keepalive 夹具的 6 条服务端收尾错误、探索性 TLS 代理警告单独留证，最终使用正确关闭顺序和明确 HTTP 代理范围，不将它们算作已解决的生产缺陷。TLS 证书由现有 OpenSSL CLI 在隔离临时目录生成，工具缺失时相关用例才跳过；本机最终无跳过/警告。详见网络证据中的 `additional_baselines`、`implementation_regressions`、`fixture_notes` 和 `limitations`。
 
 本阶段未访问真实站点、未跑无关全量测试、未构建新 EXE，也未合并到 `main`；`main` 已完成到 006。下文原问题和验收清单保留，尚不勾选整阶段门槛。
 
@@ -49,6 +60,7 @@
 历史基线中，`_scrape()` 的网络返回、限速和文件写入路径缺少停止检查；`cancel_download()` 调用线程池 shutdown 后立即清理目录，管理器还可能再次 cleanup_temp。当前已补上文列出的停止检查和所有权/回收保护；UI 仍可能先显示已取消，需按剩余清单接通真实过渡状态。
 
 - [base.py](../../src/uav_downloader/sites/base.py)：`_scrape`、`_startCrawl`、`cancel_download`、`cleanup_temp`、`_remux_to_mp4`、`_cancellable_move`。
+- [core/http.py](../../src/uav_downloader/core/http.py)：`controlled_get` / `controlled_request`、`RequestBudget`、池归属登记及 `response_scope`；各站点复用，不重复创建不受控网络路径。
 - [browse.py](../../src/uav_downloader/apps/browse.py)：`DownloadManager.cancel_all`、`remove_item`、`restart`、`_cancel_contexts`、`_complete_download`、`_run_download`、`ModernApp._on_close`。
 - [watch.py](../../src/uav_downloader/apps/watch.py)：`SmallToolWorker.stop`、`cancel_active_download`、`_download_one`、`SmallToolApp._on_close`。
 - [missav.py](../../src/uav_downloader/sites/missav.py)：站点分片信号量；[supjav.py](../../src/uav_downloader/sites/supjav.py)：Range worker 和重试循环；[headless.py](../../src/uav_downloader/cli/headless.py)：CLI 调用方。

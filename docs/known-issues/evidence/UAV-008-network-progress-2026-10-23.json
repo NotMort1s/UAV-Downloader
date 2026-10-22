@@ -1,0 +1,133 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-22T19:20:54.254913+00:00",
+  "base_commit": "8ef2ed8",
+  "branch": "codex/fix-uav-008",
+  "versions": {
+    "python": "3.12.10",
+    "requests": "2.34.2",
+    "urllib3": "2.8.0",
+    "curl_cffi": "0.16.3",
+    "python_ssl": "OpenSSL 3.0.16 11 Feb 2025"
+  },
+  "final_suite": {
+    "junit": "build/uav008-network-listing-delivery.xml",
+    "passed": 538,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 23.63,
+    "network_lifecycle_cases": 48
+  },
+  "baseline": {
+    "junit": "build/uav008-http-baseline.xml",
+    "failed": 8,
+    "result": "Continuous body/header trickle defeated the read timeout and delayed cancellation; buffered, invalid-playlist and rejected-segment responses stayed open; stopped image content was written."
+  },
+  "implementation_regressions": [
+    "Real curl tests showed that returning zero from curl_cffi write_callback only warns and accepts bytes in the installed version. Use CURL_WRITEFUNC_ERROR to abort; both HTTP/HTTPS cancel cases now pass.",
+    "Closing a suspended streaming generator raised DownloadStopped instead of preserving GeneratorExit. Only ordinary transport exceptions are translated; both connection-reuse cases now pass.",
+    "Raising before the pool borrowed a connection, or returning it twice, could add an extra placeholder. Budget check now follows borrowing; urllib3 returns its single failure placeholder. Redirect regression has no pool-full warnings."
+  ],
+  "fixture_notes": [
+    "The first TLS/keepalive matrix had six server-teardown errors while idle fixture handlers waited for another request. Close the client session before joining and give fixture keepalive reads a one-second timeout. These are not six application defects.",
+    "An exploratory HTTPS-proxy case emitted an existing urllib3 unverified-proxy warning. The final proxy regression intentionally covers an HTTP proxy only; HTTPS origin certificate verification is covered separately. No claim of HTTPS-proxy verification."
+  ],
+  "contracts": {
+    "buffered": "Closed responses retain cached bytes/text/JSON; callers overridden in tests still close with response_scope/finally.",
+    "requests": "Reuse the original session/adapters, SSLContext, cookies and proxy managers. Borrowed pool connection ownership is tracked; one observer checks every 20 ms and shuts down only the current owner socket. Request owners close/read/join resources.",
+    "curl": "Buffered requests use native libcurl total timeout and a checked write callback returning CURL_WRITEFUNC_ERROR. No cross-thread curl.close() or forced termination.",
+    "fallback": "Session/route setup and curl-to-requests fallback share the same outer monotonic media budget; expired setup does not admit a new HTTP call.",
+    "direct": "Probe/header/idle timeout stays 60 s; each large-media response has a 3600 s absolute budget. Existing range/serial retry paths retain written bytes for an in-process retry; this is not cross-restart resume (UAV-009). Peer failure also interrupts connected range readers.",
+    "cover": "Write into a unique owned .uav-cover-*.part, close before publication and check stop after read/write. Remove only this owned temporary file; preserve unknown old .jpg.part files.",
+    "listing": "ListingRequest retains its public stopped Event and constructor; its managed StopContext aliases that Event. Formal/Tk workers scope fetches and finish it after disposal; normal cancellation is not logged as a fetch failure."
+  },
+  "proven": [
+    "HTTP and certificate-verified HTTPS continuous headers/body/zero-output gzip trickles expire by whole-request deadline and stop on cancellation.",
+    "Buffered gzip and regular content remain correct after close and the actual adapter is retained.",
+    "Redirect chains share a request budget; curl fallback does not reset it; connected HTTP proxy uses the same control.",
+    "Actual curl buffered decoding, native total timeout and body callback cancellation pass for HTTP/HTTPS.",
+    "A returned pool connection is not aborted when its previous consumer is stopped while a new request owns it.",
+    "Real serial/four-range readers close on stop; one failed range interrupts the other connected readers without setting a false user-cancel reason.",
+    "A blocked native DNS resolver with no exposed socket keeps the real managed worker and slot alive. Service close reports a retryable StopTimeoutError; releasing resolution lets the same worker retire and close retry succeed.",
+    "Invalid playlist/key/segment responses and exception-attached responses close. Image stop during read/write does not publish or remove unknown files.",
+    "All observed request scopes and observer threads, plus controlled loopback handlers, retire in fixture cleanup.",
+    "Both listing producer paths inherit a managed stop context linked to their existing Event and acknowledge completion only after their fetch scope exits; real HTTP/HTTPS cancellation now stops the connected fetch."
+  ],
+  "limitations": [
+    "No forced cancellation of system DNS/connect/SSL work before a usable socket is exposed. Ownership remains live and bounded service waits report timeout until native work returns; never infer real worker exit from the observer deadline alone.",
+    "Curl cancellation without body callbacks (headers or fully stalled response) remains bounded by its native total request timeout, not a universal 20/50 ms stop guarantee.",
+    "Native response control uses urllib3 pool internals; observed behavior is verified against the recorded installed versions, with both legacy and current Requests adapter connection methods instrumented.",
+    "TLS test certificates are temporary, generated by existing OpenSSL CLI in isolated pytest storage. TLS tests skip only when this optional test executable is absent; this final run had no skips.",
+    "No live external sites, TLS proxy acceptance, new EXE, physical display acceptance, unrelated full suite or remote publication."
+  ],
+  "remaining": [
+    "Cancelling/pausing UI states, five-language messages, filters/restoration and stop timeout retry presentation.",
+    "Legacy Tk Browser/Watcher close waits and subtitle model/component/inference resource cancellation.",
+    "All-entry stop timing/publication/cleanup completion audit before closing UAV-008."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/http.py",
+      "utf8_lf_sha256": "0fcd26346aa992689ea480922f88b78fe2c0d9f497bca4f5a13fca50f2b668b9"
+    },
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "bdefd967241b94b09f43ab1a2073add9644c211b2ca0b833444d70b3aa63408a"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "utf8_lf_sha256": "61c23e5bec4217adb3109ec4862cfe6a919159e58552a3447c7ef6b27964e00b"
+    },
+    {
+      "path": "src/uav_downloader/sites/hanime1.py",
+      "utf8_lf_sha256": "be6c33fc89c3dea3c636256507e472db7dd26e02d04f911e44478d72b6254c6e"
+    },
+    {
+      "path": "src/uav_downloader/sites/legacy/sites_91porn.py",
+      "utf8_lf_sha256": "3ddb76170e699ab83260a8a4e01d46c32d04f064ee26b7a745bd113b45f6f55d"
+    },
+    {
+      "path": "src/uav_downloader/sites/legacy/sites_javdb.py",
+      "utf8_lf_sha256": "2fc8ec7f9c33d985ee5f80be30ae99fe001ff0a4a34608be623050b644920a88"
+    },
+    {
+      "path": "tests/test_http_stop_lifecycle.py",
+      "utf8_lf_sha256": "9c5806c8c43907629bbdbac6f92ac8e6beb8199eecb7e9b9b846c4bfa740c187"
+    },
+    {
+      "path": "src/uav_downloader/core/listing_pool.py",
+      "utf8_lf_sha256": "1d110716717ce222630cec8c334dcbec9ff37f53e8628f6defc76ed3169e00b1"
+    },
+    {
+      "path": "src/uav_downloader/apps/browse.py",
+      "utf8_lf_sha256": "1f52e10ca252a626418c23592f7c1af46ba6052d71ca947bc204fe159cde180a"
+    }
+  ],
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_http_stop_lifecycle.py tests/test_proxy.py tests/test_cf_override.py tests/test_supjav.py tests/test_hanime1.py tests/test_missav_parsing.py tests/test_jable_extract.py tests/test_crawler_naming.py tests/test_storage_failures.py tests/test_download_storage.py tests/test_downloader_retirement.py tests/test_console_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_stop_lifecycle.py tests/test_speed_limiter.py tests/test_listing_cancellation.py tests/test_persistence.py tests/test_subtitle_integration.py tests/test_task_service.py tests/test_slow_requeue.py tests/test_listing_pool.py tests/test_nogui_cli.py tests/test_qt_entrypoints.py tests/test_web_queue.py tests/test_smalltool_categories.py tests/test_smalltool_dates.py tests/test_smalltool_monitoring.py tests/test_smalltool_output.py tests/test_smalltool_schedule.py tests/test_watcher_stop_lifecycle.py tests/test_watcher_service.py tests/test_watcher_storage_safety.py tests/test_watcher_scan_limits.py tests/test_qt_watcher_controller.py -q --tb=short --timeout=20 --basetemp=build/uav008-network-listing-delivery --junitxml=build/uav008-network-listing-delivery.xml",
+  "prior_related_runs": [
+    {
+      "junit": "build/uav008-network-related-final.xml",
+      "passed": 532,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 23.19,
+      "network_lifecycle_cases": 42
+    }
+  ],
+  "additional_baselines": [
+    {
+      "junit": "build/uav008-http-listing-baseline.xml",
+      "failed": 4,
+      "result": "Formal ListingPool and compatibility Tk producers had cancellation Events but did not pass them into active HTTP/HTTPS fetches."
+    },
+    {
+      "junit": "build/uav008-http-setup-baseline.xml",
+      "failed": 2,
+      "result": "Delayed curl/requests session construction reset the media budget and still admitted a network call after the outer deadline."
+    }
+  ]
+}

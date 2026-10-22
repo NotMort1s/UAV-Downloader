@@ -32,7 +32,7 @@ from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import updater
 from uav_downloader.core.queue_store import QueueSnapshotWriter, write_csv_snapshot
 from uav_downloader.core.listing_pool import ListingRequest
-from uav_downloader.core.stop import StopReason
+from uav_downloader.core.stop import StopReason, DownloadStopped, execution_scope
 from uav_downloader.core.ssl import SharedSSLAdapter, get_shared_ssl_context
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
@@ -3346,7 +3346,7 @@ class ModernApp(ctk.CTk):
             self._listing_requests = set()
         with self._listing_lock:
             if self._is_closing:
-                request.stopped.set()
+                request.stop.request(StopReason.SHUTDOWN)
             self._listing_requests.add(request)
             self._listing_status_request = request
         return request
@@ -3356,7 +3356,7 @@ class ModernApp(ctk.CTk):
         if lock is not None:
             with lock:
                 for request in self._listing_requests:
-                    request.stopped.set()
+                    request.stop.request(StopReason.SHUTDOWN if self._is_closing else StopReason.CANCEL)
                 self._listing_status_request = None
 
     def _crawl_listing(
@@ -3366,8 +3366,9 @@ class ModernApp(ctk.CTk):
         try:
             if not request.done.set_running_or_notify_cancel():
                 return
-            count = ModernApp._crawl_listing_request(
-                self, request, resolution, filename_template, not_before)
+            with execution_scope(request.stop):
+                count = ModernApp._crawl_listing_request(
+                    self, request, resolution, filename_template, not_before)
             request.done.set_result(count)
             return count
         except Exception as error:
@@ -3377,6 +3378,7 @@ class ModernApp(ctk.CTk):
         finally:
             with self._listing_lock:
                 self._listing_requests.discard(request)
+            request.stop.finish()
 
     def _crawl_listing_request(self, request, resolution, filename_template, not_before):
         """Crawl a listing URL across all pages; add every video to the queue."""
@@ -3421,6 +3423,8 @@ class ModernApp(ctk.CTk):
                 else:
                     page_url = MissAVBrowser.page_url(url, page)
                     videos = MissAVBrowser.fetch_page(page_url)
+            except DownloadStopped:
+                break
             except MirrorsBlockedError as e:
                 print(f'[crawl] page {page} blocked: {e}')
                 reason = T('mirrors_blocked')

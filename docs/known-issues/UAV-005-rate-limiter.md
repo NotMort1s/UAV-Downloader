@@ -4,6 +4,8 @@
 
 **问题与定位**
 
+2026-10-21，`dad1a11` 的 E01 已重建：进入等待后切不限速仍阻塞，恢复正速率后线程退出。此项是[下次唯一主任务](next-task-plan-2026-10-21.zh-CN.md)，目前仅完成诊断与安排，保持 OPEN。当前 Qt 设置经 `core/preferences.py` 保存参数并调用共享限速器，下文旧 UI 定位只作追溯。
+
 `acquire()` 只在入口检查不限速。线程进入令牌等待后，`set_limit(0)` 将令牌增长率和上限同时设为零，剩余字节无法消耗，等待线程不返回。此循环也没有取消入口。
 
 - [base.py](../../src/uav_downloader/sites/base.py)：`_SpeedLimiter.set_limit`、`acquire`、`M3U8Crawler._scrape`。

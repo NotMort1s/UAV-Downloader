@@ -11,6 +11,10 @@ core:
 
 Supporting references:
 
+- [Current issues and UX backlog (中文, 2026-10-21)](./known-issues/current-backlog-2026-10-21.zh-CN.md) —
+  system defects, workflow gaps, candidate improvements, evidence, and pending validation.
+- [Next repair task and dependency plan (中文, 2026-10-21)](./known-issues/next-task-plan-2026-10-21.zh-CN.md) —
+  UAV-005 scope, acceptance gates, and the ordered repair queue.
 - [v3.2.1 integration and validation (中文)](./v3.2.1-integration-2026-10-14.zh-CN.md) —
   upstream features in the shared core and Qt, regression results and current local builds.
 - [Private repository workflow (中文)](./private-repository-workflow.zh-CN.md) —

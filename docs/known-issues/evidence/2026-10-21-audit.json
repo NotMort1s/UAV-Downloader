@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "audit_date": "2026-10-21",
+  "run_time_utc": "2026-10-20T16:15:23.871514+00:00",
+  "source_commit": "dad1a1140d97f85c8780351ffeff5deb1155a20c",
+  "python": "3.12.10",
+  "scope": "offline baseline diagnostics, not repaired-behavior acceptance",
+  "network": "fake responses only; no live requests",
+  "data": "temporary synthetic media and application state only",
+  "probes": [
+    {
+      "id": "E01",
+      "issues": [
+        "UAV-005"
+      ],
+      "name": "limiter_wait",
+      "observed": {
+        "blocked_after_unlimited": true,
+        "recovered_after_positive_limit": true
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E02",
+      "issues": [
+        "UAV-004"
+      ],
+      "name": "resource_identity",
+      "observed": {
+        "cache_same": true,
+        "segment_same": true,
+        "output_same": true
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E03",
+      "issues": [
+        "UAV-007"
+      ],
+      "name": "zero_cache",
+      "observed": {
+        "pending": 0,
+        "download_started": false
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E04",
+      "issues": [
+        "UAV-008"
+      ],
+      "name": "late_segment",
+      "observed": {
+        "published_after_cancel": true,
+        "worker_result": [
+          true
+        ]
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E05",
+      "issues": [
+        "UAV-010"
+      ],
+      "name": "restored_state",
+      "observed": {
+        "warning_before": "synthetic subtitle failure",
+        "warning_after": "",
+        "action_before": "retry",
+        "action_after": "",
+        "model_state_after": "\u5b57\u5e55\u6a21\u578b\u6e96\u5099\u4e2d",
+        "model_action_after": ""
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E06",
+      "issues": [
+        "UAV-018"
+      ],
+      "name": "independent_writers",
+      "observed": {
+        "expected_records": 2,
+        "retained_records": 1,
+        "method": "two independent in-process managers; not a two-GUI integration test"
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E07",
+      "issues": [
+        "UAV-017"
+      ],
+      "name": "existing_output",
+      "observed": {
+        "download_reported_success": true,
+        "actual_bytes": 0
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E08",
+      "issues": [
+        "UAV-020"
+      ],
+      "name": "watcher_temporary_failure",
+      "observed": {
+        "saved_as_seen": true,
+        "skipped": true,
+        "reason": null
+      },
+      "baseline_anomaly_observed": true
+    },
+    {
+      "id": "E09",
+      "issues": [
+        "UAV-019"
+      ],
+      "name": "queue_capacity",
+      "observed": {
+        "unfinished_created": 5001,
+        "unfinished_saved": 5001,
+        "unfinished_restored": 5000
+      },
+      "baseline_anomaly_observed": true
+    }
+  ],
+  "diagnostic_errors": 0,
+  "observed_baseline_anomalies": 9
+}

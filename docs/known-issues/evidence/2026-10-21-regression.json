@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "audit_date": "2026-10-21",
+  "run_time_utc": "2026-10-20T16:15:43.801886+00:00",
+  "source_commit": "dad1a1140d97f85c8780351ffeff5deb1155a20c",
+  "python": "3.12.10",
+  "dependencies": {
+    "pytest": "9.1.1",
+    "requests": "2.34.2",
+    "m3u8": "6.0.0"
+  },
+  "environment": "installed CPython 3.12.10 plus existing .venv site-packages; not a frozen-artifact acceptance run",
+  "pytest_args": [
+    "tests/test_listing_pool.py",
+    "tests/test_storage_failures.py",
+    "tests/test_task_service.py",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "--basetemp",
+    "<unique temporary directory>"
+  ],
+  "isolation": "temporary APPDATA and Watcher portable state; plugin autoload disabled; no live sites or models",
+  "exit_code": 0,
+  "passed": 36,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "elapsed_seconds": 1.25,
+  "scope": "related listing producer, storage failure, task service regression only; not full suite or physical acceptance"
+}

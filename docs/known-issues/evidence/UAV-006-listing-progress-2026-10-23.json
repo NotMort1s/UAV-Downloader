@@ -1,0 +1,68 @@
+{
+  "issue": "UAV-006",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "base_commit": "9a9d175",
+  "baseline": "Three targeted tests failed before changes: compat check/add race, clear during cleanup losing new record, stale status callbacks",
+  "implemented": [
+    "Registered ListingRequest before starting compat threads",
+    "Shared atomic epoch/stop check and metadata enqueue",
+    "Atomic clear invalidation and record removal, slow cleanup outside lock",
+    "Status callbacks verify request identity and cancellation"
+  ],
+  "related_suite": {
+    "tests": 204,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "test_files": [
+    "test_listing_cancellation.py",
+    "test_listing_pool.py",
+    "test_pr56_regressions.py",
+    "test_task_service.py",
+    "test_persistence.py",
+    "test_subtitle_integration.py",
+    "test_download_workflow.py",
+    "test_slow_requeue.py",
+    "test_worker_limit.py",
+    "test_qt_v330_integration.py",
+    "test_ui_theme.py",
+    "test_browser_workflow_sizes.py"
+  ],
+  "command_log": "build/uav006-progress-verified.log",
+  "junit": "build/uav006-progress-verified.xml",
+  "remaining": [
+    "Same-URL new producer versus old active instance retirement and cleanup handoff still needs regression and implementation; coordinate with UAV-008",
+    "Do not mark UAV-006 complete from these passing cases"
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "utf8_lf_sha256": "34d0ce4fd78453884a5fc5b4d2ee8468468378a9085507242617d5cc86bb0be5"
+    },
+    {
+      "path": "src/uav_downloader/apps/browse.py",
+      "utf8_lf_sha256": "3f0a288ef796bb476bc50969e054a397fef803fe98d0c408e3e381a56a5733a1"
+    },
+    {
+      "path": "tests/test_listing_cancellation.py",
+      "utf8_lf_sha256": "7943d80ee3eba768244a55c139951e0bd078b0e458aa4a29cb23d309ca194adb"
+    },
+    {
+      "path": "tests/test_pr56_regressions.py",
+      "utf8_lf_sha256": "58eb1486671f844a7cec4b2eefd0be042fbab9e7459a6db385da942aa172ffbe"
+    }
+  ],
+  "unfinished_same_url_probe": {
+    "observed": {
+      "accepted": true,
+      "new_epoch": 1,
+      "active_epoch": 0,
+      "pending": 0,
+      "started": 1,
+      "item_state": "等待中"
+    },
+    "interpretation": "New producer is accepted but no replacement context is registered; current old instance is cancelled. This is an observed remaining defect, not a passing acceptance gate."
+  }
+}

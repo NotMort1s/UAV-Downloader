@@ -38,7 +38,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-001 | [缩放与拖动时画面异常](UAV-001-window-rendering.md) | 优先处理，视觉影响待实机定级 | IN_PROGRESS | 011（正式迁移的功能保留验收） |
 | UAV-002 | [下载任务暂停与继续](UAV-002-pause-resume.md) | P2，已确认需求 | IN_PROGRESS | 005、006、007、008、009、010 |
 | UAV-003 | [清除已完成任务](UAV-003-clear-completed.md) | P2，已确认需求 | OPEN | 006、010 |
-| UAV-006 | [取消或清空后列表抓取继续入队](UAV-006-listing-cancellation.md) | P1，按入口核验 | OPEN | 无 |
+| UAV-006 | [取消或清空后列表抓取继续入队](UAV-006-listing-cancellation.md) | P1，按入口核验 | IN_PROGRESS | 无 |
 | UAV-007 | [分片写入与断点完整性](UAV-007-segment-integrity.md) | P1 | OPEN | 004、008 |
 | UAV-008 | [取消、线程退出与清理时序](UAV-008-stop-lifecycle.md) | P1 | OPEN | 004、005 |
 | UAV-009 | [直链下载保留进度与恢复](UAV-009-direct-resume.md) | P2 | OPEN | 004、005、008 |

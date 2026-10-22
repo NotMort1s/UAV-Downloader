@@ -465,47 +465,56 @@ class DownloadManager:
     def cancellation_epoch(self):
         with self._lock:
             return self._cancel_epoch
-    def enqueue_listing_video(self, video, dest, epoch):
+    def enqueue_listing_video(self, video, dest, epoch, *, resolution='',
+                              filename_template='', not_before=None, cancel_check=None):
         """Validate producer epoch, add and dispatch under the same lock."""
         url = video.get('url', '')
         if not isinstance(url, str) or not M3U8Sites.VaildateUrl(url):
             return False
         evidence = trusted_chinese_subtitle_evidence(video)
         with self._lock:
-            if epoch != self._cancel_epoch or url in self._items:
+            if (epoch != self._cancel_epoch or url in self._items
+                    or (cancel_check is not None and cancel_check())):
                 return False
             self.add_item(url, name=video.get('title', ''), state='等待中', dest=dest,
-                          source_subtitle_evidence=evidence)
-            start_task = self._enqueue_locked(url, dest)
+                          source_subtitle_evidence=evidence, resolution=resolution,
+                          filename_template=filename_template, not_before=not_before,
+                          thumbnail=str(video.get('thumbnail') or ''),
+                          site=str(video.get('_site') or video.get('site') or ''))
+            start_task = self._enqueue_locked(url, dest, not_before)
         if start_task is not None:
             self._start_download_thread(start_task)
         return True
     def cancel_all(self, cleanup: bool = True):
         with self._lock:
-            self._cancel_epoch += 1
-            if self._schedule_timer is not None:
-                self._schedule_timer.cancel()
-                self._schedule_timer = None
-                self._schedule_deadline = 0.0
-            for _task, _dest, cleanup_done in self._restart_pending.values():
-                cleanup_done.set()
-            self._restart_pending.clear()
-            pending = list(self._pending)
-            pending_subtitles = list(self._subtitle_pending)
-            self._pending.clear()
-            self._subtitle_pending.clear()
-            active = list(self._active.values())
-            active_subtitles = list(self._subtitle_active.values())
-            contexts = pending + pending_subtitles + active + active_subtitles
-            for task in contexts:
-                task.cancelled.set()
-                self._set_state(task.url, '已取消')
+            contexts = self._cancel_all_locked()
         self._cancel_contexts(contexts, cleanup=cleanup)
 
+    def _cancel_all_locked(self):
+        self._cancel_epoch += 1
+        if self._schedule_timer is not None:
+            self._schedule_timer.cancel()
+            self._schedule_timer = None
+            self._schedule_deadline = 0.0
+        for _task, _dest, cleanup_done in self._restart_pending.values():
+            cleanup_done.set()
+        self._restart_pending.clear()
+        contexts = (list(self._pending) + list(self._subtitle_pending)
+                    + list(self._active.values()) + list(self._subtitle_active.values()))
+        self._pending.clear()
+        self._subtitle_pending.clear()
+        for task in contexts:
+            task.cancelled.set()
+            self._set_state(task.url, '已取消')
+        return contexts
+
     def clear_all(self):
-        self.cancel_all()
         with self._lock:
+            contexts = self._cancel_all_locked()
             self._items.clear()
+        # New-epoch work may arrive during slow cleanup. The old clear must
+        # never remove its record or include it in the old cancellation set.
+        self._cancel_contexts(contexts, cleanup=True)
     def _run(self, url: str, dest: str, epoch: int | None = None):
         """Compatibility entry point used by focused tests and older callers."""
         with self._lock:

@@ -31,6 +31,7 @@ from uav_downloader import sites as M3U8Sites
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import updater
 from uav_downloader.core.queue_store import QueueSnapshotWriter, write_csv_snapshot
+from uav_downloader.core.listing_pool import ListingRequest
 from uav_downloader.core.ssl import SharedSSLAdapter, get_shared_ssl_context
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
@@ -144,6 +145,9 @@ class ModernApp(ctk.CTk):
     def __init__(self, url: str = '', dest: str = 'download', lang: str = 'en'):
         super().__init__()
         self._is_closing = False
+        self._listing_lock = threading.Lock()
+        self._listing_requests = set()
+        self._listing_status_request = None
         self._startup_complete = False
         self._close_requested = False
         self._ui_queue = queue.SimpleQueue()
@@ -3314,9 +3318,10 @@ class ModernApp(ctk.CTk):
             self._dl_url_var.set('')
             self._status_lbl.configure(text=T('crawling_url'))
             dest = self._dest_var.get() or 'download'
+            request = ModernApp._register_listing(self, url, dest)
             threading.Thread(
                 target=self._crawl_listing,
-                args=(url, dest, resolution, filename_template, due),
+                args=(url, dest, resolution, filename_template, due, request),
                 daemon=True).start()
             return
         self._status_lbl.configure(text=T('url_not_supported'))
@@ -3333,23 +3338,68 @@ class ModernApp(ctk.CTk):
                 bool(re.match(r'https://(?:www\.)?supjav\.com/', url)) or
                 bool(re.match(r'https://(?:www\.)?hanime1\.me/', url)))
 
+    def _register_listing(self, url, dest):
+        request = ListingRequest('', url, dest, self._dlmgr.cancellation_epoch)
+        if getattr(self, '_listing_lock', None) is None:
+            self._listing_lock = threading.Lock()
+            self._listing_requests = set()
+        with self._listing_lock:
+            if self._is_closing:
+                request.stopped.set()
+            self._listing_requests.add(request)
+            self._listing_status_request = request
+        return request
+
+    def _stop_listing_requests(self):
+        lock = getattr(self, '_listing_lock', None)
+        if lock is not None:
+            with lock:
+                for request in self._listing_requests:
+                    request.stopped.set()
+                self._listing_status_request = None
+
     def _crawl_listing(
             self, url: str, dest: str, resolution: str = '',
-            filename_template: str = '', not_before: float = 0):
+            filename_template: str = '', not_before: float = 0, request=None):
+        request = request or ModernApp._register_listing(self, url, dest)
+        try:
+            if not request.done.set_running_or_notify_cancel():
+                return
+            count = ModernApp._crawl_listing_request(
+                self, request, resolution, filename_template, not_before)
+            request.done.set_result(count)
+            return count
+        except Exception as error:
+            if not request.done.done():
+                request.done.set_exception(error)
+            raise
+        finally:
+            with self._listing_lock:
+                self._listing_requests.discard(request)
+
+    def _crawl_listing_request(self, request, resolution, filename_template, not_before):
         """Crawl a listing URL across all pages; add every video to the queue."""
+        url, dest = request.url, request.destination
         gen = self._build_gen
         seen: set[str] = set()
         is_jable = bool(re.match(r'https://(?:www\.)?(?:jable\.tv|fs1\.app)/', url))
         is_supjav = bool(re.match(r'https://(?:www\.)?supjav\.com/', url))
         is_hanime1 = bool(re.match(r'https://(?:www\.)?hanime1\.me/', url))
-        epoch = self._dlmgr._cancel_epoch
+        epoch = request.epoch
+        added = 0
         fingerprints = set()
         reason = ''
         page = 1
 
         def _cancelled():
             return (self._is_closing or gen != self._build_gen or
-                    epoch != self._dlmgr._cancel_epoch)
+                    request.stopped.is_set() or epoch != self._dlmgr.cancellation_epoch)
+
+        def status(text):
+            def publish():
+                if (not _cancelled() and self._listing_status_request is request):
+                    self._status_lbl.configure(text=text)
+            self._ui(publish, gen=gen)
 
         while not _cancelled():
             try:
@@ -3399,7 +3449,6 @@ class ModernApp(ctk.CTk):
                 if video_url and video_url not in seen and M3U8Sites.VaildateUrl(video_url):
                     seen.add(video_url)
                     new_count += 1
-                    name = v.get('title', '')
                     candidate = dict(v)
                     candidate['_site'] = (
                         'JableTV' if is_jable
@@ -3407,35 +3456,26 @@ class ModernApp(ctk.CTk):
                         else 'Hanime1' if is_hanime1
                         else 'MissAV')
                     candidate['_source_listing_url'] = url
-                    self._dlmgr.add_item(
-                        video_url, name=name, state='等待中', dest=dest,
-                        source_subtitle_evidence=(
-                            trusted_chinese_subtitle_evidence(candidate)),
-                        resolution=resolution,
-                        filename_template=filename_template,
-                        thumbnail=str(v.get('thumbnail') or ''),
-                        site=candidate['_site'])
-                    self._dlmgr.enqueue(
-                        video_url, dest, not_before=not_before)
+                    if self._dlmgr.enqueue_listing_video(candidate, dest, epoch,
+                            resolution=resolution, filename_template=filename_template,
+                            not_before=not_before,
+                            cancel_check=lambda: request.stopped.is_set() or self._is_closing):
+                        added += 1
 
             if new_count == 0:
                 reason = T('selection_scan_repeated')
                 break  # No new videos on this page, stop
 
-            self._ui(lambda n=len(seen): self._status_lbl.configure(
-                text=T('crawling_url') + f' ({n})'), gen=gen)
+            status(T('crawling_url') + f' ({len(seen)})')
             page += 1
             for _ in range(3):
                 if _cancelled():
                     break
                 time.sleep(0.1)
 
-        n = len(seen)
-        if _cancelled():
-            reason = T('selection_scan_cancelled')
-        self._ui(lambda: self._status_lbl.configure(
-            text=(T('selection_all_partial', count=n, reason=reason)
-                  if reason else T('crawl_added', n=n))), gen=gen)
+        status(T('selection_all_partial', count=added, reason=reason)
+               if reason else T('crawl_added', n=added))
+        return added
 
     def _download_all(self):
         if not self._preflight_download_destination():
@@ -3457,9 +3497,10 @@ class ModernApp(ctk.CTk):
                 self._dl_url_var.set('')
                 self._status_lbl.configure(text=T('crawling_url'))
                 dest = self._dest_var.get() or 'download'
+                request = ModernApp._register_listing(self, url, dest)
                 threading.Thread(
                     target=self._crawl_listing,
-                    args=(url, dest, resolution, filename_template, due),
+                    args=(url, dest, resolution, filename_template, due, request),
                     daemon=True).start()
                 return
         dest = self._dest_var.get() or 'download'
@@ -3635,12 +3676,14 @@ class ModernApp(ctk.CTk):
                 not messagebox.askyesno(
                     T('cancel_all'), T('cancel_all_confirm'))):
             return
+        ModernApp._stop_listing_requests(self)
         self._dlmgr.cancel_all()
 
     def _clear_queue(self):
         if self._dlmgr.get_items() and not messagebox.askyesno(
                 T('clear_list'), T('clear_queue_confirm')):
             return
+        ModernApp._stop_listing_requests(self)
         self._dlmgr.clear_all()
         self._dl_gen += 1
         self._last_download_save_sig = None
@@ -3872,6 +3915,7 @@ class ModernApp(ctk.CTk):
         if not messagebox.askyesno(T('clear_saved_queue'),
                                    T('clear_saved_queue_confirm')):
             return
+        ModernApp._stop_listing_requests(self)
         self._dlmgr.clear_all()
         self._dl_gen += 1
         self._last_download_save_sig = None
@@ -4450,6 +4494,7 @@ class ModernApp(ctk.CTk):
         if self._is_closing and not getattr(self, '_close_requested', False):
             return
         self._is_closing = True
+        ModernApp._stop_listing_requests(self)
         if not getattr(self, '_startup_complete', True):
             self._close_requested = True
             return

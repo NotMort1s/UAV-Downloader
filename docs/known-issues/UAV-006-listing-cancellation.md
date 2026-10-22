@@ -1,10 +1,10 @@
 # UAV-006：取消或清空后列表抓取继续入队
 
-状态：`IN_PROGRESS`。优先级：P1。依赖：无。范围：Browser 列表 URL 批量抓取、队列入队、取消/全部清除/关闭。执行者：Codex，2026-10-23，分支 `codex/fix-uav-006`，业务基线 `9a9d175`。新增回归已在修改前确认 3 个失败：兼容 Tk 验证与添加之间取消仍复活任务、共享清空在慢清理期间误删新代次记录、旧 UI 回调覆盖取消后的状态。正在实施跨入口修复及完整验收。
+状态：`DONE`。优先级：P1。依赖：无。范围：Browser 列表 URL 批量抓取、队列入队、取消/全部清除/关闭。执行者：Codex，2026-10-23，分支 `codex/fix-uav-006`，业务基线 `9a9d175`。先确认兼容 Tk 取消竞争、共享清空误删新记录及旧 UI 回调 3 条基线失败，再补同 URL 交接的 4 条失败回归，修复后 290 项相关测试通过。[最终证据](evidence/UAV-006-listing-cancellation-2026-10-23.json)。
 
-当前已接入共享 `ListingRequest`，在启动线程前登记上下文、全部操作停止请求、完成后释放登记；兼容列表通过 `enqueue_listing_video` 的同一锁校验代次/停止信号并保留批次选项。共享 `clear_all` 将作废和记录清空放入同一临界区，清理留在锁外。仍需完成新旧同 URL 实例在清理/回收期间的交接验收，与后续 UAV-008 协同，不能提前标记整项完成。以下历史定位保留。
+现已接入共享 `ListingRequest`，在启动线程前登记上下文、全部操作停止请求、完成后释放登记；兼容列表通过 `enqueue_listing_video` 的同一锁校验代次/停止信号并保留批次选项。共享 `clear_all` 将作废和记录清空放入同一临界区，清理留在锁外。同 URL 新记录等待旧实例及所有清理请求完成后派发；旧完成/进度回调按 epoch 和已有 job_id 校验归属，不改写新记录。完整停止原因、所有网络/进程回收及 UI 过渡态仍由 UAV-008 完成。以下历史定位保留。
 
-阶段验证：204 项改动相关测试通过（7.62 秒），包含新兼容入口竞争/启动前取消/状态回调、Qt 既有生产者、共享队列、字幕/重排、关闭和实际 QML 回归；完整清单与源码摘要见[阶段证据](evidence/UAV-006-listing-progress-2026-10-23.json)。日志 `build/uav006-progress-verified.log`，JUnit 同名 XML。未跑无关全量测试、真实站点或构建 EXE。53 页测试改用真实管理器，验证所有 53 项已派发或排队，保留 32 并发上限。
+首次阶段验证为 204 项通过（7.62 秒），[阶段证据](evidence/UAV-006-listing-progress-2026-10-23.json)中的同 URL 未完成探针保留作历史，已由本次新增失败→通过回归闭环，不改写旧记录。53 页测试改用真实管理器，验证所有 53 项已派发或排队，保留 32 并发上限。
 
 2026-10-21：正式 Qt 的 `ListingPool`、`TaskService` 和 `enqueue_listing_video()` 已有停止事件、代次及锁内校验。当前相关 36 项组合回归通过，其中包括迟到列表响应、取消/清空/关闭与竞争边界，不把历史 Tk 故障说成 Qt 本轮仍复现。任务保持 OPEN 的原因是旧 Tk 兼容路径及专项完整验收尚未闭环；实施前先核对保留范围，复用现有协议，不重新写一套 Qt 入队机制。见[诊断与回归说明](evidence/2026-10-21-audit.md)。
 
@@ -37,12 +37,22 @@
 
 扩展 [test_persistence.py](../../tests/test_persistence.py)，或新增 `tests/test_listing_cancellation.py` 管理离线抓取 fixtures。
 
-- [ ] cancel_all、clear_all、清除已保存队列和关闭后，旧生产者均不能添加或启动任务。
-- [ ] 取消发生在网络返回前、返回后、入队前/锁竞争期间，都不能绕过原子校验。
-- [ ] 多个列表生产者、空页、异常页及重复视频情况受控；不残留“正在抓取”的错误提示。
-- [ ] 清空后显式新建的生产者可以正常入队，旧回调不影响新状态。
-- [ ] 测试无真实网络、无无限循环、无遗留线程，并记录最终原子入队接口。
+- [x] cancel_all、clear_all、清除已保存队列和关闭后，旧生产者均不能添加或启动任务。
+- [x] 取消发生在网络返回前、返回后、入队前/锁竞争期间，都不能绕过原子校验。
+- [x] 多个列表生产者、空页、异常页及重复视频情况受控；不残留“正在抓取”的错误提示。
+- [x] 清空后显式新建的生产者可以正常入队，旧回调不影响新状态。
+- [x] 测试无真实网络、无无限循环、无遗留线程，并记录最终原子入队接口。
 
-执行记录：旧 Tk/跨入口专项未完成；Qt 生产者上下文和原子入队接口已经实现，详见下文和 2026-10-21 更新，不能继续视为所有入口均待实现。
+## 最终执行记录
+
+共 290 项改动相关回归通过，0 failed/0 skipped，11.65 秒；其中 `test_listing_cancellation.py` 22 项，包含真实 TaskService actor、真实下载工作线程、旧任务阻塞与新任务等待、旧进度拒绝、新记录保存/重载。多个并行清理按上下文引用计数；工作者完成时若清理仍在执行，登记延迟完成而不是阻塞工作线程；最后一次清理结束后才释放旧槽位并派发新任务。重复旧完成回调不会移除或改写新实例，不阻塞其他 URL 的可用槽位。
+
+接口：`enqueue_listing_video(video, dest, epoch, *, resolution='', filename_template='', not_before=None, cancel_check=None)`。支持旧三参数调用，停止回调必须快速非阻塞。新增内部 `_cleanup_inflight` / `_deferred_completions` 与既有 restart 门闩协作；008 继续扩展此协议，不再建第二套清理所有权。工作上下文绑定既有队列 `job_id`，不改变 CSV schema。
+
+```powershell
+.venv/Scripts/python.exe -m pytest tests/test_listing_cancellation.py tests/test_listing_pool.py tests/test_pr56_regressions.py tests/test_task_service.py tests/test_persistence.py tests/test_subtitle_integration.py tests/test_download_workflow.py tests/test_slow_requeue.py tests/test_worker_limit.py tests/test_qt_v330_integration.py tests/test_ui_theme.py tests/test_browser_workflow_sizes.py tests/test_browser_selection.py tests/test_local_subtitles.py tests/test_qt_feature_parity.py tests/test_qt_i18n.py tests/test_qt_task_model.py tests/test_qt_v321_integration.py tests/test_queue_writer.py tests/test_storage_failures.py tests/test_task_queue_core.py -q --tb=short --timeout=20 --basetemp=build/uav006-final --junitxml=build/uav006-final.xml
+```
+
+按用户要求不运行无关全量测试，没有访问真实站点或构建新 EXE。网络请求/FFmpeg 等正在执行时的完整退出上限及“正在停止”状态由 UAV-008 单独验收，不随本任务关闭。
 
 2026-10-14，UAV-001 Qt 迁移引入了可复用的 [ListingPool](../../src/uav_downloader/core/listing_pool.py) 和 `DownloadManager.enqueue_listing_video(video, dest, epoch)`：生产者带停止事件，页面请求返回后检查；TaskService 串行发布，管理器在锁内校验 epoch 并添加/派发。17 个离线参数化/竞争检查及 Qt 集成验证了取消、清空、关闭、锁竞争、重复页、新 epoch 与关闭时批次发布。旧 `ModernApp._crawl_listing` 尚未采用新接口，下载工作者退出/清理仍沿用现有生命周期，UAV-006 和 UAV-008 不因此标记完成。

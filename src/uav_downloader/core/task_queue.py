@@ -197,13 +197,13 @@ class _DownloadTask:
         'slow_requeue_checked', 'prev_total', 'transfer_complete', 'transferred_bytes',
         'window_bytes', 'window_started', 'last_done', 'monitor_stop',
         'monitor_thread', 'monitor_unit', 'resolution', 'filename_template',
-        'retry_count', 'not_before', 'pause_requested',
+        'retry_count', 'not_before', 'pause_requested', 'job_id',
     )
     def __init__(
             self, url: str, dest: str, epoch: int,
             source_subtitle_evidence=(), resolution: str = '',
             filename_template: str = '', retry_count: int = 0,
-            not_before: float = 0):
+            not_before: float = 0, job_id: str = ''):
         self.url = url
         self.dest = dest
         self.epoch = epoch
@@ -229,6 +229,7 @@ class _DownloadTask:
         self.retry_count = max(0, int(retry_count or 0))
         self.not_before = max(0.0, float(not_before or 0))
         self.pause_requested = False
+        self.job_id = job_id
 
 
 class DownloadManager:
@@ -253,6 +254,8 @@ class DownloadManager:
         # touching the same temporary files at once.
         self._restart_pending: dict[
             str, tuple[_DownloadTask, str, threading.Event]] = {}
+        self._cleanup_inflight: dict[_DownloadTask, int] = {}
+        self._deferred_completions = {}
         # RLock: enqueue() and cancel_all() call _set_state() while holding
         # the lock — a plain Lock would deadlock the caller (often the main
         # GUI thread, freezing the app).
@@ -353,8 +356,9 @@ class DownloadManager:
                 contexts.append(active_subtitle)
             for task in contexts:
                 task.cancelled.set()
+            self._register_cleanup_locked(contexts)
             self._arm_schedule_locked()
-        self._cancel_contexts(contexts)
+        self._finish_cancel(contexts)
         if removed_subtitles:
             self._try_next_subtitle()
 
@@ -367,7 +371,8 @@ class DownloadManager:
         with self._lock:
             item = self._items.get(url)
             task = self._active.get(url)
-            if item is None or task is None:
+            if (item is None or task is None or task.epoch != self._cancel_epoch
+                    or not self._task_owns_item_locked(task)):
                 return False
             if automatic:
                 from uav_downloader.sites.base import speed_limiter
@@ -416,7 +421,7 @@ class DownloadManager:
 
     def enqueue(self, url: str, dest: str, not_before=None):
         with self._lock:
-            if self._url_inflight_locked(url):
+            if not self._can_enqueue_locked(url):
                 return False
             task = self._enqueue_locked(url, dest, not_before)
         if task is not None:
@@ -425,7 +430,7 @@ class DownloadManager:
 
 
     def _enqueue_locked(self, url, dest, not_before=None):
-        if self._url_inflight_locked(url):
+        if not self._can_enqueue_locked(url):
             return None
         item = self._items.get(url)
         if item:
@@ -448,12 +453,12 @@ class DownloadManager:
             item.source_subtitle_evidence,
             resolution=item.resolution,
             filename_template=item.filename_template,
-            not_before=due)
+            not_before=due, job_id=item.job_id)
         if due:
             self._pending.append(task)
             self._set_state(url, '已排程', progress=0, error='')
             self._arm_schedule_locked()
-        elif len(self._active) < self._max_concurrent:
+        elif not self._url_retiring_locked(url) and len(self._active) < self._max_concurrent:
             self._active[url] = task
             return task
         else:
@@ -488,7 +493,7 @@ class DownloadManager:
     def cancel_all(self, cleanup: bool = True):
         with self._lock:
             contexts = self._cancel_all_locked()
-        self._cancel_contexts(contexts, cleanup=cleanup)
+        self._finish_cancel(contexts, cleanup=cleanup)
 
     def _cancel_all_locked(self):
         self._cancel_epoch += 1
@@ -505,7 +510,9 @@ class DownloadManager:
         self._subtitle_pending.clear()
         for task in contexts:
             task.cancelled.set()
-            self._set_state(task.url, '已取消')
+            if self._task_owns_item_locked(task):
+                self._set_state(task.url, '已取消')
+        self._register_cleanup_locked(contexts)
         return contexts
 
     def clear_all(self):
@@ -514,7 +521,38 @@ class DownloadManager:
             self._items.clear()
         # New-epoch work may arrive during slow cleanup. The old clear must
         # never remove its record or include it in the old cancellation set.
-        self._cancel_contexts(contexts, cleanup=True)
+        self._finish_cancel(contexts, cleanup=True)
+
+    def _register_cleanup_locked(self, contexts):
+        for task in set(contexts):
+            self._cleanup_inflight[task] = self._cleanup_inflight.get(task, 0) + 1
+
+    def _finish_cancel(self, contexts, cleanup=True):
+        """Keep old contexts registered until both worker and cleanup finish.
+
+        A finishing worker defers its state transition instead of waiting on a
+        thread which might itself be stopping that worker. Repeated cancels
+        each retain their own cleanup reference.
+        """
+        completed = []
+        try:
+            self._cancel_contexts(contexts, cleanup=cleanup)
+        finally:
+            with self._lock:
+                for task in set(contexts):
+                    count = self._cleanup_inflight.get(task, 0) - 1
+                    if count > 0:
+                        self._cleanup_inflight[task] = count
+                    else:
+                        self._cleanup_inflight.pop(task, None)
+                        result = self._deferred_completions.pop(task, None)
+                        if result is not None:
+                            completed.append((task, result))
+            for task, (phase, state, progress, error) in completed:
+                finish = self._complete_download if phase == 'download' else self._complete_subtitle
+                finish(task, state, progress, error)
+            self._try_next()
+            self._try_next_subtitle()
     def _run(self, url: str, dest: str, epoch: int | None = None):
         """Compatibility entry point used by focused tests and older callers."""
         with self._lock:
@@ -525,7 +563,7 @@ class DownloadManager:
                     url, dest, self._cancel_epoch if epoch is None else epoch,
                     (
                         item.source_subtitle_evidence
-                        if item is not None else ()))
+                        if item is not None else ()), job_id=item.job_id if item is not None else '')
                 self._active[url] = task
         self._run_download(task)
     def _run_download(self, task: _DownloadTask):
@@ -656,6 +694,9 @@ class DownloadManager:
                 if candidate.not_before > time.time():
                     self._pending.append(candidate)
                     continue
+                if self._url_retiring_locked(candidate.url):
+                    self._pending.append(candidate)
+                    continue
                 self._active[candidate.url] = candidate
                 candidate.not_before = 0.0
                 item = self._items.get(candidate.url)
@@ -774,6 +815,19 @@ class DownloadManager:
             or any(task.url == url for task in self._pending)
             or any(task.url == url for task in self._subtitle_pending)
         )
+
+    def _can_enqueue_locked(self, url):
+        contexts = (*self._active.values(), *self._subtitle_active.values(),
+                    *self._pending, *self._subtitle_pending)
+        return not any(t.url == url and not t.cancelled.is_set() for t in contexts)
+
+    def _url_retiring_locked(self, url):
+        return (url in self._active or url in self._subtitle_active
+                or any(t.url == url for t in self._cleanup_inflight))
+
+    def _task_owns_item_locked(self, task):
+        item = self._items.get(task.url)
+        return item is not None and (not task.job_id or item.job_id == task.job_id)
     def _context_inflight_locked(self, task: _DownloadTask) -> bool:
         return (
             self._active.get(task.url) is task
@@ -785,6 +839,7 @@ class DownloadManager:
         return (
             task.cancelled.is_set()
             or task.epoch != self._cancel_epoch
+            or (bool(task.job_id) and not self._task_owns_item_locked(task))
             or not self._context_inflight_locked(task)
         )
     def _context_cancelled(self, task: _DownloadTask) -> bool:
@@ -801,6 +856,11 @@ class DownloadManager:
                            progress: int = -1, error=None):
         task.monitor_stop.set()
         with self._lock:
+            if self._active.get(task.url) is not task:
+                return
+            if self._cleanup_inflight.get(task, 0):
+                self._deferred_completions[task] = ('download', state, progress, error)
+                return
             restart = self._restart_pending.get(task.url)
             cleanup_done = (
                 restart[2]
@@ -813,11 +873,15 @@ class DownloadManager:
         with self._lock:
             if self._active.get(task.url) is not task:
                 return
+            if self._cleanup_inflight.get(task, 0):
+                self._deferred_completions[task] = ('download', state, progress, error)
+                return
             restart = self._restart_pending.get(task.url)
             restart_requested = (
                 restart is not None
                 and restart[0] is task
                 and task.epoch == self._cancel_epoch
+                and self._task_owns_item_locked(task)
                 and task.url in self._items)
             context_cancelled = self._context_cancelled_locked(task)
             self._active.pop(task.url, None)
@@ -829,7 +893,7 @@ class DownloadManager:
 
                     item.source_subtitle_evidence,
                     resolution=item.resolution,
-                    filename_template=item.filename_template)
+                    filename_template=item.filename_template, job_id=item.job_id)
 
                 item.reset_sizes()
                 self._pending.insert(0, replacement)
@@ -842,8 +906,8 @@ class DownloadManager:
                 if context_cancelled and state != '已取消':
                     if not task.pause_requested:
                         state, progress, error = '已取消', -1, None
-                self._set_state(
-                    task.url, state, progress=progress, error=error)
+                if task.epoch == self._cancel_epoch and self._task_owns_item_locked(task):
+                    self._set_state(task.url, state, progress=progress, error=error)
         self._try_next()
 
 
@@ -852,14 +916,18 @@ class DownloadManager:
         with self._lock:
             if self._subtitle_active.get(task.url) is not task:
                 return
+            if self._cleanup_inflight.get(task, 0):
+                self._deferred_completions[task] = ('subtitle', state, progress, error)
+                return
             if task.pause_requested:
                 state, progress, error = '已暫停', -1, ''
             elif self._context_cancelled_locked(task) and state != '已取消':
                 state, progress, error = '已取消', -1, None
-            self._set_state(
-                task.url, state, progress=progress, error=error)
+            if task.epoch == self._cancel_epoch and self._task_owns_item_locked(task):
+                self._set_state(task.url, state, progress=progress, error=error)
             self._subtitle_active.pop(task.url, None)
         self._try_next_subtitle()
+        self._try_next()
 
     @staticmethod
     def _cancel_contexts(contexts, cleanup: bool = True):
@@ -1140,7 +1208,7 @@ class DownloadManager:
                 self._items[abs_path] = item
             else:
                 item.local = True
-            task = _DownloadTask(abs_path, item.dest, self._cancel_epoch)
+            task = _DownloadTask(abs_path, item.dest, self._cancel_epoch, job_id=item.job_id)
             task.subtitle_mode = mode
             task.job = _LocalSubtitleJob(abs_path)
             self._subtitle_pending.append(task)
@@ -1258,7 +1326,7 @@ class DownloadManager:
                 item.source_subtitle_evidence,
                 resolution=item.resolution,
                 filename_template=item.filename_template,
-                retry_count=retry_count, not_before=due)
+                retry_count=retry_count, not_before=due, job_id=item.job_id)
             self._pending.append(replacement)
             self._set_state(
                 task.url, '等待重試', progress=0, error=error)

@@ -8,6 +8,7 @@ import pytest
 
 from uav_downloader.apps import browse
 from uav_downloader.core.task_queue import DownloadManager
+from uav_downloader.core.task_service import TaskService
 
 
 def app_fixture(monkeypatch):
@@ -145,3 +146,235 @@ def test_new_compat_producer_after_clear_has_independent_context(monkeypatch):
         callback()
     assert started==['https://missav.ai/en/abc-1']
     assert messages and not app._listing_requests
+
+
+@pytest.mark.parametrize('phase',['video','subtitle'])
+def test_same_url_new_generation_waits_for_old_instance_exit(tmp_path,phase):
+    manager=DownloadManager(max_concurrent=2)
+    started=[]
+    manager._start_download_thread=started.append
+    url='https://jable.tv/videos/handoff-001/'
+    manager.add_item(url,name='Old')
+    manager.enqueue(url,str(tmp_path))
+    old=started[0]
+    if phase=='subtitle':
+        manager._active.pop(url)
+        manager._subtitle_active[url]=old
+    manager.clear_all()
+    assert manager.enqueue_listing_video(dict(url=url,title='New'),str(tmp_path),manager.cancellation_epoch)
+    assert manager.pending_count==1 and started==[old]
+    manager._try_next()
+    assert started==[old], 'capacity must not overwrite the still-running old URL instance'
+    complete=manager._complete_download if phase=='video' else manager._complete_subtitle
+    complete(old,'已取消',error='old completion')
+    assert len(started)==2 and started[1] is not old
+    assert manager._active[url] is started[1] and manager.get_items()[0].name=='New'
+    assert not manager.get_items()[0].error
+    complete(old,'未完成',error='late old error')
+    assert manager._active[url] is started[1] and not manager.get_items()[0].error
+
+
+def test_new_same_url_waits_for_both_old_worker_and_slow_clear_cleanup(tmp_path,monkeypatch):
+    manager=DownloadManager(max_concurrent=2)
+    started=[]
+    manager._start_download_thread=started.append
+    url='https://jable.tv/videos/handoff-002/'
+    manager.add_item(url);manager.enqueue(url,str(tmp_path));old=started[0]
+    entered,release=threading.Event(),threading.Event()
+    errors=[]
+    def cleanup(contexts,cleanup=True):
+        entered.set();assert release.wait(3)
+    monkeypatch.setattr(manager,'_cancel_contexts',cleanup)
+    def clear():
+        try:manager.clear_all()
+        except Exception as error:errors.append(error)
+    worker=threading.Thread(target=clear)
+    try:
+        worker.start();assert entered.wait(2)
+        assert manager.enqueue_listing_video(dict(url=url,title='New'),str(tmp_path),manager.cancellation_epoch)
+        manager._complete_download(old,'已取消')
+        assert manager.active_count==1 and started==[old]
+        assert manager.get_items()[0].state=='等待中' and not manager.get_items()[0].error
+        release.set();worker.join(3)
+        assert not worker.is_alive() and not errors and len(started)==2
+        assert manager._active[url] is started[1] and manager.pending_count==0
+    finally:
+        release.set();worker.join(4)
+
+
+def test_old_row_identity_cannot_overwrite_readded_same_epoch_row(tmp_path):
+    manager=DownloadManager(max_concurrent=2)
+    started=[];manager._start_download_thread=started.append
+    url='https://jable.tv/videos/handoff-003/'
+    old_item=manager.add_item(url);manager.enqueue(url,str(tmp_path));old=started[0]
+    manager.remove_item(url)
+    assert manager.enqueue_listing_video(dict(url=url,title='New'),str(tmp_path),manager.cancellation_epoch)
+    new=manager.get_items()[0]
+    assert new.job_id!=old_item.job_id and manager.pending_count==1
+    manager._complete_download(old,'未完成',error='old row error')
+    assert manager._active[url] is started[1] and not new.error
+
+
+def test_overlapping_cancel_cleanups_all_finish_before_same_url_handoff(tmp_path,monkeypatch):
+    manager=DownloadManager(max_concurrent=2)
+    started=[];manager._start_download_thread=started.append
+    url='https://jable.tv/videos/handoff-004/'
+    manager.add_item(url);manager.enqueue(url,str(tmp_path));old=started[0]
+    entered=[threading.Event(),threading.Event()]
+    release=[threading.Event(),threading.Event()]
+    finished=[threading.Event(),threading.Event()]
+    calls=[];lock=threading.Lock();errors=[]
+    def cleanup(contexts,cleanup=True):
+        with lock:
+            index=len(calls);calls.append(contexts)
+        entered[index].set();assert release[index].wait(4)
+    monkeypatch.setattr(manager,'_cancel_contexts',cleanup)
+    def clear(index):
+        try:manager.clear_all()
+        except Exception as error:errors.append(error)
+        finally:finished[index].set()
+    workers=[threading.Thread(target=clear,args=(i,)) for i in range(2)]
+    try:
+        workers[0].start();assert entered[0].wait(2)
+        workers[1].start();assert entered[1].wait(2)
+        assert manager.enqueue_listing_video(dict(url=url,title='New'),str(tmp_path),manager.cancellation_epoch)
+        manager._complete_download(old,'已取消')
+        release[0].set();assert finished[0].wait(2)
+        assert started==[old] and manager.active_count==1
+        release[1].set()
+        for worker in workers:worker.join(3)
+        assert not errors and not any(worker.is_alive() for worker in workers)
+        assert len(started)==2 and manager._active[url] is started[1]
+    finally:
+        for event in release:event.set()
+        for worker in workers:
+            if worker.ident is not None:worker.join(4)
+
+
+def test_cleanup_exception_does_not_strand_same_url_replacement(tmp_path,monkeypatch):
+    manager=DownloadManager(max_concurrent=2)
+    started=[];manager._start_download_thread=started.append
+    url='https://jable.tv/videos/handoff-005/'
+    manager.add_item(url);manager.enqueue(url,str(tmp_path));old=started[0]
+    def failed(contexts,cleanup=True):
+        raise RuntimeError('synthetic cleanup error')
+    monkeypatch.setattr(manager,'_cancel_contexts',failed)
+    with pytest.raises(RuntimeError,match='synthetic cleanup'):
+        manager.clear_all()
+    assert manager.enqueue_listing_video(dict(url=url,title='New'),str(tmp_path),manager.cancellation_epoch)
+    manager._complete_download(old,'已取消')
+    assert len(started)==2 and manager._active[url] is started[1]
+
+
+def test_retiring_url_does_not_block_other_urls_with_free_capacity(tmp_path):
+    manager=DownloadManager(max_concurrent=2)
+    started=[];manager._start_download_thread=started.append
+    a,b='https://jable.tv/videos/handoff-006/','https://jable.tv/videos/handoff-007/'
+    manager.add_item(a);manager.enqueue(a,str(tmp_path));old=started[0]
+    manager.clear_all()
+    assert manager.enqueue_listing_video(dict(url=a),str(tmp_path),manager.cancellation_epoch)
+    assert manager.enqueue_listing_video(dict(url=b),str(tmp_path),manager.cancellation_epoch)
+    assert [task.url for task in started]==[a,b] and manager.pending_count==1
+    manager._complete_download(old,'已取消')
+    assert [task.url for task in started]==[a,b,a] and manager.pending_count==0
+
+
+@pytest.mark.parametrize('result',['empty','error','repeat'])
+def test_compat_empty_failed_or_repeated_pages_end_without_stale_crawling_status(monkeypatch,result):
+    app,started,messages,callbacks=app_fixture(monkeypatch)
+    calls=[]
+    def fetch(page):
+        calls.append(page)
+        if result=='error':raise ConnectionError('synthetic request failure')
+        return [] if result=='empty' else [dict(url='https://missav.ai/en/abc-1')]*2
+    monkeypatch.setattr(browse.MissAVBrowser,'fetch_page',fetch)
+    browse.ModernApp._crawl_listing(app,'https://missav.ai/en/new','download')
+    for callback in callbacks:callback()
+    assert not app._listing_requests and messages
+    assert messages[-1]!=browse.T('crawling_url')
+    assert len(started)==(1 if result=='repeat' else 0)
+    assert len(calls)==(2 if result=='repeat' else 1)
+
+
+def test_two_registered_compat_producers_stop_before_delayed_page_returns(monkeypatch):
+    app,started,messages,callbacks=app_fixture(monkeypatch)
+    entered=[threading.Event(),threading.Event()];release=threading.Event()
+    requests=[browse.ModernApp._register_listing(app,f'https://missav.ai/en/new?run={i}','download') for i in range(2)]
+    def fetch(page):
+        index=int(threading.current_thread().name.rsplit('-',1)[-1])
+        entered[index].set();assert release.wait(3)
+        return [dict(url=f'https://missav.ai/en/abc-{index+1}')]
+    monkeypatch.setattr(browse.MissAVBrowser,'fetch_page',fetch)
+    errors=[]
+    def run(request):
+        try:browse.ModernApp._crawl_listing(app,request.url,request.destination,request=request)
+        except Exception as error:errors.append(error)
+    workers=[threading.Thread(target=run,args=(request,),name=f'producer-{i}') for i,request in enumerate(requests)]
+    try:
+        for worker in workers:worker.start()
+        assert all(event.wait(2) for event in entered)
+        browse.ModernApp._cancel_all(app)
+        release.set()
+        for worker in workers:worker.join(3)
+        for callback in callbacks:callback()
+        assert not errors and not started and not messages
+        assert not app._listing_requests and all(request.done.result(0)==0 for request in requests)
+        assert not any(worker.is_alive() for worker in workers)
+    finally:
+        release.set()
+        for worker in workers:
+            if worker.ident is not None:worker.join(4)
+
+
+def test_task_actor_same_url_listing_handoff_runs_real_workers_and_saves_new_record(tmp_path,monkeypatch):
+    entered,release,new_started=threading.Event(),threading.Event(),threading.Event()
+    jobs,workers=[],[]
+    url='https://jable.tv/videos/actor-handoff-001/'
+    manager=DownloadManager(max_concurrent=2,subtitle_mode_getter=lambda:'none',
+                            slow_requeue_kbps_getter=lambda:0,auto_retry_count_getter=lambda:0)
+    class Job:
+        _cancel_job=False
+        def __init__(self,index):self.index=index;self._cancel_job=False
+        def is_url_vaildate(self):return True
+        def target_name(self):return f'Worker {self.index}'
+        def _get_video_savename(self):return str(tmp_path/'synthetic-media.mp4')
+        def cancel_download(self,cleanup=True):self._cancel_job=True
+        def start_download(self):
+            if self.index==0:
+                entered.set();assert release.wait(4)
+                return False
+            new_started.set()
+            (tmp_path/'synthetic-media.mp4').write_bytes(b'fixture media')
+            return True
+    def create(*args,**kwargs):
+        job=Job(len(jobs));jobs.append(job);return job
+    def start(task):
+        worker=threading.Thread(target=manager._run_download,args=(task,))
+        workers.append(worker);worker.start()
+    monkeypatch.setattr(browse.M3U8Sites,'CreateSite',create)
+    monkeypatch.setattr(manager,'_start_download_thread',start)
+    monkeypatch.setattr(browse.config,'get_minimum_free_gb',lambda:0)
+    service=TaskService(str(tmp_path/'queue.csv'),manager,
+        lambda site,base,page:[dict(url=url,title='New listing record')] if page==1 else [])
+    try:
+        service.ready.result(3)
+        service.submit('enqueue',url,str(tmp_path)).result(3);assert entered.wait(2)
+        old_id=manager.get_items()[0].job_id
+        service.submit('clear_all').result(3)
+        request=service.submit('enqueue','https://jable.tv/categories/chinese-subtitle/',str(tmp_path)).result(3)
+        assert request.done.result(3)==1
+        new_item=manager.get_items()[0]
+        assert new_item.job_id!=old_id and manager.pending_count==1 and len(jobs)==1
+        jobs[0]._progress_callback(99,100,1)
+        assert new_item.name=='New listing record' and new_item.progress==0
+        release.set();assert new_started.wait(3)
+        for worker in workers:worker.join(3)
+        assert not any(worker.is_alive() for worker in workers)
+        assert manager.active_count==0 and new_item.state=='已下載' and not new_item.error
+        service.submit('save').result(3)
+        restored=DownloadManager();restored.load_csv(str(tmp_path/'queue.csv'))
+        assert restored.get_items()[0].job_id==new_item.job_id
+        assert service.close().result(3)
+    finally:
+        release.set();service.abandon();service.listings.wait_stopped()
+        for worker in workers:worker.join(4)

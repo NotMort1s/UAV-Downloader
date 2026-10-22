@@ -1,0 +1,137 @@
+{
+  "issue": "UAV-004",
+  "status": "DONE",
+  "date": "2026-10-23",
+  "run_time_utc": "2026-10-22T17:00:31.442243+00:00",
+  "base_commit": "32cca5d",
+  "baseline": {
+    "test": "test_real_crawlers_isolate_cross_site_and_resolution_caches",
+    "result": "failed before implementation: three cross-site/quality crawlers used one directory"
+  },
+  "implementation_audit_regression": {
+    "test": "test_same_crawler_instance_revalidates_partial_cache_on_another_start",
+    "result": "failed on initial implementation; fixed per-session writer identity; passes in delivery suite"
+  },
+  "related_suite": {
+    "tests": 375,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0
+  },
+  "ownership_cases": [
+    "test_real_crawlers_isolate_cross_site_and_resolution_caches",
+    "test_os_lock_rejects_another_owner_in_same_process",
+    "test_lock_permission_error_is_storage_failure_not_another_owner",
+    "test_os_lock_excludes_other_process_and_recovers_after_exit[False]",
+    "test_os_lock_excludes_other_process_and_recovers_after_exit[True]",
+    "test_mirror_urls_share_task_ownership_but_versions_and_quality_do_not",
+    "test_cleanup_waits_for_active_owner_and_never_deletes_legacy_directory",
+    "test_previous_instance_cannot_clean_new_instance_cache",
+    "test_cache_manifest_is_required_and_legacy_files_are_preserved",
+    "test_changed_playlist_or_key_gets_another_cache",
+    "test_modified_or_unrecorded_segment_is_not_reused",
+    "test_same_title_different_resources_get_owned_outputs",
+    "test_unknown_output_and_part_are_preserved_instead_of_adopted[]",
+    "test_unknown_output_and_part_are_preserved_instead_of_adopted[valuable legacy video]",
+    "test_completed_same_resource_is_reused_only_while_digest_matches",
+    "test_signed_url_candidate_identity_preserves_media_selectors",
+    "test_production_hls_preserves_unknown_output_and_reuses_owned_mirror",
+    "test_signed_hls_refresh_revalidates_cache_without_storing_tokens",
+    "test_same_crawler_instance_revalidates_partial_cache_on_another_start",
+    "test_real_hls_cancel_defers_cleanup_until_worker_exit",
+    "test_storage_releases_locks_on_error",
+    "test_production_direct_owns_output_and_checks_signed_refresh_validator",
+    "test_same_hls_urls_with_changed_bytes_preserve_previous_output",
+    "test_signature_refresh_without_etag_requires_matching_bytes",
+    "test_completed_provenance_survives_later_cleanup",
+    "test_cannot_verify_source_does_not_report_previous_output_as_new_success",
+    "test_corrupt_entry_metadata_cannot_make_cache_or_output_valid",
+    "test_shortened_directory_hash_collision_still_has_one_owner",
+    "test_failed_manifest_replace_preserves_previous_recoverable_metadata",
+    "test_incomplete_owned_reservation_cannot_adopt_a_leftover_file",
+    "test_direct_validator_changes_stop_transfer_without_retry_or_fallback[False]",
+    "test_direct_validator_changes_stop_transfer_without_retry_or_fallback[True]",
+    "test_actual_storage_ownership_coordinates_processes_for_same_and_different_media",
+    "test_real_output_collision_remains_portable_with_unicode_and_long_title"
+  ],
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_download_storage.py tests/test_crawler_naming.py tests/test_filename_mode.py tests/test_pathlen.py tests/test_video_identity.py tests/test_speed_limiter.py tests/test_supjav.py tests/test_storage_failures.py tests/test_watcher_storage_safety.py tests/test_smalltool_monitoring.py tests/test_pr56_regressions.py tests/test_browser_workflow_sizes.py tests/test_subtitle_integration.py tests/test_web_queue.py tests/test_worker_limit.py tests/test_task_service.py tests/test_nogui_cli.py -q --tb=short --timeout=20 --basetemp=build/uav004-delivery --junitxml=build/uav004-delivery.xml",
+  "os_checks": [
+    {
+      "passed": true,
+      "platform": "win32",
+      "python": "3.12.10",
+      "checks": [
+        "actual process exclusion",
+        "OS releases ownership after process kill",
+        "existing lock file can be reused",
+        "owned manifest/write/cleanup"
+      ],
+      "scope": "OS locks and cache metadata only; no GUI, media, subtitles or full downloader runtime"
+    },
+    {
+      "passed": true,
+      "platform": "linux",
+      "python": "3.10.12",
+      "checks": [
+        "actual process exclusion",
+        "OS releases ownership after process kill",
+        "existing lock file can be reused",
+        "owned manifest/write/cleanup"
+      ],
+      "scope": "OS locks and cache metadata only; no GUI, media, subtitles or full downloader runtime"
+    }
+  ],
+  "acceptance": {
+    "cross_site_quality_and_version_isolation": true,
+    "real_process_exclusion_and_kill_recovery": true,
+    "late_cleanup_deferred_until_owner_exit": true,
+    "old_instance_cannot_clean_new_instance": true,
+    "unknown_files_and_unproven_caches_preserved": true,
+    "output_digest_and_source_verification": true,
+    "changed_bytes_at_same_url_create_content_revision": true,
+    "strong_etag_checked_during_direct_transfer": true,
+    "signed_urls_not_serialized": true,
+    "unicode_long_names_portable": true,
+    "corrupt_metadata_and_short_hash_collision_safe": true,
+    "atomic_metadata_replace_failure_preserves_previous_snapshot": true
+  },
+  "limits": [
+    "Only changed code and related callers tested; no unrelated full suite",
+    "No real sites, media decode/quality, physical UI or Docker acceptance",
+    "Linux Python 3.10.12 probe validates only OS locks/metadata; full project still requires Python >=3.12",
+    "Network filesystem/cross-host NAS lock semantics unverified",
+    "Revalidation without reliable remote validators can transfer the full data; HLS adds conditional requests",
+    "UAV-007/008/009/017 remaining scope is not closed by this change",
+    "Existing dist/v3.3.0-qt builds unchanged; no rebuilt EXEs or publishing"
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/download_storage.py",
+      "utf8_lf_sha256": "c6a029cdbaaa35cb2860c0541a83f58077566f8bdbdea3d934293e75a741f536"
+    },
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "b2486bf0cd375f07d2755f3bfd3e249f9b1c95f2825af463170b5c1d9f11a021"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "utf8_lf_sha256": "ea9a837fe1de577a8865cf22639ec8f7d7105886a7d5d3a4d8568036eaae67a3"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher.py",
+      "utf8_lf_sha256": "212f95e97f254110e3efec911480a34ca6095923083ee0338d0bba0b57fc6d37"
+    },
+    {
+      "path": "tests/test_download_storage.py",
+      "utf8_lf_sha256": "8bb5c2e2969620fbee84c2159acb9ede3590d6b331ea8497fb923b2f8dadf9a7"
+    },
+    {
+      "path": "tests/test_pathlen.py",
+      "utf8_lf_sha256": "ecc21baf93e64ab4aa06f212ac06bf9a9cb41cd8180501978e8ac06e88073de9"
+    },
+    {
+      "path": "tools/manual/check_storage_ownership.py",
+      "utf8_lf_sha256": "3f51f8d7c02d3ff2f4146ae621421d0b3802bb1707ac6230d877b3cc3cdde549"
+    }
+  ]
+}

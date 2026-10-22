@@ -27,11 +27,14 @@ import shutil
 import tempfile
 import ctypes
 import sys
+import hashlib
+from contextlib import nullcontext
 from urllib.parse import urlsplit, urlunsplit, urljoin
 from uav_downloader.core.video_identity import (
     normalize_source_subtitle_evidence,
     trusted_chinese_subtitle_evidence,
 )
+from uav_downloader.core.download_storage import DownloadStorage, identity_hash, task_identity, url_fingerprint
 
 
 class MirrorsBlockedError(Exception):
@@ -601,6 +604,7 @@ class M3U8Crawler:
         self._speed_start = 0.0
         self._last_error = None
         self._source_subtitle_evidence = ()
+        self._storage = None
         try:
             self._dirName = self.validate_url(url)
             if not self._dirName: return
@@ -609,7 +613,9 @@ class M3U8Crawler:
                 self._dest_folder = os.path.join(os.getcwd(), self._dirName)
             else:
                 self._dest_folder = os.path.abspath(savepath)
-            self._temp_folder = os.path.join(self._dest_folder, self._dirName)
+            self._storage = DownloadStorage(self._dest_folder,
+                task_identity(self._url, self._dirName, self._resolution_pref))
+            self._temp_folder = str(self._storage.cache)
 
             self.get_url_infos()
             self.add_source_video_metadata({'url': self._url})
@@ -625,7 +631,6 @@ class M3U8Crawler:
                             self._filename_template)
                     if len(self._dirName) > 80:
                         self._dirName = self._dirName[:80]
-                        self._temp_folder = os.path.join(self._dest_folder, self._dirName)
                     if not self._targetName.strip():
                         self._targetName = (_sanitize_filename(self._dirName)
                                             or 'video')
@@ -684,16 +689,94 @@ class M3U8Crawler:
                 raise StorageWriteError(self._dest_folder, exc) from exc
 
     def _get_video_savename(self):
+        storage = getattr(self, '_storage', None)
+        if storage is not None and storage.output is not None:
+            return str(storage.output)
         return os.path.join(self._dest_folder, self._targetName + ".mp4")
 
     def _get_image_savename(self):
         if self._imageUrl is None: return None
-        return os.path.join(self._dest_folder, self._targetName + ".jpg")
+        return os.path.splitext(self._get_video_savename())[0] + '.jpg'
 
     def get_url_full(self): return self._url
 
     def is_target_video_exist(self):
+        storage = getattr(self, '_storage', None)
+        if storage is not None:
+            return storage.output_exists()
         return os.path.exists(self._get_video_savename())
+
+    def _reserve_storage_output(self):
+        def candidate(attempt, owner):
+            suffix = '' if attempt == 0 else '_' + owner[:8] + (f'_{attempt}' if attempt > 1 else '')
+            name = _truncate_target_name(self._targetName + suffix, self._dest_folder, owner[:8] + str(attempt))
+            return os.path.join(self._dest_folder, name + '.mp4')
+        self._storage.reserve_output(candidate)
+
+    def _segment_is_reusable(self, index, url):
+        storage = getattr(self, '_storage', None)
+        if storage is not None:
+            return storage.reusable_segment(index, url)
+        return os.path.exists(self._seg_savename(index))
+
+    def _verify_owned_hls_output(self):
+        """Revalidate remote assets before trusting a previous completed file.
+
+        The media path, duration and signatures can stay the same while its
+        content changes. A strong ETag/304 or matching decrypted bytes is
+        required, rather than treating a stable URL as proof of identity.
+        """
+        storage = self._storage
+        if not storage.output_exists():
+            return
+        sources = []
+        changed = False
+        for index, url in enumerate(self._tsList):
+            if self._cancel_job:
+                return
+            previous = storage.segment_record(index)
+            request_headers = self._m3u8_headers()
+            etag = previous.get('etag', '')
+            strong = isinstance(etag, str) and etag.startswith('"') and etag.endswith('"')
+            if strong:
+                request_headers['If-None-Match'] = etag
+            response = _http_get(url, request_headers, timeout=25)
+            try:
+                if self._cancel_job:
+                    return
+                if response.status_code == 304 and strong and previous.get('sha256') and previous.get('bytes', 0) > 0:
+                    current = dict(previous, url_sha256=url_fingerprint(url))
+                elif response.status_code == 200:
+                    data = response.content
+                    if self._key_content:
+                        data = self._make_cipher(index).decrypt(data)
+                    data = self._transform_segment(data)
+                    if not _is_valid_ts_segment(data):
+                        raise RuntimeError('Cannot verify existing output: source segment is invalid')
+                    fresh_etag = (getattr(response, 'headers', {}) or {}).get('ETag',
+                                  (getattr(response, 'headers', {}) or {}).get('etag', ''))
+                    current = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                        url_sha256=url_fingerprint(url), etag=fresh_etag if isinstance(fresh_etag, str)
+                        and fresh_etag.startswith('"') and fresh_etag.endswith('"') else '')
+                else:
+                    raise ConnectionError('Cannot verify existing output against its media source; retry when it is available')
+                changed |= (current.get('bytes'), current.get('sha256')) != (previous.get('bytes'), previous.get('sha256'))
+                sources.append(current)
+            finally:
+                close = getattr(response, 'close', None)
+                if callable(close):
+                    close()
+        if changed:
+            # Preserve the previous output and its original provenance. A fresh
+            # content revision receives another cache and a disambiguated name.
+            descriptor = dict(self._media_descriptor,
+                content_revision=identity_hash([(s['bytes'], s['sha256']) for s in sources]))
+            storage.bind_media(descriptor)
+            storage.expect_segments(sources)
+            self._temp_folder = str(storage.cache)
+            self._reserve_storage_output()
+        else:
+            storage.confirm_output_sources(sources)
 
     def is_target_image_exist(self):
         if self._imageUrl is None: return True
@@ -730,11 +813,14 @@ class M3U8Crawler:
             else: m3u8urlPath.pop(-1)
             baseurl = '/'.join(m3u8urlPath)
             playListUrl = baseurl + '/' + uri.lstrip('/')
+        self._selected_playlist_url = playListUrl
         m3u8obj = self._load_m3u8(playListUrl)
         variantBase = playListUrl.rsplit('/', 1)[0] + '/'
         return m3u8obj, variantBase
 
     def _create_m3u8(self):
+        self._selected_playlist_url = self._m3u8url
+        variant = None
         m3u8urlList = self._m3u8url.split('/')
         m3u8urlList.pop(-1)
         downloadurl = '/'.join(m3u8urlList) + '/'
@@ -744,6 +830,11 @@ class M3U8Crawler:
             # Pick variant based on resolution preference
             best = select_variant(m3u8obj.playlists, self._resolution_pref)
             if best:
+                height, bandwidth = _variant_height_bw(best)
+                stream = getattr(best, 'stream_info', None)
+                variant = dict(height=height, bandwidth=bandwidth,
+                    codecs=getattr(stream, 'codecs', None), audio=getattr(stream, 'audio', None),
+                    video=getattr(stream, 'video', None), resolution=getattr(stream, 'resolution', None))
                 m3u8obj, downloadurl = self._getm3u8PlayList(best.uri)
 
         # Extract key info (store bytes + IV, not a cipher - cipher is NOT thread-safe)
@@ -780,6 +871,17 @@ class M3U8Crawler:
             self._tsList.append(tsUrl)
         if not self._tsList:
             raise Exception("m3u8 無有效片段（可能被阻擋或改版）")
+        # No raw signed URLs or AES material in the persisted descriptor.
+        self._media_descriptor = dict(kind='hls', variant=variant,
+            playlist=url_fingerprint(self._selected_playlist_url, signed=True),
+            sequence=self._media_sequence, key_method=self._key_method, key_iv=self._key_iv,
+            key_sha256=hashlib.sha256(self._key_content or b'').hexdigest(),
+            segments=[dict(url=url_fingerprint(url, signed=True),
+                duration=getattr(segment, 'duration', None),
+                byterange=getattr(segment, 'byterange', None),
+                discontinuity=bool(getattr(segment, 'discontinuity', False)),
+                init=url_fingerprint(getattr(getattr(segment, 'init_section', None), 'uri', ''), signed=True))
+                for url, segment in zip(self._tsList, m3u8obj.segments)])
 
     def _make_cipher(self, seq_num=0):
         """Create a fresh AES cipher for one segment (thread-safe)."""
@@ -976,14 +1078,29 @@ class M3U8Crawler:
             return False
         seq_num, url = task
         saveName = self._seg_savename(seq_num)
-        if os.path.exists(saveName):
+        if self._segment_is_reusable(seq_num, url):
             # Segment already on disk (e.g. from a resumed job) — drop from pending
             with self._speed_lock:
                 self._pending_set.discard((seq_num, url))
             return True
 
         try:
-            response = _http_get(url, self._m3u8_headers(), timeout=25)
+            storage = getattr(self, '_storage', None)
+            request_headers = self._m3u8_headers()
+            record = storage.segment_record(seq_num) if storage is not None else {}
+            conditional = bool(record.get('etag') and storage.local_segment_valid(seq_num)) if storage is not None else False
+            if conditional:
+                request_headers['If-None-Match'] = record['etag']
+            response = _http_get(url, request_headers, timeout=25)
+            if self._cancel_job:
+                return False
+            if response.status_code == 304 and conditional:
+                if storage.revalidate_segment(seq_num, url):
+                    with self._speed_lock:
+                        self._pending_set.discard((seq_num, url))
+                        self._cached_bytes = getattr(self, '_cached_bytes', 0) + record['bytes']
+                    return True
+                return False
             if response.status_code != 200:
                 return False
             content_ts = response.content
@@ -1010,6 +1127,10 @@ class M3U8Crawler:
                 os.replace(part, saveName)
             except OSError as exc:
                 raise StorageWriteError(saveName, exc) from exc
+            if storage is not None:
+                storage.record_segment(seq_num, url, content_ts,
+                    (getattr(response, 'headers', {}) or {}).get('ETag',
+                     (getattr(response, 'headers', {}) or {}).get('etag', '')))
             with self._speed_lock:
                 self._pending_set.discard((seq_num, url))
                 self._bytes_downloaded += len(content_ts)
@@ -1065,7 +1186,11 @@ class M3U8Crawler:
             tasks = list(self._pending_set)
             with concurrent.futures.ThreadPoolExecutor(max_workers=self._max_workers) as executor:
                 self._t2_executor = executor
-                list(executor.map(self._scrape, tasks, timeout=None))
+                try:
+                    list(executor.map(self._scrape, tasks, timeout=None))
+                except concurrent.futures.CancelledError:
+                    if not self._cancel_job:
+                        raise
             self._t2_executor = None
             still_pending = len(self._pending_set)
             if still_pending == 0:
@@ -1091,8 +1216,7 @@ class M3U8Crawler:
     def _prepareCrawl(self):
         self._pending_set = set()
         for i, url in enumerate(self._tsList):
-            saveName = self._seg_savename(i)
-            if not os.path.exists(saveName):
+            if not self._segment_is_reusable(i, url):
                 self._pending_set.add((i, url))
         if self._pending_set:
             self._startCrawl()
@@ -1113,16 +1237,26 @@ class M3U8Crawler:
         return self._get_image_savename()
 
     def cleanup_temp(self):
-        try:
-            temp = getattr(self, '_temp_folder', None)
-            dest = getattr(self, '_dest_folder', None)
-            if (temp and os.path.isdir(temp) and
-                    os.path.abspath(temp) != os.path.abspath(dest or '')):
-                shutil.rmtree(temp, ignore_errors=True)
-        except Exception:
-            pass
+        storage = getattr(self, '_storage', None)
+        return storage.cleanup() if storage is not None else False
 
     def start_download(self):
+        storage = getattr(self, '_storage', None)
+        with storage.session() if storage is not None else nullcontext():
+            if self._cancel_job:
+                return False
+            if storage is not None:
+                self._create_m3u8()
+                storage.bind_media(self._media_descriptor)
+                self._temp_folder = str(storage.cache)
+                self._reserve_storage_output()
+                self._verify_owned_hls_output()
+            result = self._start_download_owned()
+            if result and storage is not None and not storage.output_exists():
+                storage.publish_output()
+            return result
+
+    def _start_download_owned(self):
         if self._cancel_job:
             return False
         self._cancel_job = False
@@ -1131,7 +1265,8 @@ class M3U8Crawler:
         self.download_image()
         if not self.is_target_video_exist():
             self._create_temp_folder()
-            self._create_m3u8()
+            if getattr(self, '_storage', None) is None:
+                self._create_m3u8()
             if not self._cancel_job:
                 self._prepareCrawl()
             if not self._cancel_job and not self._pending_set:

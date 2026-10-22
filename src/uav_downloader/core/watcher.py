@@ -1528,9 +1528,8 @@ class SmallToolWorker:
         try:
             if site_obj.is_target_video_exist():
                 return  # Video completed, nothing to clean
-            temp = getattr(site_obj, '_temp_folder', None)
-            if temp and os.path.isdir(temp):
-                shutil.rmtree(temp, ignore_errors=True)
+            cleanup = getattr(site_obj, 'cleanup_temp', None)
+            if callable(cleanup) and cleanup():
                 self._log(f'  [CLEANUP] removed partial clips')
         except Exception:
             pass

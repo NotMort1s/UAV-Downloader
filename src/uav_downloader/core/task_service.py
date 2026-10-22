@@ -2,6 +2,7 @@
 import os
 import queue
 import threading
+from uav_downloader.core.stop import StopReason
 import time
 import shutil
 from concurrent.futures import Future
@@ -335,7 +336,7 @@ class TaskService:
                 self._final_snapshot = (rows[0],) + tuple(
                     ('未完成', row[1], row[2], '', *row[4:]) if row[0] in active else row
                     for row in rows[1:])
-            self.manager.cancel_all(cleanup=False)
+            self.manager.cancel_all(cleanup=False, reason=StopReason.SHUTDOWN)
             if self._abandoned.is_set():
                 raise RuntimeError('Close was abandoned')
             self.listings.wait_stopped()
@@ -376,7 +377,7 @@ class TaskService:
                 if isinstance(exc, StorageWriteError):
                     self.listings.stop_all()
                     self.files.stop_all()
-                    self.manager.cancel_all(cleanup=False)
+                    self.manager.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
                 if write_key is not None:
                     self._failed_writes[write_key] = action, deepcopy(args), exc
                 future.set_exception(exc)

@@ -39,7 +39,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-002 | [下载任务暂停与继续](UAV-002-pause-resume.md) | P2，已确认需求 | IN_PROGRESS | 005、006、007、008、009、010 |
 | UAV-003 | [清除已完成任务](UAV-003-clear-completed.md) | P2，已确认需求 | OPEN | 006、010 |
 | UAV-007 | [分片写入与断点完整性](UAV-007-segment-integrity.md) | P1 | OPEN | 004、008 |
-| UAV-008 | [取消、线程退出与清理时序](UAV-008-stop-lifecycle.md) | P1 | OPEN | 004、005 |
+| UAV-008 | [取消、线程退出与清理时序](UAV-008-stop-lifecycle.md) | P1 | IN_PROGRESS | 004、005（已完成）；复用 006 |
 | UAV-009 | [直链下载保留进度与恢复](UAV-009-direct-resume.md) | P2 | OPEN | 004、005、008 |
 | UAV-010 | [字幕错误和阶段状态持久化](UAV-010-subtitle-persistence.md) | P1 | IN_PROGRESS | 无 |
 | UAV-017 | [最终输出有效性与完成判定](UAV-017-output-validation.md) | P1 | OPEN | 004、007、008、010 |

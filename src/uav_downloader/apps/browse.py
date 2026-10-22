@@ -32,6 +32,7 @@ from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import updater
 from uav_downloader.core.queue_store import QueueSnapshotWriter, write_csv_snapshot
 from uav_downloader.core.listing_pool import ListingRequest
+from uav_downloader.core.stop import StopReason
 from uav_downloader.core.ssl import SharedSSLAdapter, get_shared_ssl_context
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
@@ -4521,7 +4522,7 @@ class ModernApp(ctk.CTk):
             self._close_snapshot = self._dlmgr.snapshot_csv()
         final_save = self._queue_writer.submit(self._close_snapshot)
 
-        self._dlmgr.cancel_all(cleanup=False)
+        self._dlmgr.cancel_all(cleanup=False, reason=StopReason.SHUTDOWN)
         self._poll_close_save(final_save, time.monotonic() + 10)
 
     def _poll_close_save(self, future, deadline):

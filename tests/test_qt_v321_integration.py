@@ -135,8 +135,8 @@ def test_command_destination_failure_cancels_work_and_late_import_without_cleanu
     manager = DownloadManager(); manager.add_item(VIDEO, state='等待中')
     cancelled = []
     real_cancel = manager.cancel_all
-    def cancel(cleanup=True):
-        cancelled.append(cleanup); return real_cancel(cleanup)
+    def cancel(cleanup=True, **kwargs):
+        cancelled.append(cleanup); return real_cancel(cleanup, **kwargs)
     manager.cancel_all = cancel
     entered, release = threading.Event(), threading.Event()
     service = TaskService(str(tmp_path / 'queue.csv'), manager)

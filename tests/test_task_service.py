@@ -13,11 +13,11 @@ def test_slow_cancel_does_not_block_submission_and_close_waits_for_commands(tmp_
     manager.add_item('https://example.test/a', state='下載中')
     original = manager.cancel_all
 
-    def cancel(cleanup=True):
+    def cancel(cleanup=True, **kwargs):
         if cleanup:
             entered.set()
             assert release.wait(3)
-        original(cleanup=cleanup)
+        original(cleanup=cleanup, **kwargs)
 
     manager.cancel_all = cancel
     service = TaskService(str(tmp_path / 'queue.csv'), manager)

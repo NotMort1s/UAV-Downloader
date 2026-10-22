@@ -5,6 +5,7 @@ import csv
 import re
 import os
 import threading
+from uav_downloader.core.stop import StopContext, StopReason, stop_scope
 import time
 import uuid
 from uav_downloader.apps.downloads import (
@@ -197,7 +198,7 @@ class _DownloadTask:
         'slow_requeue_checked', 'prev_total', 'transfer_complete', 'transferred_bytes',
         'window_bytes', 'window_started', 'last_done', 'monitor_stop',
         'monitor_thread', 'monitor_unit', 'resolution', 'filename_template',
-        'retry_count', 'not_before', 'pause_requested', 'job_id',
+        'retry_count', 'not_before', 'pause_requested', 'job_id', 'stop',
     )
     def __init__(
             self, url: str, dest: str, epoch: int,
@@ -212,7 +213,8 @@ class _DownloadTask:
         self.source_subtitle_evidence = (
             normalize_source_subtitle_evidence(
                 source_subtitle_evidence))
-        self.cancelled = threading.Event()
+        self.stop = StopContext()
+        self.cancelled = self.stop.requested
         self.download_started = None
         self.slow_requeue_checked = False
         self.prev_total = None
@@ -355,7 +357,8 @@ class DownloadManager:
             if active_subtitle is not None:
                 contexts.append(active_subtitle)
             for task in contexts:
-                task.cancelled.set()
+                task.pause_requested = False
+                task.stop.request(StopReason.CANCEL)
             self._register_cleanup_locked(contexts)
             self._arm_schedule_locked()
         self._finish_cancel(contexts)
@@ -405,7 +408,8 @@ class DownloadManager:
             cleanup_done = threading.Event()
             self._restart_pending[url] = (
                 task, restart_dest, cleanup_done)
-            task.cancelled.set()
+            task.pause_requested = False
+            task.stop.request(StopReason.RETRY, cleanup=True)
             task.monitor_stop.set()
             self._set_state(url, '等待中', progress=0, error='')
         # Keep cleanup outside the manager lock.  The replacement is created
@@ -490,12 +494,12 @@ class DownloadManager:
         if start_task is not None:
             self._start_download_thread(start_task)
         return True
-    def cancel_all(self, cleanup: bool = True):
+    def cancel_all(self, cleanup: bool = True, *, reason=StopReason.CANCEL):
         with self._lock:
-            contexts = self._cancel_all_locked()
+            contexts = self._cancel_all_locked(reason=reason)
         self._finish_cancel(contexts, cleanup=cleanup)
 
-    def _cancel_all_locked(self):
+    def _cancel_all_locked(self, reason=StopReason.CANCEL):
         self._cancel_epoch += 1
         if self._schedule_timer is not None:
             self._schedule_timer.cancel()
@@ -509,7 +513,8 @@ class DownloadManager:
         self._pending.clear()
         self._subtitle_pending.clear()
         for task in contexts:
-            task.cancelled.set()
+            task.pause_requested = False
+            task.stop.request(reason)
             if self._task_owns_item_locked(task):
                 self._set_state(task.url, '已取消')
         self._register_cleanup_locked(contexts)
@@ -570,22 +575,26 @@ class DownloadManager:
         url = task.url
         self._set_context_state(task, '準備中')
         try:
-            self._prep_sem.acquire()
+            if not task.stop.acquire(self._prep_sem, cancel_check=lambda: self._context_cancelled(task)):
+                self._complete_download(task, '已取消')
+                return
             try:
                 if self._context_cancelled(task):
                     self._complete_download(task, '已取消')
                     return
                 try:
-                    job = M3U8Sites.CreateSite(
-                        url, task.dest,
-                        resolution=task.resolution,
-                        filename_template=task.filename_template)
+                    with stop_scope(task.stop):
+                        job = M3U8Sites.CreateSite(
+                            url, task.dest,
+                            resolution=task.resolution,
+                            filename_template=task.filename_template)
                 except TypeError as exc:
                     # Preserve compatibility with third-party site factories
                     # that still implement the v2 positional signature.
                     if 'unexpected keyword argument' not in str(exc):
                         raise
-                    job = M3U8Sites.CreateSite(url, task.dest)
+                    with stop_scope(task.stop):
+                        job = M3U8Sites.CreateSite(url, task.dest)
                 if (
                         job is not None
                         and hasattr(job, 'add_source_subtitle_evidence')):
@@ -660,7 +669,7 @@ class DownloadManager:
             if isinstance(exc, StorageWriteError):
                 # No automatic queue advance or cleanup writes on a device
                 # that has just failed. The user must explicitly retry.
-                self.cancel_all(cleanup=False)
+                self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
                 self._complete_download(task, '已取消')
                 with self._lock:
                     self._set_state(url, '未完成', error=str(exc))
@@ -789,7 +798,7 @@ class DownloadManager:
         except SubtitleCancelled:
             task.cancelled.set()
         except StorageWriteError as exc:
-            self.cancel_all(cleanup=False)
+            self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
             self._complete_subtitle(task, '已取消')
             with self._lock:
                 self._set_state(task.url, '未完成', error=str(exc))
@@ -939,10 +948,16 @@ class DownloadManager:
             task.cancelled.set()
             task.monitor_stop.set()
             job = task.job
+            task.stop.request(StopReason.PAUSE if task.pause_requested else task.stop.reason or StopReason.CANCEL,
+                              cleanup=cleanup)
+            effective_cleanup = cleanup and task.stop.reason != StopReason.STORAGE_ERROR
             if not job or not hasattr(job, 'cancel_download'):
                 continue
             try:
-                job.cancel_download(cleanup=cleanup)
+                request_stop = getattr(job, 'request_stop', None)
+                if callable(request_stop):
+                    request_stop(task.stop.reason, cleanup=effective_cleanup)
+                job.cancel_download(cleanup=effective_cleanup)
             except TypeError:
                 try:
                     job.cancel_download()
@@ -950,7 +965,7 @@ class DownloadManager:
                     pass
             except Exception:
                 pass
-            if cleanup and hasattr(job, 'cleanup_temp'):
+            if effective_cleanup and hasattr(job, 'cleanup_temp'):
                 try:
                     job.cleanup_temp()
                 except Exception:

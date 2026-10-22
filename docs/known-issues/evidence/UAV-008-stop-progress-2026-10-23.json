@@ -1,0 +1,108 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "base_commit": "f972e15",
+  "related_suites": [
+    {
+      "junit": "build/uav008-boundaries-verified.xml",
+      "tests": 318,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    },
+    {
+      "junit": "build/uav008-transport-callers.xml",
+      "tests": 50,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0
+    }
+  ],
+  "total_unique_cases": 368,
+  "stop_cases": [
+    "test_already_stopped_same_volume_move_preserves_source",
+    "test_cancel_during_cffi_failure_never_starts_requests_fallback",
+    "test_cancel_latch_cannot_be_cleared_by_a_late_start_reset",
+    "test_cancelled_missav_worker_leaves_site_gate_before_owner_releases",
+    "test_cancelled_worker_exits_prepare_semaphore_without_waiting_for_owner",
+    "test_cross_device_copy_drops_data_read_after_stop",
+    "test_direct_stop_during_probe_does_not_bind_cache_or_create_output",
+    "test_explicit_cancel_after_pause_replaces_pause_intent",
+    "test_hls_backoff_wakes_on_stop_without_another_request",
+    "test_late_http_response_is_closed_and_not_returned_after_stop",
+    "test_merge_copy_observes_stop_between_reads_and_closes_before_cleanup",
+    "test_real_segment_worker_propagates_stop_to_transport_fallback",
+    "test_stop_during_segment_write_closes_part_without_publishing",
+    "test_stop_scope_is_restored_and_constructor_inherits_stop_before_parsing",
+    "test_stopped_remux_does_not_launch_new_subprocess",
+    "test_storage_stop_overrides_destructive_cleanup_intent",
+    "test_storage_stopped_job_does_not_clean_even_if_old_caller_requests_cleanup"
+  ],
+  "baseline": {
+    "initial": "First five baseline cases failed on f972e15; original MissAV gate fixture had an observation error and was corrected, not counted as defect proof",
+    "copy": "Two read-after-stop copy cases failed before the copy changes",
+    "probe": "Direct probe cancellation admitted cache/output work before the probe guard"
+  },
+  "implemented": [
+    "Monotonic stop latch and shared reasons, storage preservation priority",
+    "Stop-aware prepare/site semaphore waits and retry delays",
+    "Write-close-stop-check before HLS publication",
+    "Stop check before rename/remux and between copy reads/writes",
+    "Constructor and worker transport scope; no new transport fallback/mirror retry after stop",
+    "Direct probe and range admission reject late stop",
+    "Explicit shutdown/storage reasons and cancel overriding previous pause"
+  ],
+  "remaining": [
+    "StopContext.finished event exists but is NOT wired to actual completion",
+    "Complete HTTP response/FFmpeg/thread retirement and whole-request/trickle deadlines",
+    "UI cancelling/pausing and bounded close/recovery across task service, compatibility Tk, Watcher and CLI",
+    "Do not close UAV-008 or claim whole-task stop latency from these tests"
+  ],
+  "limitations": [
+    "No live supported sites, full suite or rebuilt EXEs",
+    "Main remains at completed UAV-006; this branch holds partial UAV-008 work"
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/stop.py",
+      "utf8_lf_sha256": "66569949ac5da32f2b9fdd10f4b8a1c8793b24753f8c430e9d65b1368e91b65e"
+    },
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "utf8_lf_sha256": "ad20920e9c013aa7b12e69e988f47bb99b375734feede91c79e92aedfafc4355"
+    },
+    {
+      "path": "src/uav_downloader/core/task_service.py",
+      "utf8_lf_sha256": "a8b35973d50dc65b079f20ce971d0cf404a2f33b2374d0e3d26180f7e8932363"
+    },
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "1786dce2db0d1f1efa41d2318085a40f529d39818223524ac81b1ecaf74bbf89"
+    },
+    {
+      "path": "src/uav_downloader/sites/missav.py",
+      "utf8_lf_sha256": "e2ced6d225595e5fdc4d2e410f0c78c7937f5327107b5971f32cb4fd4d58ebd5"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "utf8_lf_sha256": "5bbe35c32879dba0203954340bf71161364f4bb14d55e77b9078d315d0bd34c3"
+    },
+    {
+      "path": "src/uav_downloader/apps/browse.py",
+      "utf8_lf_sha256": "f25a11440b6316ec4751871c8bd42ea8cb822e610a51bb1ea86865d3b47952ac"
+    },
+    {
+      "path": "tests/test_stop_lifecycle.py",
+      "utf8_lf_sha256": "cf7a8113e59d414395bceb5786fb9b43c11bfeeb2b3488ec4890fd2d0a97c547"
+    },
+    {
+      "path": "tests/test_task_service.py",
+      "utf8_lf_sha256": "77afc42488f6ff98832c6f29b70c878a4327bb7323adaa574f0c168eb68f139a"
+    },
+    {
+      "path": "tests/test_qt_v321_integration.py",
+      "utf8_lf_sha256": "e0f506c99e8cfce99ca129f8e9819b84ff239cf5eb7bef629ecd48bf13e5f7ca"
+    }
+  ]
+}

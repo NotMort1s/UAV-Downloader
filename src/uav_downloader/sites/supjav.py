@@ -432,6 +432,8 @@ class SiteSupJav(M3U8Crawler):
                 return False
             if storage is not None:
                 descriptor = self._probe_direct_storage_identity()
+                if self._cancel_job:
+                    return False
                 storage.bind_media(descriptor)
                 self._temp_folder = str(storage.cache)
                 self._reserve_storage_output()
@@ -565,6 +567,8 @@ class SiteSupJav(M3U8Crawler):
         """Use up to four HTTP Range connections when the host supports ranges.
         The shared requests session mounts SharedSSLAdapter, which is required for every
         concurrent HTTPS path in this project. Return None to keep the serial fallback."""
+        if self._cancel_job:
+            return 0, 0
         session = _get_session()
         cached_probe = getattr(self, '_direct_probe_info', None)
         self._direct_probe_info = None
@@ -595,6 +599,9 @@ class SiteSupJav(M3U8Crawler):
                     probe.close()
                 except Exception:
                     pass
+
+        if self._cancel_job:
+            return 0, total
 
         ranges = _split_byte_ranges(
             total,
@@ -679,7 +686,7 @@ class SiteSupJav(M3U8Crawler):
                     retries += 1
                     if retries > _DIRECT_RANGE_RETRIES:
                         raise
-                    stop_event.wait(_DIRECT_RETRY_BASE_DELAY * retries)
+                    self._stop().wait(_DIRECT_RETRY_BASE_DELAY * retries, cancel_check=stop_event.is_set)
                 finally:
                     if response is not None:
                         try:
@@ -784,7 +791,7 @@ class SiteSupJav(M3U8Crawler):
                 retries += 1
                 if retries > _DIRECT_RANGE_RETRIES:
                     raise
-                time.sleep(_DIRECT_RETRY_BASE_DELAY * retries)
+                self._stop().wait(_DIRECT_RETRY_BASE_DELAY * retries)
             finally:
                 if resp is not None:
                     try:

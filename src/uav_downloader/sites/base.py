@@ -17,6 +17,7 @@ import urllib.request
 import m3u8
 from uav_downloader.core import config
 from uav_downloader.core.storage import StorageWriteError, storage_open
+from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, current_stop_context, stop_scope
 from Crypto.Cipher import AES
 from uav_downloader.core.config import headers
 import concurrent.futures
@@ -191,6 +192,9 @@ def fetch_with_mirrors(scraper, url, site_key, validate, timeout=15, headers_fac
         order = list(mirrors)
     saw_real = False
     for host in order:
+        context = current_stop_context()
+        if context is not None:
+            context.check()
         target = _swap_host(url, host)
         base_hdrs = dict(headers_factory(host) or {}) if headers_factory else {}
         ov = config.get_cf_override(host)
@@ -208,16 +212,26 @@ def fetch_with_mirrors(scraper, url, site_key, validate, timeout=15, headers_fac
             r = None
             transport_failures = 0
             while transport_failures < 2:             # 1 retry on transport error
+                if context is not None:
+                    context.check()
                 try:
                     r = scraper.get(
                         target, timeout=timeout, headers=hdrs or {}, cookies=cookies,
                         **config.proxy_request_kwargs())
                 except Exception:
+                    if context is not None:
+                        context.check()
                     r = None
                     transport_failures += 1
                     continue
+                _check_response_stop(r, context)
                 if r.status_code == 429 and rate_limit_waits:
-                    time.sleep(rate_limit_waits.pop(0))   # rate limited: wait, then same host again
+                    delay = rate_limit_waits.pop(0)
+                    if context is not None:
+                        context.wait(delay)
+                        context.check()
+                    else:
+                        time.sleep(delay)
                     continue
                 break
             if r is None:
@@ -517,21 +531,41 @@ def _is_cf_block_resp(resp):
         return False
 
 
+def _check_response_stop(response, context):
+    if context is not None and context.requested.is_set():
+        close = getattr(response, 'close', None)
+        if callable(close):
+            try:
+                close()
+            except Exception:
+                pass
+        context.check()
+    return response
+
+
 def _http_get(url, headers=None, timeout=20):
+    context = current_stop_context()
+    if context is not None:
+        context.check()
     if _use_cffi:
         try:
             cffi_headers = {
                 k: v for k, v in dict(headers or {}).items()
                 if str(k).lower() != 'user-agent'
             }
-            return _get_cffi_session().get(
+            response = _get_cffi_session().get(
                 url, headers=cffi_headers, timeout=timeout,
                 **config.proxy_request_kwargs())
+            return _check_response_stop(response, context)
+        except DownloadStopped:
+            raise
         except Exception:
-            pass
-    return _get_session().get(
+            if context is not None:
+                context.check()
+    response = _get_session().get(
         url, headers=dict(headers or {}), timeout=timeout,
         **config.proxy_request_kwargs())
+    return _check_response_stop(response, context)
 
 
 class M3U8Crawler:
@@ -541,6 +575,26 @@ class M3U8Crawler:
     segment_retry_rounds = 6
     segment_retry_base_delay = 1.5
     segment_retry_max_delay = 6.0
+
+    def _stop(self):
+        context = getattr(self, '_stop_context', None)
+        if context is None:
+            self._stop_context = context = current_stop_context() or StopContext()
+        return context
+
+    @property
+    def _cancel_job(self):
+        return self._stop().requested.is_set()
+
+    @_cancel_job.setter
+    def _cancel_job(self, value):
+        context = self._stop()
+        if value:
+            context.request(context.reason or StopReason.CANCEL)
+        # Startup's historical False/None assignments cannot revoke a stop.
+
+    def request_stop(self, reason=StopReason.CANCEL, cleanup=False):
+        self._stop().request(reason, cleanup=cleanup)
 
     @classmethod
     def validate_url(cls, url):
@@ -617,7 +671,9 @@ class M3U8Crawler:
                 task_identity(self._url, self._dirName, self._resolution_pref))
             self._temp_folder = str(self._storage.cache)
 
+            self._stop().check()
             self.get_url_infos()
+            self._stop().check()
             self.add_source_video_metadata({'url': self._url})
             if self.is_url_vaildate():
                 if self._targetName:
@@ -913,6 +969,8 @@ class M3U8Crawler:
 
     def _cancellable_move(self, src, dst):
         """Move src->dst honoring cancel. Fast same-volume rename, else chunked copy."""
+        if self._cancel_job:
+            return False
         try:
             os.replace(src, dst)   # same volume: instant + atomic
             return True
@@ -926,6 +984,8 @@ class M3U8Crawler:
                     if self._cancel_job:
                         break
                     buf = fi.read(4 * 1024 * 1024)
+                    if self._cancel_job:
+                        break
                     if not buf:
                         try: os.remove(src)
                         except OSError: pass
@@ -974,7 +1034,15 @@ class M3U8Crawler:
                             print(f"\n片段 {idx} 遺失, 合成失敗!!!", flush=True)
                         return 0
                     with storage_open(seg, 'rb') as f:
-                        shutil.copyfileobj(f, out, 1024 * 1024)
+                        while not self._cancel_job:
+                            data = f.read(1024 * 1024)
+                            if self._cancel_job:
+                                return 0
+                            if not data:
+                                break
+                            out.write(data)
+                        if self._cancel_job:
+                            return 0
                     remaining -= 1
                     print(f'\r合成影片中, 剩餘 {remaining} 個片段', end="")
             print()
@@ -1014,6 +1082,8 @@ class M3U8Crawler:
         return spent_time
 
     def _remux_to_mp4(self, merged_ts, out_mp4, workdir):
+        if self._cancel_job:
+            return False
         ffmpeg = locate_ffmpeg()
         if not ffmpeg:
             print('[合成] 找不到 ffmpeg，略過重新封裝', flush=True)
@@ -1073,6 +1143,14 @@ class M3U8Crawler:
         return False
 
     def _scrape(self, task):
+        try:
+            with stop_scope(self._stop()):
+                self._stop().check()
+                return self._scrape_one(task)
+        except DownloadStopped:
+            return False
+
+    def _scrape_one(self, task):
         """Download and decrypt one segment. task=(seq_num, url)"""
         if self._cancel_job or getattr(self, '_storage_error', None):
             return False
@@ -1123,6 +1201,12 @@ class M3U8Crawler:
             part = saveName + '.part'
             with storage_open(part, 'wb') as f:
                 f.write(content_ts)
+            if self._cancel_job:
+                try:
+                    os.remove(part)
+                except OSError:
+                    pass
+                return False
             try:
                 os.replace(part, saveName)
             except OSError as exc:
@@ -1202,7 +1286,7 @@ class M3U8Crawler:
                         retry_base_delay * round_num,
                         retry_max_delay)
                     if delay > 0:
-                        time.sleep(delay)
+                        self._stop().wait(delay)
 
         self._t2_executor = None
         spent = time.time() - self._speed_start
@@ -1241,6 +1325,14 @@ class M3U8Crawler:
         return storage.cleanup() if storage is not None else False
 
     def start_download(self):
+        with stop_scope(self._stop()):
+            try:
+                self._stop().check()
+                return self._start_download_scoped()
+            except DownloadStopped:
+                return False
+
+    def _start_download_scoped(self):
         storage = getattr(self, '_storage', None)
         with storage.session() if storage is not None else nullcontext():
             if self._cancel_job:
@@ -1284,7 +1376,8 @@ class M3U8Crawler:
 
     def cancel_download(self, cleanup=True):
         print("\n取消下載....", flush=True)
-        self._cancel_job = True
+        context = self._stop()
+        context.request(context.reason or StopReason.CANCEL, cleanup=cleanup)
         if self._t2_executor:
             try: self._t2_executor.shutdown(wait=False, cancel_futures=True)
             except TypeError: self._t2_executor.shutdown(wait=False)
@@ -1297,7 +1390,7 @@ class M3U8Crawler:
         if proc is not None:
             try: proc.kill()
             except Exception: pass
-        if cleanup:
+        if context.cleanup_requested:
             self.cleanup_temp()
         print("\n下載已取消", flush=True)
 

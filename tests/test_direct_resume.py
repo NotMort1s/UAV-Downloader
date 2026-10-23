@@ -92,6 +92,8 @@ class ByteServer:
         self.fail_once = False
         self.resolved_url = ''
         self.omit_length = False
+        self.probe_headers = {}
+        self.probe_status = None
 
     def get(self, url, headers=None, **kwargs):
         self.calls.append((url, dict(headers or {})))
@@ -105,6 +107,9 @@ class ByteServer:
         if ranged:
             response_headers['content-range'] = f'bytes {start}-{end}/{len(self.payload)}'
         status = 206 if ranged else 200
+        if probe:
+            response_headers.update(self.probe_headers)
+            status = self.probe_status or status
         if not probe:
             status = self.data_status or status
             response_headers.update(self.data_headers)
@@ -141,12 +146,13 @@ def live_crawler(tmp_path, monkeypatch, server, cls=SiteSupJav, *, token='first'
 
 @pytest.mark.parametrize('cls', [SiteSupJav, SiteHanime1])
 @pytest.mark.parametrize('workers', [1, 3])
-def test_new_instance_after_pause_downloads_only_missing_blocks(tmp_path, monkeypatch, cls, workers):
+@pytest.mark.parametrize('reason', [StopReason.PAUSE, StopReason.SHUTDOWN])
+def test_new_instance_after_pause_downloads_only_missing_blocks(tmp_path, monkeypatch, cls, workers, reason):
     server = ByteServer()
     first = live_crawler(tmp_path, monkeypatch, server, cls)
     def pause_after_checkpoint(done, total, speed):
         if done >= 4:
-            first._stop().request(StopReason.PAUSE)
+            first._stop().request(reason)
     first._progress_callback = pause_after_checkpoint
     with pytest.raises(DownloadStopped):
         first._download_direct()
@@ -162,7 +168,7 @@ def test_new_instance_after_pause_downloads_only_missing_blocks(tmp_path, monkey
     assert Path(resumed._get_video_savename()).read_bytes() == server.payload
     ranges = [h['Range'] for _, h in server.calls if h.get('Range') != 'bytes=0-0']
     assert ranges and all(int(value[6:].split('-')[0]) >= 4 for value in ranges)
-    assert progress[0] == (4, len(server.payload))
+    assert next(value for value in progress if value[1] > 0) == (4, len(server.payload))
     assert progress[-1] == (len(server.payload), len(server.payload))
     assert all('If-Match' in h and 'If-Range' in h for _, h in server.calls if h.get('Range') != 'bytes=0-0')
     assert not original_partial.exists()
@@ -528,3 +534,127 @@ def test_final_proof_rejects_file_tampering_after_transfer(tmp_path, monkeypatch
         job._download_direct()
     assert job._direct_transfer.path.exists()
     assert not Path(job._get_video_savename()).exists()
+
+
+@pytest.mark.parametrize('headers,status', [
+    ({'content-length': '2'}, 206),
+    ({'content-range': 'bytes 1-1/32'}, 206),
+    ({'content-encoding': 'gzip'}, 206),
+    ({'content-range': 'bytes 0-0/32'}, 200),
+    ({}, 416),
+])
+def test_invalid_probe_cannot_authorize_existing_cached_video(tmp_path, monkeypatch, headers, status):
+    server = ByteServer()
+    first = live_crawler(tmp_path, monkeypatch, server)
+    assert first._download_direct() is True
+    output = Path(first._get_video_savename())
+    before = output.read_bytes()
+    server.probe_headers, server.probe_status = headers, status
+    retry = live_crawler(tmp_path, monkeypatch, server)
+    with pytest.raises(ResourceChangedError):
+        retry._download_direct()
+    assert output.read_bytes() == before
+    assert retry.transfer_info.resume == 'restart_required'
+
+
+@pytest.mark.parametrize('cls', [SiteSupJav, SiteHanime1])
+def test_hls_fallback_resumes_direct_cache_and_reports_unverified_quality(tmp_path, monkeypatch, cls):
+    from uav_downloader.sites.base import M3U8Crawler
+    server = ByteServer()
+    first = live_crawler(tmp_path, monkeypatch, server, cls)
+    first._progress_callback = lambda done, *_: first._stop().request(StopReason.PAUSE) if done >= 4 else None
+    with pytest.raises(DownloadStopped):
+        first._download_direct()
+    partial = first._direct_transfer.path
+    server.calls.clear()
+    retry = live_crawler(tmp_path, monkeypatch, server, cls, workers=2)
+    retry._resolution_pref = '720'
+    retry._m3u8url = 'https://cdn.example.test/hls.m3u8'
+    retry._hls_sources = [('HLS', retry._m3u8url, {})]
+    hls_caches = []
+    def fail_hls(job):
+        with job._storage.session() as store:
+            store.bind_media(dict(kind='hls', media='controlled unrelated HLS'))
+            hls_caches.append(store.cache)
+            (store.cache / '000000.mp4').write_bytes(b'not direct bytes')
+        raise ConnectionError('controlled HLS failure')
+    monkeypatch.setattr(M3U8Crawler, 'start_download', fail_hls)
+    assert retry.start_download() is True
+    assert retry.transfer_info.kind == 'direct' and retry.transfer_info.fallback
+    assert retry.transfer_info.resume == 'resuming'
+    assert retry._resolution_pref == '720'
+    assert retry._direct_transfer.path == partial
+    assert all(path != partial.parent for path in hls_caches)
+    assert Path(retry._get_video_savename()).read_bytes() == server.payload
+    assert all(int(h['Range'][6:].split('-')[0]) >= 4 for _, h in server.calls if h.get('Range') != 'bytes=0-0')
+
+
+def test_service_close_save_reload_and_retry_reuses_real_direct_checkpoints(tmp_path, monkeypatch):
+    from uav_downloader.core import task_queue
+    from uav_downloader.core.task_service import TaskService
+    server = ByteServer()
+    entered, release, stopped = threading.Event(), threading.Event(), threading.Event()
+    first_job = []
+    def create(url, destination, **options):
+        job = live_crawler(Path(destination), monkeypatch, server)
+        job._url = url
+        job._m3u8url = None
+        job._source_subtitle_evidence = ()
+        if not first_job:
+            first_job.append(job)
+            real_start = job.start_download
+            def start():
+                progress = job._progress_callback
+                def blocked(done, total, speed):
+                    progress(done, total, speed)
+                    if done >= 4 and not entered.is_set():
+                        entered.set()
+                        assert release.wait(4)
+                job._progress_callback = blocked
+                return real_start()
+            job.start_download = start
+            real_cancel = job.cancel_download
+            def cancel(cleanup=True):
+                real_cancel(cleanup=cleanup)
+                stopped.set()
+            job.cancel_download = cancel
+        return job
+    monkeypatch.setattr(task_queue.M3U8Sites, 'CreateSite', create)
+    path = tmp_path / 'queue.csv'
+    media = tmp_path / 'media'
+    manager = task_queue.DownloadManager(subtitle_mode_getter=lambda: 'none', auto_retry_count_getter=lambda: 0)
+    service = TaskService(str(path), manager=manager)
+    try:
+        service.ready.result(3)
+        assert service.submit('enqueue', 'https://supjav.com/123.html', str(media)).result(3)
+        assert entered.wait(3)
+        closing = service.close()
+        assert stopped.wait(3)
+        assert not closing.done()
+        part = first_job[0]._direct_transfer.path
+        assert part.exists()
+        release.set()
+        assert closing.result(5)
+        assert first_job[0]._stop().reason == StopReason.SHUTDOWN
+        assert part.exists()
+    finally:
+        release.set()
+        service.abandon()
+    server.calls.clear()
+    restored = task_queue.DownloadManager(subtitle_mode_getter=lambda: 'none', auto_retry_count_getter=lambda: 0)
+    service = TaskService(str(path), manager=restored)
+    try:
+        service.ready.result(3)
+        row, = restored.snapshot_items()
+        assert row.state == '未完成' and row.action == 'retry'
+        assert row.source_kind == 'direct'
+        assert service.submit('retry', row.url).result(3)
+        assert restored.wait_stopped(timeout=5)
+        completed, = restored.snapshot_items()
+        assert completed.state == '已下載' and not completed.error
+        assert completed.resume_hint == 'resuming'
+        assert (media / 'resume-fixture.mp4').read_bytes() == server.payload
+        assert all(int(h['Range'][6:].split('-')[0]) >= 4 for _, h in server.calls if h.get('Range') != 'bytes=0-0')
+        assert service.close().result(5)
+    finally:
+        service.abandon()

@@ -8,6 +8,9 @@ UAV-010，2026-10-23。实现：`core/task_outcome.py`、`task_queue.py`、
 保留旧列顺序，末尾追加以下列。`snapshot_csv()` 在管理器锁内生成不可变 tuple；
 沿用 `QueueSnapshotWriter` 的修订号、串行发布及临时文件/fsync/原子替换。
 
+009 后续在本节六列之后可选追加来源类型/降级/恢复提示三列，详见[直链契约](direct-transfer-contract.zh-CN.md)；
+不改变阶段 schema 1 的字段含义或旧格式读取方式。
+
 | 列 | 含义与默认值 |
 | --- | --- |
 | 結果版本 | 字符串 `1`；无此列时按旧状态迁移；未来/非法版本降为可恢复未完成 |

@@ -33,6 +33,23 @@ def test_progress_updates_keep_model_rows_and_only_notify_changed_roles():
     assert resets == [] and model.rowCount() == 0
 
 
+def test_source_notice_role_changes_without_resetting_delegate():
+    from uav_downloader.core.transfer_info import TransferInfo
+    application = QCoreApplication.instance() or QCoreApplication([])
+    manager = DownloadManager()
+    item = manager.add_item('https://supjav.com/123.html', state='下載中')
+    model = DownloadListModel()
+    model.refresh(manager.snapshot_items())
+    resets, changes = [], []
+    model.modelReset.connect(lambda: resets.append(True))
+    model.dataChanged.connect(lambda first, last, roles: changes.append(roles))
+    item.transfer_info = TransferInfo('direct', True, 'full_response')
+    model.refresh(manager.snapshot_items())
+    changed = {model.ROLES[role].decode() for roles in changes for role in roles}
+    assert changed == {'source_kind', 'source_fallback', 'resume_hint'}
+    assert not resets
+
+
 def test_append_and_remove_preserve_unaffected_task_identity():
     application = QCoreApplication.instance() or QCoreApplication([])
     manager = DownloadManager()

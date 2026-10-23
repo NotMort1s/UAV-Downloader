@@ -4300,6 +4300,10 @@ class ModernApp(ctk.CTk):
             'job_details', site=item.site or site_name(item.url),
             code=video_code(item.url, display_name), resolution=resolution)
         detail_color = TEXT_DIM
+        from uav_downloader.core.transfer_info import transfer_summary
+        source_detail = transfer_summary(item.transfer_info, resolution)
+        if source_detail:
+            detail = source_detail
         if item.error and item.state in (
                 '未完成', '封鎖/解析失敗', '已下載', '下載中'):
             if item.error == ERR_BLOCKED:
@@ -4443,6 +4447,9 @@ class ModernApp(ctk.CTk):
             'error_code': item.error_code,
             'error': item.error,
             'retry_count': item.retry_count,
+            'source_kind': item.transfer_info.kind,
+            'source_fallback': item.transfer_info.fallback,
+            'resume_hint': item.transfer_info.resume,
         }
         try:
             self.clipboard_clear()

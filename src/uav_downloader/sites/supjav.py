@@ -27,6 +27,7 @@ from uav_downloader.core import config
 from uav_downloader.core.download_storage import ResourceChangedError, file_digest
 from uav_downloader.core.direct_transfer import DirectTransfer
 from uav_downloader.core.direct_download import DirectDownloader
+from uav_downloader.core.transfer_info import TransferInfo, transfer_summary
 from uav_downloader.core.http import controlled_get, controlled_request
 
 
@@ -404,6 +405,7 @@ class SiteSupJav(M3U8Crawler):
             return self._start_download_sources()
 
     def _start_download_sources(self):
+        self._direct_source_fallback = False
         sources = getattr(self, '_hls_sources', None) or (
             [('HLS', self._m3u8url, getattr(self, '_extra_headers', {}))] if self._m3u8url else [])
         last_error = None
@@ -423,6 +425,7 @@ class SiteSupJav(M3U8Crawler):
                 print(f'\n[SupJav] {name} failed; trying the next playback source.', flush=True)
                 self.cleanup_temp()
         if getattr(self, '_direct_url', None):
+            self._direct_source_fallback = last_error is not None
             return self._download_direct()
         if last_error:
             raise last_error
@@ -438,7 +441,23 @@ class SiteSupJav(M3U8Crawler):
 
     def _download_direct(self):
         with execution_scope(self._stop()):
-            return self._download_direct_scoped()
+            self.transfer_info = TransferInfo('direct', bool(getattr(self, '_direct_source_fallback', False)), 'checking')
+            self._progress_unit = 'bytes'
+            print(transfer_summary(self.transfer_info, getattr(self, '_resolution_pref', 'highest')), flush=True)
+            progress = getattr(self, '_progress_callback', None)
+            if callable(progress):
+                progress(0, 0, 0)
+            try:
+                return self._download_direct_scoped()
+            except ResourceChangedError:
+                self._set_transfer_resume('restart_required')
+                raise
+
+    def _set_transfer_resume(self, hint):
+        previous = self.transfer_info
+        self.transfer_info = TransferInfo.from_fields(previous.kind, previous.fallback, hint)
+        if self.transfer_info != previous:
+            print(transfer_summary(self.transfer_info, getattr(self, '_resolution_pref', 'highest')), flush=True)
 
     def _download_direct_scoped(self):
         self._direct_transfer = None
@@ -468,6 +487,7 @@ class SiteSupJav(M3U8Crawler):
         self._direct_probe_info = None
         self._direct_expected_etag = ''
         self._direct_total_bytes = 0
+        self._direct_last_modified_sha256 = ''
         response = None
         descriptor = dict(kind='direct', url=url_fingerprint(self._direct_url))
         try:
@@ -476,14 +496,29 @@ class SiteSupJav(M3U8Crawler):
                          'Range': 'bytes=0-0', 'Accept-Encoding': 'identity'},
                 timeout=60, stream=True, context=self._stop(), allow_redirects=True, **config.proxy_request_kwargs())
             headers = {str(key).lower(): value for key, value in (getattr(response, 'headers', {}) or {}).items()}
+            modified = headers.get('last-modified', '')
+            if isinstance(modified, str) and modified:
+                self._direct_last_modified_sha256 = hashlib.sha256(modified.encode()).hexdigest()
             info = _content_range(headers.get('content-range'))
             status = getattr(response, 'status_code', 0)
-            if status == 206 and info and info[:2] == (0, 0):
+            if str(headers.get('content-encoding', 'identity')).strip().lower() not in {'', 'identity'}:
+                raise ResourceChangedError('Direct media probe returned encoded bytes')
+            if status == 206:
+                if not info or info[:2] != (0, 0):
+                    raise ResourceChangedError('Direct media probe returned an incorrect Content-Range')
+                if 'content-length' in headers and str(headers['content-length']) != '1':
+                    raise ResourceChangedError('Direct media probe returned an incorrect Content-Length')
                 self._direct_probe_info = dict(total=info[2], range_supported=True)
                 size = info[2]
             elif status == 200:
+                if 'content-range' in headers:
+                    raise ResourceChangedError('Full direct probe returned unexpected partial metadata')
                 self._direct_probe_info = dict(range_supported=False)
                 size = int(headers.get('content-length') or 0)
+                if size < 0 or size > 2**63 - 1:
+                    raise ResourceChangedError('Direct media probe returned an invalid total length')
+            elif status == 416:
+                raise ResourceChangedError('Direct media probe range is no longer satisfiable')
             else:
                 return descriptor
             self._direct_total_bytes = size if size > 0 else 0
@@ -494,6 +529,8 @@ class SiteSupJav(M3U8Crawler):
                     resolved=url_fingerprint(getattr(response, 'url', None) or self._direct_url, signed=True),
                     bytes=size, etag_sha256=hashlib.sha256(etag.encode()).hexdigest())
             return descriptor
+        except (ResourceChangedError, StorageWriteError, DownloadStopped):
+            raise
         except Exception:
             return descriptor
         finally:
@@ -541,8 +578,11 @@ class SiteSupJav(M3U8Crawler):
     def _new_direct_transfer(self, *, reusable):
         descriptor = getattr(self, '_direct_media_descriptor', {})
         total = getattr(self, '_direct_total_bytes', 0) or descriptor.get('bytes', 0)
+        etag = getattr(self, '_direct_expected_etag', '')
         return DirectTransfer(self._storage, total, reusable=reusable,
-                              context=self._stop(), block_size=_DIRECT_BLOCK_BYTES)
+                              context=self._stop(), block_size=_DIRECT_BLOCK_BYTES,
+                              etag_sha256=hashlib.sha256(etag.encode()).hexdigest() if etag else '',
+                              last_modified_sha256=getattr(self, '_direct_last_modified_sha256', ''))
 
     def _download_direct_to(self, part, ref, start):
         transfer = getattr(self, '_direct_transfer', None)
@@ -556,7 +596,8 @@ class SiteSupJav(M3U8Crawler):
                 progress=self._progress_callback, limiter=speed_limiter,
                 request_kwargs=config.proxy_request_kwargs(), retry_limit=_DIRECT_RANGE_RETRIES,
                 retry_delay=_DIRECT_RETRY_BASE_DELAY, request_budget=_DIRECT_REQUEST_BUDGET_SECONDS,
-                executor_changed=lambda executor: setattr(self, '_t2_executor', executor)).run()
+                executor_changed=lambda executor: setattr(self, '_t2_executor', executor),
+                notice=self._set_transfer_resume).run()
         try:
             ranged = self._download_direct_ranges(part, ref, start)
         except (StorageWriteError, ResourceChangedError):
@@ -576,6 +617,7 @@ class SiteSupJav(M3U8Crawler):
         self._cancel_job = False
         self._create_dest_folder()
         if self.is_target_video_exist():
+            self._set_transfer_resume('resuming')
             print("檔案已存在!!", flush=True)
             return True
         out = self._get_video_savename()

@@ -197,3 +197,15 @@ def test_large_untrusted_length_does_not_require_iterating_all_missing_blocks(tm
         assert runs[-1][1] == transfer.block_count - 1
         assert sum(end - start + 1 for start, end in runs) == transfer.block_count
         assert transfer.path.stat().st_size == 0
+
+
+def test_validator_metadata_is_hashed_and_not_request_text(tmp_path):
+    with storage(tmp_path).session() as store:
+        store.bind_media(MEDIA)
+        etag = hashlib.sha256(b'"private-validator"').hexdigest()
+        modified = hashlib.sha256(b'Mon, 19 Oct 2026 00:00:00 GMT').hexdigest()
+        transfer = DirectTransfer(store, 12, reusable=True, context=StopContext(), block_size=4,
+                                  etag_sha256=etag, last_modified_sha256=modified)
+        record = json.loads((store.cache / 'manifest.json').read_text(encoding='utf-8'))['direct']
+        assert record['etag_sha256'] == etag and record['last_modified_sha256'] == modified
+        assert 'private-validator' not in str(record) and 'Mon,' not in str(record)

@@ -19,6 +19,7 @@ from uav_downloader.core import config
 from uav_downloader.core.storage import StorageWriteError
 from uav_downloader import sites as M3U8Sites
 from uav_downloader.core.queue_store import write_csv_snapshot
+from uav_downloader.core.transfer_info import TransferInfo
 from uav_downloader.core.task_outcome import (
     TaskOutcome, is_completed_successfully, legacy_outcome, restore_outcome,
     effective_outcome, persistent_problem, transition as outcome_transition,
@@ -72,6 +73,16 @@ class DownloadSnapshot:
     updated_at: float = 0
     outcome: TaskOutcome | None = None
     subtitle_mode: str = ''
+    transfer_info: TransferInfo = TransferInfo()
+
+    @property
+    def source_kind(self): return self.transfer_info.kind
+
+    @property
+    def source_fallback(self): return self.transfer_info.fallback
+
+    @property
+    def resume_hint(self): return self.transfer_info.resume
 
 _STATE_PRIORITY = {
     '取消中': 0,
@@ -163,7 +174,7 @@ class DownloadItem:
         'size_recorded', 'job_id', 'site', 'resolution',
         'filename_template', 'thumbnail', 'eta', 'error_code',
         'retry_count', 'next_retry_at', 'not_before', 'created_at',
-        'updated_at', '_stop_result', 'outcome', 'subtitle_mode', 'output_reference',
+        'updated_at', '_stop_result', 'outcome', 'subtitle_mode', 'output_reference', 'transfer_info',
     )
     def __init__(
             self, url: str, name: str = '', state: str = '', dest: str = '',
@@ -181,6 +192,7 @@ class DownloadItem:
         self.outcome = legacy_outcome(state)
         self.subtitle_mode = ''  # Unknown in pre-schema queues, not a request to disable subtitles.
         self.output_reference = None
+        self.transfer_info = TransferInfo()
         self.dest = dest or ''
         self.auto_requeues = 0
         candidate_job_id = str(job_id or '').strip()
@@ -371,7 +383,7 @@ class DownloadManager:
                 item.job_id, item.site, item.resolution, item.filename_template,
                 item.thumbnail, item.eta, item.error_code, item.retry_count,
                 item.next_retry_at, item.not_before, item.created_at, item.updated_at,
-                effective_outcome(item), item.subtitle_mode)
+                effective_outcome(item), item.subtitle_mode, item.transfer_info)
                 for item in self._items.values())
     def remove_item(self, url: str):
         with self._lock:
@@ -486,6 +498,7 @@ class DownloadManager:
         if not resume_subtitle:
             item.reset_sizes()
             item.output_reference = None
+            item.transfer_info = TransferInfo()
         mode = item.subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter())
         if resume_subtitle and mode == 'none':
             raise ValueError(T('subtitle_local_need_mode'))
@@ -1097,6 +1110,7 @@ class DownloadManager:
         with self._lock:
             if self._active.get(task.url) is not task:
                 return
+            self._capture_transfer_info_locked(task)
             if self._cleanup_inflight.get(task, 0) or task.stop.active_count:
                 self._deferred_completions[task] = ('download', state, progress, error)
                 return
@@ -1266,6 +1280,7 @@ class DownloadManager:
                     self._context_cancelled_locked(task)):
                 return
             item = self._items.get(task.url)
+            self._capture_transfer_info_locked(task)
             job = task.job
             unit = getattr(job, '_progress_unit', 'unknown')
             if item and unit in ('bytes', 'segments'):
@@ -1341,10 +1356,18 @@ class DownloadManager:
                 return
             item = self._items.get(task.url)
             if item:
+                self._capture_transfer_info_locked(task)
                 item.file_bytes = size
                 item.size_recorded = False
                 if receipt is not None:
                     item.output_reference = receipt
+
+    def _capture_transfer_info_locked(self, task):
+        if not self._task_owns_item_locked(task):
+            return
+        info = getattr(task.job, 'transfer_info', None)
+        if isinstance(info, TransferInfo):
+            self._items[task.url].transfer_info = TransferInfo.from_fields(info.kind, info.fallback, info.resume)
     def snapshot_csv(self):
         """Copy all persisted values under the lock, without doing disk I/O."""
         with self._lock:
@@ -1356,6 +1379,7 @@ class DownloadManager:
                 '工作 ID', '網站', '解析度', '檔名範本', '縮圖', '錯誤', '錯誤代碼', '重試次數', '排程時間', '建立時間', '更新時間',
                 '結果版本', '視頻結果', '字幕結果', '目前階段',
                 '字幕模式', '視頻憑證',
+                '實際來源類型', '來源降級', '續傳提示',
             )
             return (header,) + tuple(
                 (item.state, item.name, f'{item.progress}%', item.speed,
@@ -1363,7 +1387,8 @@ class DownloadManager:
                  item.downloaded_bytes, item.total_bytes, item.file_bytes, item.size_kind,
                  item.segments_done, item.segments_total, item.job_id, item.site, item.resolution, item.filename_template, item.thumbnail, *persistent_problem(item), item.retry_count, item.not_before, item.created_at, item.updated_at,
                  '1', effective_outcome(item).video, effective_outcome(item).subtitle, effective_outcome(item).phase,
-                 item.subtitle_mode, item.output_reference.serialize() if item.output_reference else '')
+                 item.subtitle_mode, item.output_reference.serialize() if item.output_reference else '',
+                 item.transfer_info.kind, '1' if item.transfer_info.fallback else '0', item.transfer_info.resume)
                 for item in items)
     def save_csv(self, path: str):
 
@@ -1426,6 +1451,8 @@ class DownloadManager:
                         mode = row.get('字幕模式', '')
                         item.subtitle_mode = mode if mode in {'none', 'ja', 'en', 'zh', 'all'} else ''
                         item.output_reference = PublishedOutput.parse(row.get('視頻憑證', ''))
+                        item.transfer_info = TransferInfo.from_fields(row.get('實際來源類型', ''),
+                            row.get('來源降級', ''), 'needs_check' if row.get('續傳提示') == 'checking' else row.get('續傳提示', ''))
                         if version is None:
                             item.outcome = legacy_outcome(stored_state, item.error)
                             # Legacy active subtitles imply a finished video;

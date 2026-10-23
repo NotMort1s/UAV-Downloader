@@ -19,11 +19,12 @@ class DirectDownloader:
     def __init__(self, transfer, url, referer, *, session, etag='', range_supported=False,
                  workers=4, progress=None, limiter=None, request_kwargs=None,
                  retry_limit=4, retry_delay=1.0, request_budget=3600, executor_changed=None,
-                 resolved_fingerprint=''):
+                 resolved_fingerprint='', notice=None):
         self.transfer, self.context = transfer, transfer.context
         self.url, self.referer, self.session = url, referer, session
         self.etag, self.range_supported = etag, range_supported
         self.resolved_fingerprint = resolved_fingerprint
+        self.notice = notice
         self.workers = max(1, min(4, int(workers)))
         self.progress, self.limiter = progress, limiter
         self.request_kwargs = dict(request_kwargs or {})
@@ -247,6 +248,8 @@ class DirectDownloader:
     def run(self):
         self._check()
         self.transfer.prepare()
+        if self.notice:
+            self.notice('resuming' if self.transfer.completed_bytes else 'starting')
         self._report()
         if self.transfer.proof_complete:
             return self.transfer.total, self.transfer.total
@@ -255,9 +258,15 @@ class DirectDownloader:
                 self._parallel()
             except RangeUnavailable:
                 self._check_context_after_peers()
+                if self.notice:
+                    self.notice('full_response')
+                self._report()
                 print('Source ignored Range; transferring its full response and keeping verified blocks.', flush=True)
                 self._full()
         else:
+            if self.notice:
+                self.notice('full_response')
+            self._report()
             print('Source cannot resume byte ranges; transferring its full response.', flush=True)
             self._full()
         if not self.transfer.proof_complete:

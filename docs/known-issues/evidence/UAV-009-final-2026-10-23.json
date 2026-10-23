@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "issue": "UAV-009",
+  "status": "DONE",
+  "date": "2026-10-23",
+  "baseline": "3ccb2ec",
+  "branch": "codex/fix-uav-009",
+  "tests": {
+    "tests": "441",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "26.118"
+  },
+  "xml": "build/uav009-final-20261023-32.xml",
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_transfer_info.py tests/test_direct_resume.py tests/test_direct_manifest.py tests/test_supjav.py tests/test_hanime1.py tests/test_download_storage.py tests/test_persistence.py tests/test_queue_writer.py tests/test_task_service.py tests/test_task_queue_core.py tests/test_task_outcome.py tests/test_watcher_stop_lifecycle.py tests/test_watcher_storage_safety.py tests/test_watcher_service.py tests/test_subtitle_integration.py tests/test_storage_publication_stop.py tests/test_stop_cleanup_ownership.py tests/test_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_http_stop_lifecycle.py tests/test_qt_task_model.py tests/test_qt_task_controller.py tests/test_qt_v330_integration.py tests/test_locales.py tests/test_browser_workflow_sizes.py -q --tb=short --timeout=30 --basetemp=build/uav009-final-20261023-32 --junitxml=build/uav009-final-20261023-32.xml",
+  "direct_resume_cases": 51,
+  "direct_manifest_cases": 32,
+  "transfer_info_cases": 11,
+  "source_hash_normalization": "CRLF normalized to LF",
+  "source_sha256": {
+    "src/uav_downloader/core/direct_transfer.py": "cf43261761c7d95aed6e758a62ccb7cb17df6f8997573867d172bdd180146ea1",
+    "src/uav_downloader/core/direct_download.py": "5a10151d6c21ca1f3636406bd3fdb4e68504bb9bf28f689714748016e860fa07",
+    "src/uav_downloader/core/transfer_info.py": "e73113ce7da4050faec80dddf6ebf7f14568217fe1582dbdd011d6f9d02914d8",
+    "src/uav_downloader/core/task_queue.py": "f763d0c0fc779ee737897f0f3e267df57e575bb19a02274f45cce1fb546b942b",
+    "src/uav_downloader/core/watcher.py": "8ebaaeb750a2bd26d9fb1c84f353f9e2e7ad3f6fdd4b8be3556f8885974201ca",
+    "src/uav_downloader/sites/supjav.py": "b6b95222a98ed75f7f344e4809f2309bae9b5a3acbf7edb6e0a12e7edf326395",
+    "src/uav_downloader/apps/browse.py": "1457c24dec01f27e8764e8bd69a8d0ed78e700988bc20f32ae46e4ff48a5e524",
+    "src/uav_downloader/ui/qt/task_model.py": "1d869f697b409ac2e12e6275066eaeb9246cdadd054b3b838548f1e6cdbae556",
+    "src/uav_downloader/ui/qt/Tasks.qml": "208d9bffa6b43fdd67f26df19547bc4ae924510bc0463483dd1ca66ce3a8c2d3",
+    "src/uav_downloader/i18n/locales.py": "b30e5d61eeca091f664b0f3b29e4d63823338b246342e10935b2be10f509f0da",
+    "tests/test_direct_resume.py": "fd78e7285ff74ccf0f5b4bb7e7124234404b709a081bb909a3a878e6c390d28f",
+    "tests/test_direct_manifest.py": "185f232e2912d368f8964b7e80f05506e05f4d46465fa8c426a81e5bc114fb25",
+    "tests/test_transfer_info.py": "cdc472cf8583316d659ccf7dda2932228c7e2c84838542fa7b96709d82bf77ab",
+    "tests/test_persistence.py": "64df587ab82545fe93e817291efd856ee22b7d22f339f61bb898a66f8ec4ab73",
+    "tests/test_qt_task_model.py": "9a72bf77bb514d3177fe648ab3449761e2ffe305f5c034ac6af2727eb6bff47c",
+    "tests/test_qt_task_row_layout.py": "2ec0d469e45a8bdf9d7ffac174e273d93fec22c5335bb929dbd77c66906765bd",
+    "tools/manual/check_task_row_layout.py": "a01cc18d991b07aa35ce625fa57a9895e2a1b664cdbbfe4ac93b0f05f4f6bae6"
+  },
+  "native_ui": [
+    {
+      "language": "en",
+      "path": "build/uav009-source-native-en-20261023-30.json",
+      "qt_platform": "windows",
+      "font_families": 143,
+      "dpr": 2.0,
+      "scenarios": 4,
+      "checks": 10,
+      "row_measurements": 64,
+      "max_track_left_spread": 0.0,
+      "errors": [],
+      "hover_checks": 4,
+      "live_state_transitions": 11,
+      "retry_clicks": 1
+    },
+    {
+      "language": "ja",
+      "path": "build/uav009-source-native-ja-20261023-31.json",
+      "qt_platform": "windows",
+      "font_families": 143,
+      "dpr": 2.0,
+      "scenarios": 4,
+      "checks": 10,
+      "row_measurements": 64,
+      "max_track_left_spread": 0.0,
+      "errors": [],
+      "hover_checks": 4,
+      "live_state_transitions": 11,
+      "retry_clicks": 1
+    },
+    {
+      "language": "th",
+      "path": "build/uav009-source-native-th-20261023-33.json",
+      "qt_platform": "windows",
+      "font_families": 143,
+      "dpr": 2.0,
+      "scenarios": 4,
+      "checks": 10,
+      "row_measurements": 64,
+      "max_track_left_spread": 0.0,
+      "errors": [],
+      "hover_checks": 4,
+      "live_state_transitions": 11,
+      "retry_clicks": 1
+    },
+    {
+      "language": "zh",
+      "path": "build/uav009-source-native-zh-20261023-34.json",
+      "qt_platform": "windows",
+      "font_families": 143,
+      "dpr": 2.0,
+      "scenarios": 4,
+      "checks": 10,
+      "row_measurements": 64,
+      "max_track_left_spread": 0.0,
+      "errors": [],
+      "hover_checks": 4,
+      "live_state_transitions": 11,
+      "retry_clicks": 1
+    },
+    {
+      "language": "zh-Hans",
+      "path": "build/uav009-source-native-zh-Hans-20261023-35.json",
+      "qt_platform": "windows",
+      "font_families": 143,
+      "dpr": 2.0,
+      "scenarios": 4,
+      "checks": 10,
+      "row_measurements": 64,
+      "max_track_left_spread": 0.0,
+      "errors": [],
+      "hover_checks": 4,
+      "live_state_transitions": 11,
+      "retry_clicks": 1
+    }
+  ],
+  "reviewed_screenshots": [
+    "build/uav009-source-native-zh-Hans-20261023-29-source-tooltip-980-1.png",
+    "build/uav009-source-native-th-20261023-33-source-tooltip-980-1.png"
+  ],
+  "offscreen_font_probe": {
+    "families": 0,
+    "excluded_from_glyph_acceptance": true
+  },
+  "requirements_audit": "docs/known-issues/UAV-009-final-acceptance-2026-10-23.zh-CN.md",
+  "limits": [
+    "Source checkout only; no executable rebuild or remote push/release",
+    "Synthetic bytes and local HTTP; no real-site or playback acceptance",
+    "Weak/date-only sources use a full response rather than mixing unverifiable bytes",
+    "Global pause/resume-all and producers remain UAV-002 work",
+    "Known issues 001/017/018/019/020/021 remain outside this closure"
+  ]
+}

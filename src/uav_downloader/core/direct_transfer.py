@@ -18,7 +18,8 @@ BLOCK_BYTES = 1024 * 1024
 
 
 class DirectTransfer:
-    def __init__(self, storage, total, *, reusable, context, block_size=BLOCK_BYTES):
+    def __init__(self, storage, total, *, reusable, context, block_size=BLOCK_BYTES,
+                 etag_sha256='', last_modified_sha256=''):
         if not storage._running or storage.media_key is None:
             raise RuntimeError('Direct transfer requires existing media ownership')
         if type(total) is not int or not 0 <= total <= 2**63 - 1:
@@ -28,6 +29,10 @@ class DirectTransfer:
         self.storage, self.context = storage, context
         self.total, self.block_size = total, block_size
         self.reusable = bool(reusable and total > 0)
+        for value in (etag_sha256, last_modified_sha256):
+            if value and (not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{64}', value)):
+                raise ValueError('Persisted direct validators must be hashes')
+        self.etag_sha256, self.last_modified_sha256 = etag_sha256, last_modified_sha256
         self.blocks = {}
         self.path = None
         previous = storage.manifest.get('direct')
@@ -40,7 +45,9 @@ class DirectTransfer:
                 for index, record in previous['blocks'].items():
                     if self._valid_record(index, record) and self._matches(int(index), record):
                         self.blocks[index] = dict(record)
-                if self.blocks != previous['blocks']:
+                if (self.blocks != previous['blocks']
+                        or previous.get('etag_sha256', '') != self.etag_sha256
+                        or previous.get('last_modified_sha256', '') != self.last_modified_sha256):
                     self._publish(self.blocks)
         if self.path is None:
             self.path = storage._managed(storage.cache / ('direct-' + uuid.uuid4().hex + '.part'))
@@ -79,6 +86,7 @@ class DirectTransfer:
                 and type(value.get('block_size')) is int and value['block_size'] == self.block_size
                 and isinstance(value.get('file'), str)
                 and re.fullmatch(r'direct-[0-9a-f]{32}\.part', value['file']) is not None
+                and value.get('etag_sha256', self.etag_sha256) == self.etag_sha256
                 and isinstance(value.get('blocks'), dict))
 
     def _valid_record(self, index, record):
@@ -120,6 +128,10 @@ class DirectTransfer:
             manifest = deepcopy(self.storage.manifest)
             manifest['direct'] = dict(schema=1, file=self.path.name,
                 total=self.total, block_size=self.block_size, blocks=deepcopy(blocks))
+            if self.etag_sha256:
+                manifest['direct']['etag_sha256'] = self.etag_sha256
+            if self.last_modified_sha256:
+                manifest['direct']['last_modified_sha256'] = self.last_modified_sha256
             _write_json(self.storage.cache / 'manifest.json', manifest, stop_context=self.context)
             self.storage.manifest = manifest
             self.blocks = deepcopy(blocks)

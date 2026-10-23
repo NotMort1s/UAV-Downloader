@@ -20,6 +20,7 @@ from uav_downloader.sites.supjav import SupJavBrowser
 from uav_downloader.sites.base import DownloadIncompleteError, MirrorsBlockedError, fetch_with_mirrors
 from uav_downloader.core import config
 from uav_downloader.core.storage import StorageWriteError
+from uav_downloader.core.transfer_info import TransferInfo, transfer_summary
 from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, current_stop_context, execution_scope
 from uav_downloader.core import paths as product_paths
 from uav_downloader.i18n.locales import T, get_lang
@@ -1413,6 +1414,15 @@ class SmallToolWorker:
             self._progress = (0, 0, 0, title)
 
         site_obj = None
+        last_source_context = [None]
+        def _source_context():
+            info = getattr(site_obj, 'transfer_info', None)
+            if isinstance(info, TransferInfo) and info.kind == 'direct' and info != last_source_context[0]:
+                last_source_context[0] = info
+                self._log('  ' + transfer_summary(info, getattr(site_obj, '_resolution_pref', 'highest')))
+        def _is_direct():
+            info = getattr(site_obj, 'transfer_info', None)
+            return isinstance(info, TransferInfo) and info.kind == 'direct'
         try:
             site_obj = M3U8Sites.CreateSite(vurl, dest)
             if self._stop.is_set():
@@ -1435,6 +1445,7 @@ class SmallToolWorker:
             def _on_progress(done, total, speed):
                 if self._stop.is_set():
                     return
+                _source_context()
                 with self._progress_lock:
                     self._progress = (done, total, speed, title)
 
@@ -1442,6 +1453,7 @@ class SmallToolWorker:
             with self._active_site_lock:
                 self._active_site = site_obj
             ok = site_obj.start_download()
+            _source_context()
             if self._stop.is_set():
                 self._log('  [CANCELLED]')
                 if self._run_stop.cleanup_requested:
@@ -1449,6 +1461,8 @@ class SmallToolWorker:
                 return
             if ok is False and not getattr(site_obj, '_cancel_job', False):
                 self._log('  [ERR] download failed')
+                if _is_direct():
+                    return 'download_incomplete'
                 self._cleanup_temp(site_obj)
                 return
 
@@ -1573,9 +1587,12 @@ class SmallToolWorker:
                     self._cleanup_temp(site_obj)
                 return
             self._log(f'  [ERR] {e}')
+            if _is_direct():
+                return 'download_incomplete'
             if site_obj:
                 self._cleanup_temp(site_obj)
         finally:
+            _source_context()
             with self._active_site_lock:
                 if self._active_site is site_obj:
                     self._active_site = None

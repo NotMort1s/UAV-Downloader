@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 import traceback
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,6 +18,7 @@ def main():
     parser.add_argument('--quick', action='store_true')
     parser.add_argument('--no-capture', action='store_true')
     parser.add_argument('--check-close-timeout', action='store_true')
+    parser.add_argument('--require-fonts', action='store_true')
     args = parser.parse_args()
     args.output = args.output.resolve(); args.output.parent.mkdir(parents=True, exist_ok=True)
     (ROOT / 'build').mkdir(exist_ok=True); sys.path.insert(0, str(ROOT / 'src'))
@@ -24,11 +26,12 @@ def main():
         directory = Path(name); os.environ['APPDATA'] = str(directory / 'profile')
         from PySide6 import QtQml
         from PySide6.QtCore import QObject, QTimer, Signal, QPointF, Qt
-        from PySide6.QtGui import QGuiApplication
+        from PySide6.QtGui import QGuiApplication, QFontDatabase
         from PySide6.QtTest import QTest
         from concurrent.futures import Future
         from uav_downloader.core.stop import StopTimeoutError
         from uav_downloader.core import config, paths
+        from uav_downloader.core.transfer_info import TransferInfo, transfer_summary
         from uav_downloader.core.update_service import UpdateService
         from uav_downloader.ui.qt import browse_controller, update_controller
         from uav_downloader.apps.qt_tasks import main as desktop_main
@@ -68,7 +71,16 @@ def main():
                 retry = row.findChild(QObject,'retryTaskButton-' + row.property('url'))
                 remove = row.findChild(QObject,'removeTaskButton-' + row.property('url'))
                 tasks=self.rootContext().contextProperty('controller')
-                state=next(item.state for item in tasks.model._rows if item.url==row.property('url'))
+                snapshot=next(item for item in tasks.model._rows if item.url==row.property('url'))
+                state=snapshot.state
+                source=row.findChild(QObject, 'taskSourceLabel')
+                if snapshot.source_kind == 'direct':
+                    assert source.property('visible'), 'direct source notice is hidden'
+                    assert source.property('text') == transfer_summary(snapshot.transfer_info, snapshot.resolution)
+                    assert source.width() > 0 and source.height() <= row.height()-24+1
+                    assert source.mapToScene(QPointF()).x()+source.width() <= position.x()+1, 'source detail overlaps the progress column'
+                else:
+                    assert not source.property('visible'), 'unrelated tasks show a direct-source notice'
                 status=row.findChild(QObject,'taskStatusLabel')
                 assert status.property('text')==self.rootContext().contextProperty('i18n').states[state]
                 assert status.height()<=row.height()-24+1, 'localized status clips vertically'
@@ -82,7 +94,7 @@ def main():
                 origin = row.mapToScene(QPointF())
                 assert bounds.x() >= origin.x() and bounds.x()+info.width() <= origin.x()+row.width()+1
                 assert info.height() <= row.height()-24+1, 'transfer text clips vertically'
-                return dict(left=round(position.x(),2), right=round(position.x()+bar.width(),2), width=round(bar.width(),2), remove_left=round(remove.mapToScene(QPointF()).x(),2), action=expected_action, indeterminate=bar.property('indeterminate'))
+                return dict(left=round(position.x(),2), right=round(position.x()+bar.width(),2), width=round(bar.width(),2), remove_left=round(remove.mapToScene(QPointF()).x(),2), action=expected_action, indeterminate=bar.property('indeterminate'), source_notice=source.property('text') if snapshot.source_kind == 'direct' else '')
             def capture(self, name):
                 if args.no_capture: return
                 path = args.output.with_name(args.output.stem+'-'+name+'.png')
@@ -97,10 +109,18 @@ def main():
                 try:
                     assert ticks[0] < 300, f'timeout phase {phase[0]}'
                     if phase[0] == 0:
+                        font_count=len(QFontDatabase.families())
+                        observed.update(qt_platform=QGuiApplication.platformName(), font_family_count=font_count,
+                                        device_pixel_ratio=window.devicePixelRatio())
+                        assert not args.require_fonts or font_count > 0, 'platform has no fonts; cannot accept glyph rendering'
                         manager = tasks.service.manager
                         for i, state in enumerate(states):
                             item = manager.add_item(urls[i], name='Layout '+str(i), state=state, dest=str(directory/'media'))
                             item.progress=50; item.downloaded_bytes=1024**2; item.total_bytes=1024**3; item.size_kind='bytes'; item.speed='1.0 MB/s'
+                            if i in (1, 2, 6, 8):
+                                item.resolution='720'
+                                item.transfer_info=TransferInfo('direct', i != 2,
+                                    'restart_required' if i == 6 else 'full_response' if i == 2 else 'resuming')
                             if state in ('已下載','未偵測到日語語音'): item.file_bytes=1024**3
                         manager.enqueue = lambda url, dest: dispatched.append(url)
                         window.findChild(QObject,'workspaceTabs').setProperty('currentIndex',1)
@@ -141,10 +161,35 @@ def main():
                                 assert max(value[field] for value in samples.values())-min(value[field] for value in samples.values())<=1, f'{field} shifts with task state'
                             observed['scenarios'].append(dict(window_width=window.width(), variant=scenarios[scenario[0]][1], tasks=len(samples), measurements=dict(samples)))
                             observed['checks'].append(f'{int(window.width())}px / variant {scenarios[scenario[0]][1]}: equal track geometry, correct actions and unclipped transfer labels')
-                            view.setProperty('contentY',0); phase[0]=3
+                            view.setProperty('contentY',0); phase[0]=30
                         else:
                             assert scans[0] < 30, f'missing rows: {set(urls)-samples.keys()}'
                             view.setProperty('contentY',min(scans[0]*126, max(0,view.property('contentHeight')-view.height())))
+                    elif phase[0] == 30:
+                        source_row = self.delegates(view).get(urls[1])
+                        if source_row is None: return
+                        source = source_row.findChild(QObject, 'taskSourceLabel')
+                        self.source_popup = source.findChild(QObject, 'taskSourceTooltip')
+                        self.source_expected = source.property('text')
+                        point = source.mapToScene(QPointF(source.width()/2, source.height()/2))
+                        top=view.mapToScene(QPointF()).y()
+                        if point.y()<top+8 or point.y()>top+view.height()-8:
+                            view.setProperty('contentY', max(0,view.property('contentY')+point.y()-top-view.height()/2))
+                            return
+                        QTest.mouseMove(window, point.toPoint())
+                        self.source_hover_started = time.monotonic()
+                        phase[0]=31
+                    elif phase[0] == 31:
+                        if time.monotonic() - self.source_hover_started < .75: return
+                        assert self.source_popup.property('visible'), 'source tooltip did not open after pointer hover'
+                        assert self.source_popup.property('text') == self.source_expected
+                        label=self.source_popup.property('contentItem'); position=label.mapToScene(QPointF())
+                        assert position.x()>=-1 and position.y()>=-1
+                        assert position.x()+label.width()<=window.width()+1 and position.y()+label.height()<=window.height()+1
+                        observed['checks'].append('direct source/fallback/quality/recovery tooltip opens after real hover and fits the window')
+                        self.capture('source-tooltip-'+str(int(window.width()))+'-'+str(scenarios[scenario[0]][1]))
+                        QTest.mouseMove(window, QPointF(10,10).toPoint())
+                        phase[0]=3
                     elif phase[0] == 3:
                         self.capture(str(int(window.width()))+'-'+str(scenarios[scenario[0]][1]))
                         scenario[0]+=1

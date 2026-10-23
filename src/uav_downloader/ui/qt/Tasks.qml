@@ -290,11 +290,31 @@ ApplicationWindow {
                         Layout.fillWidth: true; Layout.minimumWidth: 0
                         Label { text: name; textFormat: Text.PlainText; color: root.dark ? "white" : "#202430"; elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0 }
                         Label {
-                            text: error || model.site + " · " + model.resolution + " · " + url
+                            text: error || model.site + " · " + (model.source_kind === "direct" ? "" : model.resolution + " · ") + url
                             textFormat: Text.PlainText; color: error ? "#ed916c" : "#8490a5"
                             elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0
                             HoverHandler { id: detailHover }
                             ToolTip.visible: detailHover.hovered; ToolTip.text: text
+                            TapHandler { onTapped: controller.copyDetails(taskRow.url) }
+                        }
+                        Label {
+                            id: sourceLabel
+                            objectName: "taskSourceLabel"
+                            visible: model.source_kind === "direct"
+                            text: (model.source_fallback ? i18n.strings.direct_source_fallback : i18n.strings.direct_source)
+                                  + " · " + i18n.strings.direct_quality_unknown.replace("{resolution}", i18n.options[model.resolution] || model.resolution)
+                                  + (model.resume_hint.length ? " · " + i18n.strings["direct_resume_" + model.resume_hint] : "")
+                            textFormat: Text.PlainText; color: root.dark ? "#e4b76f" : "#805400"
+                            elide: Text.ElideRight; Layout.fillWidth: true; Layout.minimumWidth: 0
+                            HoverHandler { id: sourceHover }
+                            ToolTip {
+                                id: sourceTip; objectName: "taskSourceTooltip"
+                                visible: sourceHover.hovered; delay: 500
+                                text: sourceLabel.text
+                                width: Math.min(480, implicitWidth, root.width - 32)
+                                contentItem: Label { text: sourceTip.text; font: sourceTip.font; color: sourceTip.palette.toolTipText; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+                            }
+                            Accessible.name: text
                             TapHandler { onTapped: controller.copyDetails(taskRow.url) }
                         }
                     }

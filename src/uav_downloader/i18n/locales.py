@@ -1929,3 +1929,39 @@ _SUBTITLE_RECOVERY = {
 for _language, (_error, _changed) in _SUBTITLE_RECOVERY.items():
     STRINGS[_language]['subtitle_recovery_error'] = _error
     STRINGS[_language]['subtitle_source_changed'] = _changed
+
+_DIRECT_SOURCE_KEYS = (
+    'direct_source', 'direct_source_fallback', 'direct_quality_unknown',
+    'direct_resume_checking', 'direct_resume_starting', 'direct_resume_resuming',
+    'direct_resume_full_response', 'direct_resume_restart_required',
+)
+_DIRECT_SOURCE_TEXT = {
+    'en': ('Direct source', 'Switched from HLS to direct source',
+           'Requested {resolution}; actual quality unverified', 'Checking saved data',
+           'No verified data to reuse; starting over', 'Continuing from verified data',
+           'This source requires a full response', 'Source changed or could not be verified; retry to download again'),
+    'zh': ('直連來源', '已從 HLS 切換至直連來源', '請求 {resolution}；實際畫質未確認',
+           '正在檢查已保存資料', '沒有可復用的已驗證資料，從頭下載', '從已驗證資料繼續',
+           '此來源需要接收完整回應', '來源已變更或無法驗證，請重試以重新下載'),
+    'zh-Hans': ('直链来源', '已从 HLS 切换至直链来源', '请求 {resolution}；实际清晰度未确认',
+                '正在检查已保存数据', '没有可复用的已验证数据，从头下载', '从已验证数据继续',
+                '此来源需要接收完整响应', '来源已变更或无法验证，请重试以重新下载'),
+    'ja': ('直接取得元', 'HLS から直接取得元に切り替えました', '要求 {resolution}・実際の画質は未確認',
+           '保存済みデータを確認中', '再利用できる検証済みデータがないため最初から取得', '検証済みデータから再開',
+           'この取得元では全データの受信が必要です', '取得元の変更または検証失敗。再試行して再取得してください'),
+    'th': ('แหล่งดาวน์โหลดโดยตรง', 'เปลี่ยนจาก HLS เป็นการดาวน์โหลดโดยตรง',
+           'ขอ {resolution}; ยังไม่ยืนยันคุณภาพจริง', 'กำลังตรวจสอบข้อมูลที่บันทึกไว้',
+           'ไม่มีข้อมูลที่ตรวจสอบแล้วให้ใช้ต่อ เริ่มดาวน์โหลดใหม่', 'ดำเนินการต่อจากข้อมูลที่ตรวจสอบแล้ว',
+           'แหล่งนี้ต้องรับข้อมูลทั้งหมดใหม่', 'แหล่งข้อมูลเปลี่ยนหรือยืนยันไม่ได้ ลองดาวน์โหลดใหม่'),
+}
+for _language, _texts in _DIRECT_SOURCE_TEXT.items():
+    STRINGS[_language].update(zip(_DIRECT_SOURCE_KEYS, _texts))
+
+for _language, _text in {
+    'en': 'Saved data will be verified before continuing',
+    'zh': '繼續前會重新驗證已保存資料',
+    'zh-Hans': '继续前会重新验证已保存数据',
+    'ja': '再開前に保存済みデータを検証します',
+    'th': 'จะตรวจสอบข้อมูลที่บันทึกไว้ก่อนดำเนินการต่อ',
+}.items():
+    STRINGS[_language]['direct_resume_needs_check'] = _text

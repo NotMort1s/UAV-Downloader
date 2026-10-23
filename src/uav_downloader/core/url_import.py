@@ -87,7 +87,8 @@ class FileImporter:
 
     def snapshot(self):
         with self._lock:
-            return dict(running=sum(not r.stopped.is_set() for r in self._requests), added=self._added)
+            return dict(running=sum(not r.stopped.is_set() for r in self._requests),
+                        stopping=sum(r.stopped.is_set() and not r.done.done() for r in self._requests), added=self._added)
 
     def _publish(self, request, batch):
         with self._lock:

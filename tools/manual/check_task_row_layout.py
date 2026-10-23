@@ -12,10 +12,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja'], default='zh-Hans')
+    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja', 'th'], default='zh-Hans')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--quick', action='store_true')
     parser.add_argument('--no-capture', action='store_true')
+    parser.add_argument('--check-close-timeout', action='store_true')
     args = parser.parse_args()
     args.output = args.output.resolve(); args.output.parent.mkdir(parents=True, exist_ok=True)
     (ROOT / 'build').mkdir(exist_ok=True); sys.path.insert(0, str(ROOT / 'src'))
@@ -25,6 +26,8 @@ def main():
         from PySide6.QtCore import QObject, QTimer, Signal, QPointF, Qt
         from PySide6.QtGui import QGuiApplication
         from PySide6.QtTest import QTest
+        from concurrent.futures import Future
+        from uav_downloader.core.stop import StopTimeoutError
         from uav_downloader.core import config, paths
         from uav_downloader.core.update_service import UpdateService
         from uav_downloader.ui.qt import browse_controller, update_controller
@@ -40,6 +43,7 @@ def main():
         browse_controller.BrowseController = lambda tasks: real_browser(tasks, fetcher=lambda *a: dict(base='https://example.test', categories=[], videos=[]))
         update_controller.UpdateService = lambda channel=None: UpdateService(channel, checker=lambda: dict(version='3.2.1', html_url='https://example.test', notes='', assets={}))
         states = ['準備中', '下載中', '字幕模型準備中', '字幕辨識中', '字幕翻譯中', '等待中', '未完成', '已取消', '已下載', '未偵測到日語語音', '下載中']
+        states += ['取消中', '暫停中', '停止中', '重新排隊中', '已暫停']
         urls = [f'https://jable.tv/videos/layout-{i}/' for i in range(len(states))]
         widths = [1280,980] if args.quick else [1280,980,1600]
         scenarios = [(width, variant) for width in widths for variant in (0,1)]
@@ -63,6 +67,11 @@ def main():
                 position = bar.mapToScene(QPointF())
                 retry = row.findChild(QObject,'retryTaskButton-' + row.property('url'))
                 remove = row.findChild(QObject,'removeTaskButton-' + row.property('url'))
+                tasks=self.rootContext().contextProperty('controller')
+                state=next(item.state for item in tasks.model._rows if item.url==row.property('url'))
+                status=row.findChild(QObject,'taskStatusLabel')
+                assert status.property('text')==self.rootContext().contextProperty('i18n').states[state]
+                assert status.height()<=row.height()-24+1, 'localized status clips vertically'
                 assert retry.property('visible') == bool(expected_action), f'{row.property("url")}: retry visibility does not follow task action {expected_action!r}'
                 if expected_action:
                     label_key = {'pause': 'pause_short', 'resume': 'resume_short', 'requeue': 'requeue_short'}.get(expected_action, 'retry_short')
@@ -143,17 +152,27 @@ def main():
                         else:
                             # Change one live row to completed while keeping the same window.
                             self.previous=samples[urls[0]].copy()
-                            tasks.service.manager._set_state(urls[0],'已下載',progress=100)
-                            with tasks.service.manager._lock:
-                                tasks.service.manager._items[urls[0]].file_bytes=2**32
+                            self.transitions=[('下載中','pause'),('暫停中',''),('已暫停','resume'),('下載中','pause'),
+                                              ('取消中',''),('已取消','retry'),('重新排隊中',''),('準備中','pause'),
+                                              ('停止中',''),('未完成','retry'),('已下載','')]
+                            self.transition_index=0; self.transition_delegate=None
+                            tasks.service.manager._set_state(urls[0],self.transitions[0][0])
                             view.setProperty('contentY',0); phase[0]=4
                     elif phase[0] == 4:
                         item = self.delegates(view).get(urls[0])
                         if item is None: return
-                        if item.property('action'): return
-                        changed = self.measure(item,'',ctx.contextProperty('i18n').strings)
+                        state,action=self.transitions[self.transition_index]
+                        snapshot=next(row for row in tasks.model._rows if row.url==urls[0])
+                        if snapshot.state!=state or item.property('action')!=action: return
+                        if self.transition_delegate is None: self.transition_delegate=item
+                        assert item is self.transition_delegate, 'a state change replaced the live delegate'
+                        changed = self.measure(item,action,ctx.contextProperty('i18n').strings)
                         for field in ('left','right','width','remove_left'): assert abs(changed[field]-self.previous[field])<=1, f'{field} changes on live completion'
-                        observed['checks'].append('live preparing-to-completed change hides action without shifting geometry')
+                        self.transition_index+=1
+                        if self.transition_index<len(self.transitions):
+                            tasks.service.manager._set_state(urls[0],self.transitions[self.transition_index][0])
+                            return
+                        observed['checks'].append('11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry')
                         # A real pointer click on a remaining retry action must dispatch once.
                         index = next(i for i,row in enumerate(tasks.model._rows) if row.url==urls[6])
                         view.setProperty('contentY',index*126); phase[0]=5
@@ -168,7 +187,37 @@ def main():
                         if not dispatched: return
                         assert dispatched == [urls[6]]
                         observed['checks'].append('retry button pointer click dispatches the correct task once')
-                        observed['dpr']=window.devicePixelRatio(); phase[0]=99
+                        observed['dpr']=window.devicePixelRatio()
+                        if args.check_close_timeout:
+                            self.actual_close = tasks.service.close
+                            stopped = Future(); stopped.set_exception(StopTimeoutError('Controlled unfinished I/O'))
+                            tasks.service.close = lambda: stopped
+                            tasks.requestClose(); phase[0]=7
+                        else:
+                            phase[0]=99
+                    elif phase[0] == 7:
+                        dialog=window.findChild(QObject,'stopCloseDialog')
+                        if not dialog.property('visible'): return
+                        texts=ctx.contextProperty('i18n').strings
+                        assert tasks.closeIssue=='stopping'
+                        assert dialog.property('title')==texts['qt_stopping_title']
+                        message=window.findChild(QObject,'closeMessage')
+                        help_label=window.findChild(QObject,'closeHelp')
+                        assert message.property('text')==texts['qt_stop_wait_timeout']
+                        assert help_label.property('text')==texts['qt_stop_close_help']
+                        button=window.findChild(QObject,'closeRetryButton')
+                        assert button.property('text')==texts['qt_close_retry']
+                        for node in (message,help_label,button):
+                            bounds=node.mapToScene(QPointF())
+                            assert bounds.x()>=0 and bounds.y()>=0
+                            assert bounds.x()+node.width()<=window.width()+1
+                            assert bounds.y()+node.height()<=window.height()+1
+                        observed['checks'].append('localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete')
+                        self.capture('stop-timeout')
+                        tasks.service.close=self.actual_close
+                        phase[0]=99
+                        point=button.mapToScene(QPointF(button.width()/2,button.height()/2))
+                        QTest.mouseClick(window,Qt.LeftButton,Qt.NoModifier,point.toPoint())
                     elif phase[0] == 99:
                         self.timer.stop(); tasks.requestClose()
                 except Exception as error:

@@ -195,8 +195,55 @@ TEXT.update({
 })
 
 
+# Optional fifth column is Thai; the existing four-column entries retain
+# their established English fallback until separately translated.
+TEXT.update({
+    'qt_stop_wait_timeout': (
+        'Background work is still stopping. Choose Retry / keep waiting; stopping has not finished yet.',
+        '背景工作仍在停止，尚未完成退出。請選擇「重試／繼續等待」。',
+        '后台工作仍在停止，尚未完成退出。请选择“重试／继续等待”。',
+        'バックグラウンド処理はまだ停止中です。「再試行／待機を続ける」を選んでください。',
+        'งานเบื้องหลังยังหยุดไม่เสร็จ เลือก “ลองใหม่ / รอต่อ” เพื่อรอให้หยุดเสร็จ'),
+    'qt_close_wait_timeout': (
+        'Background work or saving is still in progress. Choose Retry / keep waiting.',
+        '背景工作或儲存仍在進行，請選擇「重試／繼續等待」。',
+        '后台工作或保存仍在进行，请选择“重试／继续等待”。',
+        'バックグラウンド処理または保存が続いています。「再試行／待機を続ける」を選んでください。',
+        'งานเบื้องหลังหรือการบันทึกยังไม่เสร็จ เลือก “ลองใหม่ / รอต่อ”'),
+    'qt_close_pending': ('Work has not finished', '工作尚未完成', '工作尚未完成', '処理が完了していません', 'งานยังไม่เสร็จ'),
+    'qt_stopping_title': ('Still stopping', '仍在停止', '仍在停止', '停止処理中', 'กำลังหยุดงาน'),
+    'qt_stop_close_help': (
+        'Keeping this window open lets work stop and partial downloads be preserved. Exiting without waiting can interrupt file writes or leave unfinished work.',
+        '繼續等待可讓工作停止並保留部分下載。不等待退出可能中斷檔案寫入或留下未完成工作。',
+        '继续等待可让工作停止并保留部分下载。不等待退出可能中断文件写入或留下未完成工作。',
+        '待機を続けると処理を停止し、途中のデータを保持できます。待たずに終了すると書き込みが中断される場合があります。',
+        'รอต่อเพื่อให้งานหยุดและเก็บข้อมูลที่ดาวน์โหลดแล้ว การออกโดยไม่รออาจขัดจังหวะการเขียนไฟล์หรือทิ้งงานที่ยังไม่เสร็จ'),
+    'qt_close_help': (
+        'Retry waits for work and saving. Exiting now may lose unsaved changes.',
+        '重試將等待工作與儲存完成。立即退出可能遺失未儲存的變更。',
+        '重试将等待工作与保存完成。立即退出可能丢失未保存的更改。',
+        '再試行すると処理と保存の完了を待ちます。今すぐ終了すると未保存の変更が失われる場合があります。',
+        'ลองใหม่เพื่อรอให้งานและการบันทึกเสร็จ การออกตอนนี้อาจทำให้การเปลี่ยนแปลงที่ยังไม่ได้บันทึกสูญหาย'),
+    'qt_close_retry': ('Retry / keep waiting', '重試／繼續等待', '重试／继续等待', '再試行／待機を続ける', 'ลองใหม่ / รอต่อ'),
+    'qt_close_exit': ('Exit without waiting', '不等待並退出', '不等待并退出', '待たずに終了', 'ออกโดยไม่รอ'),
+    'qt_stopping': ('Stopping tasks and saving…', '正在停止任務並儲存…', '正在停止任务并保存…', 'タスクを停止し保存中…', 'กำลังหยุดงานและบันทึก…'),
+    'qt_import_stopping': ('Stopping {n} imports…', '正在停止 {n} 個匯入…', '正在停止 {n} 个导入…', '{n} 件の読み込みを停止中…', 'กำลังหยุดการนำเข้า {n} งาน…'),
+    'qt_tip_stopping': (
+        'Waiting for this task to exit. Resume or retry becomes available after stopping finishes.',
+        '正在等待此任務退出；停止完成後才可繼續或重試。',
+        '正在等待此任务退出；停止完成后才可继续或重试。',
+        'このタスクの終了を待っています。停止が完了すると再開または再試行できます。',
+        'กำลังรอให้งานนี้หยุด เมื่อหยุดเสร็จแล้วจึงจะทำต่อหรือลองใหม่ได้'),
+})
+
+
+def localized_text(key, language):
+    columns = ('en', 'zh', 'zh-Hans', 'ja', 'th')
+    column = columns.index(language) if language in columns else 0
+    values = TEXT[key]
+    return values[column] if column < len(values) else values[0]
+
+
 def translate(key, **values):
     from uav_downloader.i18n.locales import get_lang
-    language = get_lang()
-    column = ('en', 'zh', 'zh-Hans', 'ja').index(language) if language in ('en', 'zh', 'zh-Hans', 'ja') else 0
-    return TEXT[key][column].format(**values)
+    return localized_text(key, get_lang()).format(**values)

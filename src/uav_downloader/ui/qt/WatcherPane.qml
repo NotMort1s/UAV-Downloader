@@ -197,8 +197,8 @@ ColumnLayout {
         enabled: !watcher.busy && !controller.closing
         Button { objectName: "watchSaveButton"; text: i18n.strings.qt_save_monitor; onClicked: watcher.apply(pane.values(), "save") }
         Button { text: i18n.strings.st_start; enabled: !watcher.state.running; onClicked: watcher.apply(pane.values(), "monitor") }
-        Button { text: i18n.strings.st_check_now; enabled: !watcher.state.running || watcher.state.monitoring; onClicked: watcher.apply(pane.values(), "check") }
-        Button { text: i18n.strings.st_stop; enabled: watcher.state.running; onClicked: watcher.stop() }
+        Button { text: i18n.strings.st_check_now; enabled: !watcher.state.stopping && (!watcher.state.running || watcher.state.monitoring); onClicked: watcher.apply(pane.values(), "check") }
+        Button { text: i18n.strings.st_stop; enabled: watcher.state.running && !watcher.state.stopping; onClicked: watcher.stop() }
         Label { text: watcher.state.status; Layout.fillWidth: true; elide: Text.ElideRight }
     }
     Label { visible: (watcher.state.title || watcher.state.scan || "").length > 0; text: watcher.state.title || watcher.state.scan; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }

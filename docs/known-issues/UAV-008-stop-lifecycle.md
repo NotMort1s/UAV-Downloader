@@ -6,7 +6,9 @@
 
 退出回收续修（父提交 `cf28f7b`，交付提交 `8ef2ed8`）：已补管理器/独立下载器退出确认、执行器线程回收、FFmpeg 等待与目录保留、Watcher 解析取消及有界关闭、CLI Ctrl+C。当时相关组合 **416 passed，0 failed，0 skipped，13.73 秒**，详见[回收证据](evidence/UAV-008-retirement-progress-2026-10-23.json)。原记录保留，不与后续数量累加。
 
-最新网络续修（父提交 `8ef2ed8`）：新增共享 `core/http.py`，补齐已连接 Requests 请求的停止/完整时限、响应关闭、curl 缓冲回调、直链并发同伴停止及封面原子发布；站点解析与保留的 URL 适配器均已接入。**538 passed，0 failed，0 skipped，23.63 秒**，其中 48 项网络专项，见[最新证据及完整命令](evidence/UAV-008-network-progress-2026-10-23.json)。仍需 UI 过渡状态、兼容 Tk 关闭、字幕资源回收和全入口时序验收，继续 `IN_PROGRESS`。
+网络续修（父提交 `8ef2ed8`，交付 `9a4e056`）：新增共享 `core/http.py`，补齐已连接 Requests 请求的停止/完整时限、响应关闭、curl 缓冲回调、直链并发同伴停止及封面原子发布；站点解析与保留的 URL 适配器均已接入。当时 **538 passed，0 failed，0 skipped，23.63 秒**，其中 48 项网络专项，见[网络证据及完整命令](evidence/UAV-008-network-progress-2026-10-23.json)。
+
+最新界面续修（父提交 `9a4e056`）：接通取消中/暂停中/停止中/重新排队中过渡状态，五语言提示、筛选、CSV 恢复和关闭重试。**614 项相关测试通过，0 failed/0 skipped，30.36 秒**；实际 QML 五语言 × 两种 DPR 的 **10 组、70 项检查、40 个布局场景、110 次连续状态切换**通过，见[界面续修证据与命令](evidence/UAV-008-presentation-progress-2026-10-23.json)。测试数量与旧阶段重叠，不累加；兼容 Tk 关闭、字幕资源回收及全入口验收仍未完成，保持 `IN_PROGRESS`。
 
 **已实现的部分**
 
@@ -27,19 +29,23 @@
 - [x] 直链串行/四路 Range 显式绑定任务停止上下文及同伴失败信号；探测/响应头/闲置超时维持 60 秒，大文件每次响应总预算 3600 秒，沿用当前进程内已写入字节重试。此项不等于 009 的跨重启恢复。
 - [x] 缓冲响应关闭后保留字节/文本/JSON；播放列表、密钥、拒绝分片及异常附带响应均关闭。封面使用唯一自有临时文件，读取/写入后检查停止，关闭写句柄后才发布；不删除未知的旧 `.jpg.part`。
 - [x] 正式 `ListingPool` 与兼容 Tk 列表生产者把原有停止 Event 绑定到受管理 `StopContext`，请求 scope 贯穿实际抓取，退出后才确认完成；保留原构造参数、epoch、入队结算和取消行为。实际 HTTP/HTTPS 抓取中停止的 4 条失败已闭环；会话准备后仍错误重置预算的 2 条失败也已补测修复。
+- [x] 活动下载及字幕只有在 I/O 和所有清理引用结束后才显示已取消/已暂停；重排保留旧进度，直到替换任务真正入队才清零。过渡态保留活动槽位，禁用继续/重试，属于活动筛选。显式取消可以覆盖此前暂停；存储失败保留错误及数据，新实例不被旧失败回调覆盖。
+- [x] `recovered_state()` 共用恢复规则：暂停中→已暂停、取消中→已取消、停止中/重新排队中→未完成；TaskService 最终保存复用，清除过期速度，不恢复虚假的运行工作者。
+- [x] Qt 五语言状态标签、停止超时原因和等待/退出后果已接通，泰语新增文本不回退英文。关闭失败优先显示仍有工作未退出，重试继续等待真实服务；关闭原因通知与窗口冻结通知分开，避免重试再次触发无关收尾副作用。关闭期间任务模型继续更新；Watcher/导入仍在回收时可见，取消或失败批次不再误报成功。
+- [x] 生产 QML 16 种状态在 980/1280 宽度、明暗及长文本、五语言/DPR 1/2 中保持进度条和动作列对齐；11 次连续状态改变保留同一 delegate，真实指针点击重试/关闭重试通过。这里为 offscreen 渲染几何及交互验证，不替代 001 的原机物理视觉验收。
 
 **网络验证边界**：已连接 Requests socket 可由观察线程中断；系统 DNS/connect/SSL 原生调用尚未暴露可用 socket 时不强制终止线程。受控 DNS 阻塞已证明服务如实报告可重试停止超时、保留活动槽位与所有权，原生调用返回后才确认退出。curl 在无响应体回调的响应头/完全停滞阶段依赖其原生请求总超时；不能宣称所有网络/磁盘操作在 20/50 ms 内结束。当前验证版本为 Python 3.12.10、Requests 2.34.2、urllib3 2.8.0、curl_cffi 0.16.3；连接登记使用 urllib3 私有池接口，升级依赖时须重跑真实连接矩阵。HTTP 代理与 HTTPS 源站分别通过，不冒称已验收 TLS 代理或真实站点。
 
 **下一步必须完成，不能因本阶段通过而关闭任务**
 
-历史关闭复核：当时工作区接入 `StopContext.activity()`、管理器线程登记及 TaskService 有界等待，新增 4 项受控回归并调整重启交接测试，相关组合 **147 passed，0 failed，0 skipped，3.72 秒**，XML 为 `build/closure-current-20261023-01.xml`，完整命令见[关闭复核](closure-review-2026-10-23.zh-CN.md)。该记录及首阶段证据保留，最新范围以上文 538 项为准。
+历史关闭复核：当时工作区接入 `StopContext.activity()`、管理器线程登记及 TaskService 有界等待，新增 4 项受控回归并调整重启交接测试，相关组合 **147 passed，0 failed，0 skipped，3.72 秒**，XML 为 `build/closure-current-20261023-01.xml`，完整命令见[关闭复核](closure-review-2026-10-23.zh-CN.md)。该记录及首阶段证据保留，最新范围以上文 614 项为准。
 
-1. UI 明确 cancelling/pausing，真实回收前保留槽位/状态；同步五语言、筛选和恢复映射，明确展示服务停止超时及重试，不能只增加英文异常。网络/回收超时不能显示为已完成退出。
-2. 兼容 Tk 的 Browser/Watcher 关闭等待仍需接通；核查字幕组件、模型准备和推理资源的取消回收，不把 Watcher 外层线程退出等同于其所有组件均已退出。
+1. 兼容 Tk 的 Browser/Watcher 关闭等待及最终保存需接通同一退出确认/恢复规则，不能继续在窗口主线程阻塞或在工作者仍运行时直接退出；保留已有列表停止及数据所有权协议。
+2. 核查字幕组件、模型准备和推理资源的取消回收，不把 Watcher 外层线程退出等同于其所有组件均已退出。
 3. 扩展各入口准备、HTTP、合并/发布、字幕与关闭的完整时序矩阵；覆盖重复停止、失败收尾及无残留工作者/子进程。复核上文原生调用不可抢占边界，保留有界服务等待和真实归属，不以强杀或提前确认退出掩盖未完成 I/O。
 4. 最终按原验收清单逐项闭环后才能关闭 008；媒体内容有效性、直链跨重启恢复仍分别由 007/017、009 完成。
 
-退出回收阶段命令（416 项历史，只测试改动相关范围；最新 538 项完整命令在网络证据的 `command` 字段）：
+退出回收阶段命令（416 项历史，只测试改动相关范围；最新 614 项完整参数在界面证据的 `command` 字段）：
 
 ```powershell
 .venv/Scripts/python.exe -m pytest tests/test_downloader_retirement.py tests/test_console_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_stop_lifecycle.py tests/test_speed_limiter.py tests/test_storage_failures.py tests/test_download_storage.py tests/test_supjav.py tests/test_crawler_naming.py tests/test_listing_cancellation.py tests/test_persistence.py tests/test_subtitle_integration.py tests/test_task_service.py tests/test_slow_requeue.py tests/test_listing_pool.py tests/test_nogui_cli.py tests/test_qt_entrypoints.py tests/test_web_queue.py tests/test_smalltool_categories.py tests/test_smalltool_dates.py tests/test_smalltool_monitoring.py tests/test_smalltool_output.py tests/test_smalltool_schedule.py tests/test_watcher_stop_lifecycle.py tests/test_watcher_service.py tests/test_watcher_storage_safety.py tests/test_watcher_scan_limits.py tests/test_qt_watcher_controller.py -q --tb=short --timeout=20 --basetemp=build/uav008-retirement-delivery-final --junitxml=build/uav008-retirement-delivery-final.xml

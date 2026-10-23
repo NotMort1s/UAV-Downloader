@@ -10,7 +10,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from uav_downloader.apps.downloads import (
     ACTIVE_STATES, QUEUED_STATES, QueueAddSummary, export_items,
-    next_schedule_epoch, storage_preflight,
+    next_schedule_epoch, storage_preflight, recovered_state,
 )
 
 from uav_downloader.core.queue_store import QueueSnapshotWriter
@@ -243,8 +243,7 @@ class TaskService:
                 raise ValueError('An HTTP(S) video URL is required')
             if video.get('_clipboard_import') and any(item.url == url for item in self.manager.get_items()):
                 return False
-            if any(item.url == url and item.state in {'下載中', '準備中', '字幕準備中', '字幕辨識中',
-                                                      '字幕翻譯中', '字幕模型準備中'}
+            if any(item.url == url and item.state in ACTIVE_STATES
                    for item in self.manager.get_items()):
                 return False
             if action != 'add_video':
@@ -266,8 +265,7 @@ class TaskService:
                 if item.local or item.url in supplied:
                     continue
                 with self.manager._lock:
-                    if item.state in {'已暫停', '已下載', '未偵測到日語語音', '下載中', '準備中', '字幕準備中',
-                                      '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}:
+                    if item.state in ACTIVE_STATES or item.state in {'已暫停', '已下載', '未偵測到日語語音'}:
                         continue
                     item.progress, item.speed, item.error = 0, '', ''
                     destination = item.dest or args[0] or 'download'
@@ -332,10 +330,9 @@ class TaskService:
             if self._final_snapshot is None:
                 # Capture recoverable states before cancellation changes them.
                 rows = self.manager.snapshot_csv()
-                active = {'準備中', '下載中', '等待中', '等待重試', '已排程', '字幕準備中',
-                          '字幕辨識中', '字幕翻譯中', '字幕模型準備中'}
                 self._final_snapshot = (rows[0],) + tuple(
-                    ('未完成', row[1], row[2], '', *row[4:]) if row[0] in active else row
+                    (recovered_state(row[0]), row[1], row[2], '', *row[4:])
+                    if row[0] in ACTIVE_STATES or row[0] in QUEUED_STATES else row
                     for row in rows[1:])
             self.manager.cancel_all(cleanup=False, reason=StopReason.SHUTDOWN)
             if self._abandoned.is_set():

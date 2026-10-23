@@ -68,7 +68,9 @@ class ListingPool:
 
     def snapshot(self):
         with self._lock:
-            return dict(running=sum(not request.stopped.is_set() for request in self._requests), added=self._added)
+            return dict(running=sum(not request.stopped.is_set() for request in self._requests),
+                        stopping=sum(request.stopped.is_set() and not request.done.done() for request in self._requests),
+                        added=self._added)
 
     def _run(self):
         while True:

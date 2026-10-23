@@ -1,6 +1,7 @@
 """Non-blocking barriers for commands owned by different desktop services."""
 from concurrent.futures import Future
 import threading
+from uav_downloader.core.stop import StopTimeoutError
 
 
 def all_completed(futures):
@@ -13,11 +14,16 @@ def all_completed(futures):
         with lock:
             if result.done() or not all(future.done() for future in futures):
                 return
-            try:
-                for future in futures:
+            errors = []
+            for future in futures:
+                try:
                     future.result()
-            except Exception as error:
-                result.set_exception(error)
+                except Exception as error:
+                    errors.append(error)
+            if errors:
+                # An unfinished worker must not be presented as only a save
+                # failure when several close operations fail together.
+                result.set_exception(next((error for error in errors if isinstance(error, StopTimeoutError)), errors[0]))
             else:
                 result.set_result(True)
 

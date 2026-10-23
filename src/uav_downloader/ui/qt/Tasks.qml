@@ -162,14 +162,14 @@ ApplicationWindow {
         }
     }
     Dialog {
-        id: closeDialog; title: i18n.strings.qt_close_pending; anchors.centerIn: parent
+        id: closeDialog; objectName: "stopCloseDialog"; title: controller.closeIssue === "stopping" ? i18n.strings.qt_stopping_title : i18n.strings.qt_close_pending; anchors.centerIn: parent
         width: 580; modal: true; closePolicy: Popup.NoAutoClose
         contentItem: ColumnLayout {
-            Label { id: closeText; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText }
-            Label { text: i18n.strings.qt_close_help; Layout.fillWidth: true; wrapMode: Text.Wrap }
+            Label { id: closeText; objectName: "closeMessage"; Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText }
+            Label { objectName: "closeHelp"; text: controller.closeIssue === "saving" ? i18n.strings.qt_close_help : i18n.strings.qt_stop_close_help; Layout.fillWidth: true; wrapMode: Text.Wrap }
             RowLayout {
-                Button { text: i18n.strings.qt_close_retry; onClicked: { closeDialog.close(); controller.requestClose() } }
-                Button { text: i18n.strings.qt_close_exit; onClicked: { closeDialog.close(); controller.discardAndClose() } }
+                Button { objectName: "closeRetryButton"; text: i18n.strings.qt_close_retry; onClicked: { closeDialog.close(); controller.requestClose() } }
+                Button { objectName: "closeExitButton"; text: i18n.strings.qt_close_exit; onClicked: { closeDialog.close(); controller.discardAndClose() } }
             }
         }
     }
@@ -256,8 +256,8 @@ ApplicationWindow {
         }
         Label { visible: !controller.ready || controller.closing; text: controller.closing ? i18n.strings.qt_stopping : i18n.strings.qt_loading; color: "#8490a5" }
         Label {
-            visible: tabs.currentIndex === root.tasksTabIndex && (controller.imports.running > 0 || controller.imports.added > 0)
-            text: controller.imports.running > 0 ? i18n.strings.crawling_url : i18n.strings.crawl_added.replace("{n}", controller.imports.added)
+            visible: tabs.currentIndex === root.tasksTabIndex && (controller.imports.running > 0 || controller.imports.stopping > 0 || controller.imports.added > 0)
+            text: controller.imports.running > 0 || controller.imports.stopping > 0 ? (controller.imports.running > 0 ? i18n.strings.crawling_url : "") + (controller.imports.stopping > 0 ? (controller.imports.running > 0 ? " · " : "") + i18n.strings.qt_import_stopping.replace("{n}", controller.imports.stopping) : "") : i18n.strings.crawl_added.replace("{n}", controller.imports.added)
             color: "#8490a5"
         }
         Label { visible: tabs.currentIndex === root.tasksTabIndex && controller.summary.length > 0; text: controller.summary; wrapMode: Text.Wrap; Layout.fillWidth: true }
@@ -305,7 +305,7 @@ ApplicationWindow {
                         text: i18n.states[model.state] || model.state; textFormat: Text.PlainText; color: "#4da6ff"
                         wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                         HoverHandler { id: statusHover }
-                        ToolTip.visible: statusHover.hovered; ToolTip.delay: 500; ToolTip.text: text
+                        ToolTip.visible: statusHover.hovered; ToolTip.delay: 500; ToolTip.text: i18n.stoppingStates.indexOf(model.state) >= 0 ? i18n.strings.qt_tip_stopping : text
                     }
                     TaskTransfer { row: model; columnWidth: taskList.transferColumnWidth }
                     RowLayout {

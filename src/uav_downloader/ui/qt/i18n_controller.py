@@ -2,7 +2,8 @@
 from PySide6.QtCore import QObject, Property, Signal, Slot
 
 from uav_downloader.i18n.locales import FONTS, STATE_LABELS, STRINGS, get_lang, set_lang, state_label
-from uav_downloader.i18n.qt_strings import TEXT
+from uav_downloader.i18n.qt_strings import TEXT, localized_text
+from uav_downloader.apps.downloads import STOPPING_STATES
 from uav_downloader.i18n import sites as site_i18n
 
 
@@ -27,9 +28,7 @@ class I18nController(QObject):
         self._language = language
         set_lang(language)
         self._strings = {**STRINGS['en'], **STRINGS[language]}
-        # Qt-only strings fall back to English where upstream has no Thai label.
-        column = ('en', 'zh', 'zh-Hans', 'ja').index(language) if language != 'th' else 0
-        self._strings.update({key: values[column] for key, values in TEXT.items()})
+        self._strings.update({key: localized_text(key, language) for key in TEXT})
         self._states = {code: state_label(code) for code in STATE_LABELS}
         options = {
             'highest': 'resolution_highest', 'lowest': 'resolution_lowest',
@@ -59,6 +58,9 @@ class I18nController(QObject):
 
     @Property('QVariantMap', notify=changed)
     def states(self): return self._states
+
+    @Property('QStringList', constant=True)
+    def stoppingStates(self): return sorted(STOPPING_STATES)
 
     @Property('QVariantMap', notify=changed)
     def options(self): return self._options

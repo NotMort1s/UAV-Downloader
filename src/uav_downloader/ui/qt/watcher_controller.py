@@ -81,12 +81,13 @@ class WatcherController(QObject):
         self.model = WatchTargetModel(self)
         self.targets = WatchTargetFilter(self)
         self.targets.setSourceModel(self.model)
-        self._config, self._state = {}, dict(running=False, monitoring=False, scanning=False, progress=0,
+        self._config, self._state = {}, dict(running=False, stopping=False, monitoring=False, scanning=False, progress=0,
                                            title='', scan='', status=T('st_idle'))
         self._pending = [('load', self.service.ready)]
         self._closed = False
         self._close_future = None
         self._status_key = 'st_idle'
+        self._stop_requested = False
         self._auto_start = auto_start and enabled
         self._startup_ready = startup_ready
         self._startup_consumed = False
@@ -207,8 +208,13 @@ class WatcherController(QObject):
     @Slot()
     def stop(self):
         self._startup_consumed = True
-        if not self._closed:
-            self._pending.append(('stop', self.service.submit('stop')))
+        if not self._closed and not self._stop_requested:
+            self._stop_requested = True
+            try:
+                self._pending.append(('stop', self.service.submit('stop')))
+            except Exception as error:
+                self._stop_requested = False
+                self.errorOccurred.emit(str(error))
             self.changed.emit()
 
     @Slot()
@@ -256,7 +262,19 @@ class WatcherController(QObject):
             self.logsAppended.emit('\n'.join(logs))
         if worker is not None:
             progress, scan = worker.get_progress(), worker.get_scan_state()
-            state.update(running=worker.is_running(), monitoring=worker.is_monitoring(), scanning=worker.is_scanning(),
+            running = worker.is_running()
+            stopping = running and (self._stop_requested or bool(getattr(worker, 'is_stopping', lambda: False)()))
+            if stopping and self._status_key != 'st_storage_failed':
+                self._status_key = 'st_stopping'
+            elif not running and (self._stop_requested or self._state.get('stopping')):
+                self._stop_requested = False
+                if self._status_key != 'st_storage_failed':
+                    self._status_key = 'st_stopped'
+            status = T(self._status_key)
+            if stopping and self._status_key == 'st_storage_failed':
+                status += ' · ' + T('st_stopping')
+            state.update(running=running, stopping=stopping, status=status,
+                         monitoring=worker.is_monitoring(), scanning=worker.is_scanning(),
                          progress=int(progress[0] * 100 / progress[1]) if progress and progress[1] > 0 else -1 if progress else 0,
                          title=progress[3] if progress else '', scan=f'{scan[0]} / {scan[1]} / {scan[2]}' if scan else '',
                          speed=progress[2] if progress else 0, done=progress[0] if progress else 0,

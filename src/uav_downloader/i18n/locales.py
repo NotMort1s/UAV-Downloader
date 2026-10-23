@@ -1810,6 +1810,10 @@ for _language, _preview in {
         ('preview_browser', 'preview_opened', 'preview_failed'), _preview))
 
 STATE_LABELS = {
+    '取消中': {'en': 'Cancelling…', 'th': 'กำลังยกเลิก…', 'zh': '取消中…', 'zh-Hans': '取消中…', 'ja': 'キャンセル中…'},
+    '暫停中': {'en': 'Pausing…', 'th': 'กำลังพักงาน…', 'zh': '暫停中…', 'zh-Hans': '暂停中…', 'ja': '一時停止処理中…'},
+    '停止中': {'en': 'Stopping…', 'th': 'กำลังหยุด…', 'zh': '停止中…', 'zh-Hans': '停止中…', 'ja': '停止処理中…'},
+    '重新排隊中': {'en': 'Requeueing…', 'th': 'กำลังจัดคิวใหม่…', 'zh': '重新排隊中…', 'zh-Hans': '重新排队中…', 'ja': '再キュー準備中…'},
     '下載中': {'en': 'Downloading', 'th': 'กำลังดาวน์โหลด', 'zh': '下載中', 'zh-Hans': '下载中', 'ja': 'ダウンロード中'},
     '字幕準備中': {'en': 'Subtitle setup', 'th': 'เตรียมคำบรรยาย', 'zh': '字幕準備', 'zh-Hans': '字幕准备', 'ja': '字幕準備'},
     '字幕模型準備中': {'en': 'Translation model', 'th': 'เตรียมโมเดลแปล', 'zh': '字幕模型準備', 'zh-Hans': '字幕模型准备', 'ja': '翻訳モデル準備'},

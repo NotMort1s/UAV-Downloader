@@ -7,15 +7,17 @@ from PySide6.QtCore import QDir, QObject, Property, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from uav_downloader.core.task_service import TaskService
+from uav_downloader.core.stop import StopTimeoutError
 from uav_downloader.ui.qt.task_model import DownloadListModel
 from uav_downloader.i18n.locales import T
 from uav_downloader.i18n.qt_strings import translate as QT
-from uav_downloader.apps.downloads import filter_items, ACTIVE_STATES, QUEUED_STATES
+from uav_downloader.apps.downloads import filter_items, ACTIVE_STATES, QUEUED_STATES, DONE_STATES
 
 
 class TaskController(QObject):
     errorOccurred = Signal(str)
     closingChanged = Signal()
+    closeIssueChanged = Signal()
     preparingClose = Signal()
     readyChanged = Signal()
     closeReady = Signal()
@@ -39,6 +41,7 @@ class TaskController(QObject):
         self._view_active = True
         self._close_future = None
         self._close_deadline = None
+        self._close_issue = ''
         self._close_services = []
         self._other_close_futures = []
         self._pending = [self.service.ready]
@@ -48,9 +51,10 @@ class TaskController(QObject):
         self._filter = 'all'
         self._summary = ''
         self._batch_busy = False
+        self._batch_urls = set()
         self.console = None
         self.stderr_console = None
-        self._imports = dict(running=0, added=0)
+        self._imports = dict(running=0, stopping=0, added=0)
         self.timer = QTimer(self)
         self.timer.setInterval(100)
         self.timer.timeout.connect(self.poll)
@@ -59,6 +63,14 @@ class TaskController(QObject):
     @Property(bool, notify=closingChanged)
     def closing(self):
         return self._closing
+
+    @Property(str, notify=closeIssueChanged)
+    def closeIssue(self): return self._close_issue
+
+    def _set_close_issue(self, value):
+        if value != self._close_issue:
+            self._close_issue = value
+            self.closeIssueChanged.emit()
 
     @Property(bool, notify=readyChanged)
     def ready(self):
@@ -229,6 +241,7 @@ class TaskController(QObject):
             self.preparingClose.emit()
             self._closing = True
             self.closingChanged.emit()
+        self._set_close_issue('')
         self._close_future = self.service.close()
         self._other_close_futures = [service.close() for service in self._close_services]
         self._close_deadline = time.monotonic() + 10
@@ -246,10 +259,11 @@ class TaskController(QObject):
         listings = getattr(self.service, 'listings', None)
         if listings is not None:
             imports = listings.snapshot()
+            imports.setdefault('stopping', 0)
             files = getattr(self.service, 'files', None)
             if files is not None:
                 file_imports = files.snapshot()
-                imports = {key: imports[key] + file_imports[key] for key in imports}
+                imports = {key: imports[key] + file_imports.get(key, 0) for key in imports}
             if imports != self._imports:
                 self._imports = imports
                 self.importsChanged.emit()
@@ -288,28 +302,40 @@ class TaskController(QObject):
                 self.errorOccurred.emit(self.service.errors.get_nowait())
             except queue.Empty:
                 break
-        if not self._closing and self._view_active:
+        if self._view_active:
             self.model.refresh(filter_items(self.service.manager.snapshot_items(), self._filter))
         if not self._closing:
             rows = self.service.manager.snapshot_items()
             busy = any(row.state in ACTIVE_STATES or row.state in QUEUED_STATES for row in rows)
+            self._batch_urls.update(row.url for row in rows if row.state in ACTIVE_STATES or row.state in QUEUED_STATES)
             if self._batch_busy and not busy:
                 from uav_downloader.core import config
-                if config.get_notify_on_complete():
+                batch = [row for row in rows if row.url in self._batch_urls]
+                successful = bool(batch) and len(batch) == len(self._batch_urls) and all(row.state in DONE_STATES and not row.error for row in batch)
+                if successful and config.get_notify_on_complete():
                     self.batchCompleted.emit(T('batch_complete'))
+                self._batch_urls.clear()
             self._batch_busy = busy
         if self._close_future is not None and self._close_deadline is not None:
             futures = [self._close_future, *self._other_close_futures]
             if all(future.done() for future in futures):
                 self._close_deadline = None
-                try:
-                    for future in futures:
+                errors = []
+                for future in futures:
+                    try:
                         future.result()
-                except Exception as exc:
-                    self.closeNeedsDecision.emit(str(exc))
+                    except Exception as error:
+                        errors.append(error)
+                if errors:
+                    stopped = next((error for error in errors if isinstance(error, StopTimeoutError)), None)
+                    self._set_close_issue('stopping' if stopped is not None else 'saving')
+                    self.closeNeedsDecision.emit(QT('qt_stop_wait_timeout') if stopped is not None else str(errors[0]))
+                    for error in errors:
+                        self.logsAppended.emit(str(error))
                 else:
                     self.timer.stop()
                     self.closeReady.emit()
             elif time.monotonic() >= self._close_deadline:
                 self._close_deadline = None
-                self.closeNeedsDecision.emit(T('st_stopping') + '\n' + T('queue_save_pending'))
+                self._set_close_issue('pending')
+                self.closeNeedsDecision.emit(QT('qt_close_wait_timeout'))

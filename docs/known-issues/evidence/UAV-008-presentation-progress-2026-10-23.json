@@ -1,0 +1,357 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T02:04:20.161882+00:00",
+  "base_commit": "9a4e056",
+  "branch": "codex/fix-uav-008",
+  "related_suite": {
+    "junit": "build/uav008-presentation-delivery-final.xml",
+    "passed": 614,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": "30.331"
+  },
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_proxy.py",
+    "tests/test_cf_override.py",
+    "tests/test_supjav.py",
+    "tests/test_hanime1.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_storage_failures.py",
+    "tests/test_download_storage.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_persistence.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_task_service.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_listing_pool.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_qt_entrypoints.py",
+    "tests/test_web_queue.py",
+    "tests/test_smalltool_categories.py",
+    "tests/test_smalltool_dates.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_smalltool_output.py",
+    "tests/test_smalltool_schedule.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_scan_limits.py",
+    "tests/test_qt_watcher_controller.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_qt_stop_presentation.py",
+    "tests/test_qt_task_controller.py",
+    "tests/test_qt_task_model.py",
+    "tests/test_qt_i18n.py",
+    "tests/test_qt_settings_controller.py",
+    "tests/test_qt_v321_integration.py",
+    "tests/test_qt_v330_integration.py",
+    "tests/test_download_workflow.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav008-presentation-delivery-final",
+    "--junitxml=build/uav008-presentation-delivery-final.xml"
+  ],
+  "baselines": [
+    {
+      "junit": "build/uav008-stop-presentation-baseline.xml",
+      "failures": 9,
+      "passed": 1,
+      "reason": "Running video/subtitle jobs displayed terminal stop states; restart cleared progress before owner exit; restored rows kept fake stopping states and speeds."
+    },
+    {
+      "junit": "build/uav008-qt-stop-baseline.xml",
+      "failures": 14,
+      "reason": "Untranslated native close errors, frozen rows while closing, false success notifications, missing transition labels, Watcher stopping state and import retirement visibility. Some assertions expose missing interfaces, not fourteen independent field failures."
+    },
+    {
+      "junit": "build/uav008-stop-race-audit.xml",
+      "failures": 1,
+      "passed": 12,
+      "reason": "Late storage failure from an old worker overwrote an explicitly queued replacement; fixed and revalidated."
+    }
+  ],
+  "proven": [
+    "Video/subtitle cancellation, pause, shutdown and requeue retain explicit transitional states, progress and ownership until active I/O and overlapping cleanup retire. Queue-only pause can settle immediately.",
+    "Old completion/failure cannot alter a new explicit attempt. Storage failure presentation retains error until safe retirement, and new work is not stamped by late failure.",
+    "Transition states remain active for filtering and capacity; resume/retry disabled until disposal. CSV reload maps pausing to paused, cancelling to cancelled, stopping/requeueing to incomplete and clears stale speeds.",
+    "Stop close errors and retry/exit consequences translated in all five languages; stop timeout outranks simultaneous save failure. CloseIssue changes use a separate signal and do not repeat all window freeze/close side effects.",
+    "Task rows continue refreshing during close. Watcher and file/list imports report stopping until their actual work returns. Cancelled/failed batches no longer emit success notifications.",
+    "Actual QML delegates retain geometry and identity through 11 live transitions. Pointer retry and close-retry actions succeed. Five languages, two DPRs, two widths and light/dark content variants passed without QML warnings."
+  ],
+  "qml": {
+    "platform": "offscreen",
+    "runs": [
+      {
+        "path": "build/uav008-stop-ui/final-en-dpr1.json",
+        "language": "en",
+        "dpr": 1,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-en-dpr2.json",
+        "language": "en",
+        "dpr": 2,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-zh-dpr1.json",
+        "language": "zh",
+        "dpr": 1,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-zh-dpr2.json",
+        "language": "zh",
+        "dpr": 2,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-zh-Hans-dpr1.json",
+        "language": "zh-Hans",
+        "dpr": 1,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-zh-Hans-dpr2.json",
+        "language": "zh-Hans",
+        "dpr": 2,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-ja-dpr1.json",
+        "language": "ja",
+        "dpr": 1,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-ja-dpr2.json",
+        "language": "ja",
+        "dpr": 2,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-th-dpr1.json",
+        "language": "th",
+        "dpr": 1,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      },
+      {
+        "path": "build/uav008-stop-ui/final-th-dpr2.json",
+        "language": "th",
+        "dpr": 2,
+        "checks": [
+          "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+          "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+          "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+          "retry button pointer click dispatches the correct task once",
+          "localized stop-timeout dialog is visible and unclipped; retry pointer click closes only after real services complete"
+        ],
+        "scenarios": 4,
+        "tasks_per_scenario": 16
+      }
+    ],
+    "groups": 10,
+    "checks": 70,
+    "scenarios": 40,
+    "live_transitions": 110
+  },
+  "notes": [
+    "The existing persistence restart test now requires requeueing with retained progress until the old completion; two subtitle integration expectations now distinguish stopping from stopped. Their final-state assertions remain.",
+    "The first delivery command accidentally omitted the first network test module while extracting the prior command. The final command includes all 48 network tests and all related modules: 614 passed, no skips.",
+    "Offscreen QML measurements and controlled workers do not replace physical drag/DPI or real-site acceptance; no new EXE built, no main merge or remote publication."
+  ],
+  "remaining": [
+    "Legacy Tk Browser/Watcher shutdown waits and their saved-state integration.",
+    "Subtitle component/model preparation and inference resource cancellation/disposal audit.",
+    "Complete cross-entry stop timing/publication/cleanup audit before closing UAV-008."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/apps/downloads.py",
+      "utf8_lf_sha256": "dc1c44365a6055d3535b62ba772503b5aee3c169b03506c147c64009389a8244"
+    },
+    {
+      "path": "src/uav_downloader/core/futures.py",
+      "utf8_lf_sha256": "ddd5802f2bb19d351149fbd1acc874e771e148b51ade71e2bcaf22304d9c24fe"
+    },
+    {
+      "path": "src/uav_downloader/core/listing_pool.py",
+      "utf8_lf_sha256": "f32570b5a75f770aa8e06fae22766a5d0a8254a1e7d53beb57ec1de8a69f1079"
+    },
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "utf8_lf_sha256": "10b368ec83b062c28459f19e89333fcd03bea24830cce108407e572cffa9e004"
+    },
+    {
+      "path": "src/uav_downloader/core/task_service.py",
+      "utf8_lf_sha256": "d3aced2af927750402cf201043825154e26c1f8a2ac5ae626df6430a4798711a"
+    },
+    {
+      "path": "src/uav_downloader/core/url_import.py",
+      "utf8_lf_sha256": "34dc78ad5c9bd5a5c0ea75d9ee070c5eaedbad7a68a5c43d467b816a0fc902a7"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher.py",
+      "utf8_lf_sha256": "c2373f55fb7ba74a21077ace30ebd0d7f6a95901a4b6274d14b1c7b8b4817703"
+    },
+    {
+      "path": "src/uav_downloader/i18n/locales.py",
+      "utf8_lf_sha256": "9054de035e7cbbac47fe2c9d4079f9ea70fab9ef6148bb71edf4667f04a480c4"
+    },
+    {
+      "path": "src/uav_downloader/i18n/qt_strings.py",
+      "utf8_lf_sha256": "c6d3f33f8e4f0e59c076e2f40c5c4db768e2b985f0f8a68470e5e4b242864e73"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/TaskTransfer.qml",
+      "utf8_lf_sha256": "665a3ac558823c44c6c3d3380c5d2de1b758b8ef082e79feed8cc39f4b4372e7"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/Tasks.qml",
+      "utf8_lf_sha256": "3e22b336348fb8939ab1996ebd01a5fb8a2b4f42cc330cd0902cbb5b5ea73bad"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/WatcherPane.qml",
+      "utf8_lf_sha256": "72b235f0864ecc7314fd8b60c234b88fae651822d1a3d467ecc201124ef2c222"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/i18n_controller.py",
+      "utf8_lf_sha256": "441cbd23d875c3a193825d5c995cd0313728657d770f6bf7bd228a4601d23d7b"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/task_controller.py",
+      "utf8_lf_sha256": "5d12412af81486b78e702a7d757256e43b6d96e28ec3db857d0f33158a93575f"
+    },
+    {
+      "path": "src/uav_downloader/ui/qt/watcher_controller.py",
+      "utf8_lf_sha256": "f34b58596dbb86dbb8d940592c8ab772ca8c4b2b7fa7e52e10a87d37c8a91b11"
+    },
+    {
+      "path": "tests/test_stop_presentation.py",
+      "utf8_lf_sha256": "61942ac84553fbf9bff69ba95b396b5519ff2c7aa38ac952d2ecb53201e59fc6"
+    },
+    {
+      "path": "tests/test_qt_stop_presentation.py",
+      "utf8_lf_sha256": "1fc3f10baf23594134044abdf2f4ac79e5242b29dfde59bdce90a0edcff6ff98"
+    },
+    {
+      "path": "tests/test_persistence.py",
+      "utf8_lf_sha256": "3851d5970956270d7e713e346f2a33f6524ef5a173b1012565adceebae901040"
+    },
+    {
+      "path": "tests/test_subtitle_integration.py",
+      "utf8_lf_sha256": "f770b224f97c8d826beb4b83007875010e16d002f7f9da89f3aada1a1b3797f7"
+    },
+    {
+      "path": "tools/manual/check_task_row_layout.py",
+      "utf8_lf_sha256": "29ae0ccb0b1a1ea03eb207058c2cba3f9b523cef0788d76daf0e319da81c6255"
+    }
+  ]
+}

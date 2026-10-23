@@ -22,7 +22,7 @@ ColumnLayout {
         if (!row) return ""
         const prefix = row.size_recorded ? i18n.strings.qt_size_recorded : ""
         if (row.file_bytes >= 0) return prefix + i18n.strings.qt_size_file + size(row.file_bytes)
-        if (row.downloaded_bytes < 0) return ["已下載", "未偵測到日語語音", "未完成", "已取消"].indexOf(row.state) >= 0 ? i18n.strings.qt_size_unknown : i18n.strings.qt_size_pending
+        if (row.downloaded_bytes < 0) return ["已下載", "未偵測到日語語音", "未完成", "已取消", "已暫停"].indexOf(row.state) >= 0 || i18n.stoppingStates.indexOf(row.state) >= 0 ? i18n.strings.qt_size_unknown : i18n.strings.qt_size_pending
         if (row.size_kind === "segments") return prefix + i18n.strings.qt_size_stored + size(row.downloaded_bytes) + " · " + i18n.strings.qt_size_unknown
         return prefix + size(row.downloaded_bytes) + " / " + size(row.total_bytes)
     }

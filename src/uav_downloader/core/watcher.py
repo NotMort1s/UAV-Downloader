@@ -595,6 +595,10 @@ class SmallToolWorker:
         with self._control:
             return self._thread is not None and self._thread.is_alive()
 
+    def is_stopping(self) -> bool:
+        with self._control:
+            return bool(self._stop.is_set() and self._thread is not None and self._thread.is_alive())
+
     def is_monitoring(self) -> bool:
         with self._control:
             return (

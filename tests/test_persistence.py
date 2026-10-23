@@ -383,7 +383,7 @@ def test_restart_active_download_cancels_then_requeues_same_item_first(
     assert old_task.cancelled.is_set()
     assert old_task.job.cancel_calls == [True]
     assert (item.state, item.progress, item.speed, item.error) == (
-        '等待中', 0, '', '')
+        '重新排隊中', 47, '', '')
 
     # The replacement must only start after the old worker reaches its safe
     # completion point, and it must be placed ahead of older queued work.

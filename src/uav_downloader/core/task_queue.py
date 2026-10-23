@@ -9,8 +9,8 @@ from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, e
 import time
 import uuid
 from uav_downloader.apps.downloads import (
-    ACTIVE_STATES, DONE_STATES, QUEUED_STATES,
-    classify_download_problem, format_eta, site_name,
+    ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES,
+    classify_download_problem, format_eta, site_name, recovered_state,
 )
 from dataclasses import dataclass
 from uav_downloader.core import config
@@ -62,6 +62,10 @@ class DownloadSnapshot:
     updated_at: float = 0
 
 _STATE_PRIORITY = {
+    '取消中': 0,
+    '暫停中': 0,
+    '停止中': 0,
+    '重新排隊中': 0,
     '下載中': 0,
     '字幕準備中': 1,
     '字幕模型準備中': 1,
@@ -107,6 +111,8 @@ def _select_persist(items, cap):
 
 def _download_row_action(item):
     """Return the primary action exposed by a download-row button."""
+    if item.state in STOPPING_STATES:
+        return ''
     if item.state in ACTIVE_STATES or item.state in QUEUED_STATES:
         return 'pause'
     if item.state == '已暫停':
@@ -136,7 +142,7 @@ class DownloadItem:
         'size_recorded', 'job_id', 'site', 'resolution',
         'filename_template', 'thumbnail', 'eta', 'error_code',
         'retry_count', 'next_retry_at', 'not_before', 'created_at',
-        'updated_at',
+        'updated_at', '_stop_result',
     )
     def __init__(
             self, url: str, name: str = '', state: str = '', dest: str = '',
@@ -147,6 +153,7 @@ class DownloadItem:
         self.url = url
         self.name = name or url.rstrip('/').split('/')[-1]
         self.state = state
+        self._stop_result = None
         self.progress = 0
         self.speed = ''
         self.error = ''
@@ -377,7 +384,8 @@ class DownloadManager:
             item = self._items.get(url)
             task = self._active.get(url)
             if (item is None or task is None or task.epoch != self._cancel_epoch
-                    or not self._task_owns_item_locked(task)):
+                    or not self._task_owns_item_locked(task)
+                    or (item.state in STOPPING_STATES and item.state != '重新排隊中')):
                 return False
             if automatic:
                 from uav_downloader.sites.base import speed_limiter
@@ -413,7 +421,7 @@ class DownloadManager:
             task.pause_requested = False
             task.stop.request(StopReason.RETRY, cleanup=True)
             task.monitor_stop.set()
-            self._set_state(url, '等待中', progress=0, error='')
+            self._begin_item_stop_locked(task)
             self._register_cleanup_locked([task])
         # Keep cleanup outside the manager lock.  The replacement is created
         # by _complete_download only after start_download() has returned.
@@ -518,8 +526,7 @@ class DownloadManager:
         for task in contexts:
             task.pause_requested = False
             task.stop.request(reason)
-            if self._task_owns_item_locked(task):
-                self._set_state(task.url, '已取消')
+            self._begin_item_stop_locked(task)
         self._register_cleanup_locked(contexts)
         return contexts
 
@@ -560,6 +567,8 @@ class DownloadManager:
                             completed.append((task, result))
                         elif not self._context_inflight_locked(task):
                             task.stop.finish()
+                for url in {task.url for task in contexts}:
+                    self._settle_item_stop_locked(url)
             for task, (phase, state, progress, error) in completed:
                 finish = self._complete_download if phase == 'download' else self._complete_subtitle
                 finish(task, state, progress, error)
@@ -703,10 +712,10 @@ class DownloadManager:
                 # No automatic queue advance or cleanup writes on a device
                 # that has just failed. The user must explicitly retry.
                 self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
-                self._complete_download(task, '已取消')
                 with self._lock:
                     if self._task_owns_item_locked(task):
-                        self._set_state(url, '未完成', error=str(exc))
+                        self._begin_item_stop_locked(task, result='未完成', error=str(exc))
+                self._complete_download(task, '未完成', error=str(exc))
                 return
             if self._context_cancelled(task):
                 self._complete_download(task, '已取消')
@@ -844,10 +853,10 @@ class DownloadManager:
             task.cancelled.set()
         except StorageWriteError as exc:
             self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
-            self._complete_subtitle(task, '已取消')
             with self._lock:
                 if self._task_owns_item_locked(task):
-                    self._set_state(task.url, '未完成', error=str(exc))
+                    self._begin_item_stop_locked(task, result='未完成', error=str(exc))
+            self._complete_subtitle(task, '未完成', error=str(exc))
             return
         except Exception as exc:
             warning = T(
@@ -957,6 +966,39 @@ class DownloadManager:
                 return
             self._set_state(
                 task.url, state, name=name, progress=progress, error=error)
+    def _owned_item_contexts_locked(self, item):
+        contexts = set(self._active.values()) | set(self._subtitle_active.values()) | set(self._pending) | set(self._subtitle_pending) | set(self._cleanup_inflight)
+        return [task for task in contexts if task.url == item.url and (not task.job_id or task.job_id == item.job_id)]
+
+    def _begin_item_stop_locked(self, task, result=None, error=''):
+        if not self._task_owns_item_locked(task):
+            return
+        item = self._items[task.url]
+        reason = task.stop.reason or StopReason.CANCEL
+        if result is not None and any(other is not task and other.epoch == self._cancel_epoch
+                                      and not other.cancelled.is_set()
+                                      for other in self._owned_item_contexts_locked(item)):
+            return  # A late failure cannot stamp an explicitly queued new attempt.
+        previous = item._stop_result
+        if previous and StopContext._PRIORITY[previous[0]] >= StopContext._PRIORITY[reason] and result is None:
+            return
+        state = {StopReason.PAUSE: '暫停中', StopReason.RETRY: '重新排隊中',
+                 StopReason.SHUTDOWN: '停止中', StopReason.STORAGE_ERROR: '停止中'}.get(reason, '取消中')
+        terminal = result or ('已暫停' if reason == StopReason.PAUSE else '等待中' if reason == StopReason.RETRY else '已取消')
+        self._set_state(task.url, state, error=error)
+        # This belongs to the record, so overlapping cleanup/completion of
+        # several contexts cannot prematurely publish a different outcome.
+        item._stop_result = (reason, terminal, error)
+
+    def _settle_item_stop_locked(self, url):
+        item = self._items.get(url)
+        if item is None or item.state not in STOPPING_STATES or item._stop_result is None:
+            return
+        if self._owned_item_contexts_locked(item):
+            return
+        _reason, state, error = item._stop_result
+        self._set_state(url, state, error=error)
+
     def _complete_download(self, task: _DownloadTask, state: str,
                            progress: int = -1, error=None):
         task.monitor_stop.set()
@@ -1015,8 +1057,12 @@ class DownloadManager:
                 if context_cancelled and state != '已取消':
                     if not task.pause_requested:
                         state, progress, error = '已取消', -1, None
-                if task.epoch == self._cancel_epoch and self._task_owns_item_locked(task):
-                    self._set_state(task.url, state, progress=progress, error=error)
+                if self._task_owns_item_locked(task):
+                    item = self._items[task.url]
+                    if (task.epoch == self._cancel_epoch and item._stop_result is None
+                            and not self._owned_item_contexts_locked(item)):
+                        self._set_state(task.url, state, progress=progress, error=error)
+                    self._settle_item_stop_locked(task.url)
             task.stop.finish()
         self._try_next()
 
@@ -1033,10 +1079,14 @@ class DownloadManager:
                 state, progress, error = '已暫停', -1, ''
             elif self._context_cancelled_locked(task) and state != '已取消':
                 state, progress, error = '已取消', -1, None
-            if task.epoch == self._cancel_epoch and self._task_owns_item_locked(task):
-                self._set_state(task.url, state, progress=progress, error=error)
             self._subtitle_active.pop(task.url, None)
             self._deferred_completions.pop(task, None)
+            if self._task_owns_item_locked(task):
+                item = self._items[task.url]
+                if (task.epoch == self._cancel_epoch and item._stop_result is None
+                        and not self._owned_item_contexts_locked(item)):
+                    self._set_state(task.url, state, progress=progress, error=error)
+                self._settle_item_stop_locked(task.url)
             task.stop.finish()
         self._try_next_subtitle()
         self._try_next()
@@ -1078,6 +1128,8 @@ class DownloadManager:
             item = self._items.get(url)
             if item:
                 item.state = state
+                if state not in STOPPING_STATES:
+                    item._stop_result = None
                 if name:
                     item.name = name
                 if progress >= 0:
@@ -1220,13 +1272,8 @@ class DownloadManager:
                         break
                     url = row.get('網址', '')
                     if url:
-                        state = row.get('狀態', '')
-                        if state in (
-                                '下載中', '準備中', '等待中',
-                                '等待重試', '已排程', '字幕準備中',
-                                '字幕模型準備中', '字幕辨識中',
-                                '字幕翻譯中'):
-                            state = '未完成'
+                        stored_state = row.get('狀態', '')
+                        state = recovered_state(stored_state)
                         def _number(name, default=0.0):
                             try:
                                 return float(row.get(name, default) or default)
@@ -1247,7 +1294,7 @@ class DownloadManager:
                             item.progress = int(float(progress))
                         except (TypeError, ValueError):
                             pass
-                        item.speed = row.get('速度', '') or ''
+                        item.speed = '' if stored_state in ACTIVE_STATES or stored_state in QUEUED_STATES else row.get('速度', '') or ''
 
                         for field, column in [('downloaded_bytes', '已保存位元組'), ('total_bytes', '總位元組'),
                                               ('file_bytes', '檔案位元組'), ('segments_done', '已完成片段'),
@@ -1501,7 +1548,7 @@ class DownloadManager:
         contexts = []
         with self._lock:
             item = self._items.get(url)
-            if item is None:
+            if item is None or item.state in STOPPING_STATES:
                 return False
             pending = [task for task in self._pending if task.url == url]
             if pending:
@@ -1509,7 +1556,7 @@ class DownloadManager:
                     task for task in self._pending if task.url != url]
                 for task in pending:
                     task.pause_requested = True
-                    task.cancelled.set()
+                    task.stop.request(StopReason.PAUSE)
                 contexts.extend(pending)
             subtitle_pending = [
                 task for task in self._subtitle_pending if task.url == url]
@@ -1519,25 +1566,26 @@ class DownloadManager:
                     if task.url != url]
                 for task in subtitle_pending:
                     task.pause_requested = True
-                    task.cancelled.set()
+                    task.stop.request(StopReason.PAUSE)
                 contexts.extend(subtitle_pending)
             active = self._active.get(url)
             if active is not None:
                 active.pause_requested = True
-                active.cancelled.set()
+                active.stop.request(StopReason.PAUSE)
                 active.monitor_stop.set()
                 contexts.append(active)
             subtitle = self._subtitle_active.get(url)
             if subtitle is not None:
                 subtitle.pause_requested = True
-                subtitle.cancelled.set()
+                subtitle.stop.request(StopReason.PAUSE)
                 contexts.append(subtitle)
             if not contexts:
                 if item.state in {'已下載', '未偵測到日語語音'}:
                     return False
                 self._set_state(url, '已暫停', error='')
                 return True
-            self._set_state(url, '已暫停', error='')
+            for task in contexts:
+                self._begin_item_stop_locked(task)
             self._register_cleanup_locked(contexts)
             self._arm_schedule_locked()
         self._finish_cancel(contexts, cleanup=False)

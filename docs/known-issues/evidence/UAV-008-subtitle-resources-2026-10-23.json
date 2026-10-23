@@ -1,0 +1,117 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "base_commit": "85a9fad",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T02:20:54.723907+00:00",
+  "related_suite": {
+    "junit": "build/uav008-subtitle-resource-delivery-final.xml",
+    "passed": 837,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 35.24
+  },
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_proxy.py",
+    "tests/test_cf_override.py",
+    "tests/test_supjav.py",
+    "tests/test_hanime1.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_storage_failures.py",
+    "tests/test_download_storage.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_persistence.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_task_service.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_listing_pool.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_qt_entrypoints.py",
+    "tests/test_web_queue.py",
+    "tests/test_smalltool_categories.py",
+    "tests/test_smalltool_dates.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_smalltool_output.py",
+    "tests/test_smalltool_schedule.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_scan_limits.py",
+    "tests/test_qt_watcher_controller.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_qt_stop_presentation.py",
+    "tests/test_qt_task_controller.py",
+    "tests/test_qt_task_model.py",
+    "tests/test_qt_i18n.py",
+    "tests/test_qt_settings_controller.py",
+    "tests/test_qt_v321_integration.py",
+    "tests/test_qt_v330_integration.py",
+    "tests/test_download_workflow.py",
+    "tests/test_compat_stop_shutdown.py",
+    "tests/test_browser_shutdown.py",
+    "tests/test_queue_writer.py",
+    "tests/test_ui_theme.py",
+    "tests/test_subtitle_stop_lifecycle.py",
+    "tests/test_subtitle_engine.py",
+    "tests/test_reazonspeech_engine.py",
+    "tests/test_whisper_download_safety.py",
+    "tests/test_translation_pack.py",
+    "tests/test_local_subtitles.py",
+    "tests/test_subtitle_provider_integration.py",
+    "tests/test_subtitle_domain.py",
+    "tests/test_whisper_quality.py",
+    "tests/test_reazonspeech_supply_chain.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav008-subtitle-resource-delivery-final",
+    "--junitxml=build/uav008-subtitle-resource-delivery-final.xml"
+  ],
+  "baseline": {
+    "junit": "build/uav008-subtitle-stop-baseline.xml",
+    "failed": 4,
+    "reason": "Already-cancelled native helper still called Popen; failed kill/wait unwound its log owner; HTTP/HTTPS component trickles remained blocked after stop. The first fake returned None after recording a forbidden spawn, exposing its poll error as well."
+  },
+  "proven": [
+    "Subtitle component downloads use shared controlled_get with a 15-second header/idle timeout and 3600-second whole-response budget, explicit cancel predicate, response/session closure and owned .part cleanup. HTTP/HTTPS trickles cancel before filling the large read chunk.",
+    "Stop is checked before native audio/VAD/Reazon process admission; _run_process checks before touching its log and again before Popen.",
+    "_wait_for_process reaps native children on cancel/timeout/error before releasing caller-held logs/output/work directories. Terminate/kill/wait failures do not silently declare exit: the original I/O owner remains live until wait succeeds.",
+    "A real Python child terminated on cancellation has a collected return code before _run_process returns. Controlled failed termination retains the live log handle until the child can exit.",
+    "Preserved cancelled-final-state assertions for local subtitle tasks, while their live intermediate state is now cancelling. Existing whisper test now requests cancellation after spawn, retaining real termination coverage rather than requiring forbidden already-cancelled admission."
+  ],
+  "limitations": [
+    "No real model or media downloads, no actual Whisper/Reazon model inference, no new EXE or physical GUI acceptance; no main merge or remote publication.",
+    "A native child which cannot be terminated keeps the worker and resources live; service/UI bounded waits report that honestly, not a forced Python thread stop.",
+    "Local translation multiprocessing cleanup can still return False and orphan its owner; this is the next remaining UAV-008 defect to fix.",
+    "External LLM request transport and local model preparation/publication cancellation boundaries still require full audit and related tests."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/subtitles/engine.py",
+      "utf8_lf_sha256": "24a4aca0cad227714f7ce99ffd4d27ffbd5a86aa7443ab07938c1a63cfa2c068"
+    },
+    {
+      "path": "tests/test_subtitle_stop_lifecycle.py",
+      "utf8_lf_sha256": "8b66fdabda101f80f9ca98efc6d251dcad0aa01539290357b0a1a29c5e06d3e2"
+    },
+    {
+      "path": "tests/test_whisper_quality.py",
+      "utf8_lf_sha256": "8332f29753107165f86f92458b4ee7d2165e20314c9618ac802e7af34c7a26fd"
+    },
+    {
+      "path": "tests/test_local_subtitles.py",
+      "utf8_lf_sha256": "2cae07d614abac7403c615ce2f1d1aed0737932629669bff95e15d594d17cc5d"
+    }
+  ]
+}

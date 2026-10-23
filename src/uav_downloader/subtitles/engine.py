@@ -35,6 +35,8 @@ from typing import Callable, Iterable, Optional
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
+from uav_downloader.core.http import controlled_get, response_scope
+from uav_downloader.core.stop import DownloadStopped
 
 from uav_downloader.core import config
 from uav_downloader.core.storage import (
@@ -779,9 +781,8 @@ def _download_verified(url: str, destination: str, expected_size: int,
     session = _session()
     try:
         kwargs = config.proxy_request_kwargs()
-        # A short per-read timeout keeps cancellation responsive when a model
-        # host stalls; the timeout resets whenever another chunk arrives.
-        with session.get(url, stream=True, timeout=(15, 15), **kwargs) as response:
+        with response_scope(controlled_get(session, url, stream=True, timeout=15,
+                total_timeout=3600, cancel_check=cancel_check, **kwargs)) as response:
             response.raise_for_status()
             received = 0
             total = int(response.headers.get('Content-Length') or expected_size)
@@ -802,6 +803,7 @@ def _download_verified(url: str, destination: str, expected_size: int,
         if not _is_verified(
                 part, expected_size, expected_sha256, cancel_check):
             raise SubtitleError('Downloaded subtitle component failed integrity verification')
+        _check_cancel(cancel_check)
         os.replace(part, destination)
         _verified_paths.pop(os.path.abspath(part), None)
         _verified_paths.pop(os.path.abspath(destination), None)
@@ -809,6 +811,8 @@ def _download_verified(url: str, destination: str, expected_size: int,
                 destination, expected_size, expected_sha256, cancel_check):
             raise SubtitleError('Installed subtitle component failed integrity verification')
         return destination
+    except DownloadStopped as exc:
+        raise SubtitleCancelled('Subtitle component download cancelled') from exc
     except SubtitleCancelled:
         raise
     except SubtitleError:
@@ -1481,6 +1485,7 @@ def _run_process(args: list[str], log_path: str,
                  progress_probe: Optional[Callable[[], object]] = None,
                  heartbeat_callback: Optional[Callable[[], None]] = None,
                  ) -> None:
+    _check_cancel(cancel_check)
     creationflags = getattr(subprocess, 'CREATE_NO_WINDOW', 0) if os.name == 'nt' else 0
     if disk_guard_path:
         _ensure_asr_temp_space(disk_guard_path)
@@ -1493,6 +1498,7 @@ def _run_process(args: list[str], log_path: str,
     with log_handle:
         process = None
         try:
+            _check_cancel(cancel_check)
             process = subprocess.Popen(
                 args, stdin=subprocess.DEVNULL, stdout=log_handle,
                 stderr=subprocess.STDOUT, creationflags=creationflags, cwd=cwd)
@@ -1774,7 +1780,7 @@ def _terminate_process(process) -> None:
         if process.poll() is not None:
             return
     except (OSError, ValueError):
-        return
+        pass  # Failure to observe is not proof of exit.
     try:
         process.terminate()
     except (OSError, ValueError):
@@ -1784,17 +1790,29 @@ def _terminate_process(process) -> None:
         return
     except (OSError, ValueError, subprocess.TimeoutExpired):
         pass
-    try:
-        process.kill()
-    except (OSError, ValueError):
-        pass
-    try:
-        process.wait(timeout=3)
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        pass
+    while True:
+        try:
+            process.kill()
+        except (OSError, ValueError):
+            pass
+        try:
+            process.wait(timeout=0.3)
+            return
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            time.sleep(0.05)
 
 
-def _wait_for_process(
+def _wait_for_process(process, cancel_check, **kwargs):
+    # Native callers hold log/output handles here. Reap before unwinding them.
+    try:
+        _check_cancel(cancel_check)
+        return _wait_for_process_owned(process, cancel_check, **kwargs)
+    except BaseException:
+        _terminate_process(process)
+        raise
+
+
+def _wait_for_process_owned(
         process,
         cancel_check: Optional[CancelCheck],
         *,
@@ -1936,6 +1954,7 @@ def _run_external_vad(
                 open(output_path, 'wb') as output_handle,
                 open(log_path, 'wb') as log_handle):
             try:
+                _check_cancel(cancel_check)
                 process = subprocess.Popen(
                     args,
                     stdin=subprocess.DEVNULL,
@@ -2526,6 +2545,7 @@ def _run_reazonspeech_cli_batch(
                 open(stdout_path, 'wb') as stdout_handle,
                 open(stderr_path, 'wb') as stderr_handle):
             try:
+                _check_cancel(cancel_check)
                 process = subprocess.Popen(
                     args,
                     stdin=subprocess.DEVNULL,

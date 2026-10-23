@@ -537,9 +537,10 @@ def test_cancelled_hls_does_not_try_another_provider(monkeypatch):
 def test_supjav_luc_encrypted_segment_decrypts_before_ts_transform(monkeypatch, tmp_path):
     import time
     from Crypto.Cipher import AES
+    from Crypto.Util.Padding import pad
     key = b'0123456789abcdef'
     plain = (b'\x47' + b'\x11' * 187) * 4
-    encrypted = AES.new(key, AES.MODE_CBC, bytes(16)).encrypt(plain)
+    encrypted = AES.new(key, AES.MODE_CBC, bytes(16)).encrypt(pad(plain, 16))
     assert encrypted[:1] != b'\x47'
     url = 'https://cdn.example/luc/segment.ts'
     crawler = SiteSupJav.__new__(SiteSupJav)

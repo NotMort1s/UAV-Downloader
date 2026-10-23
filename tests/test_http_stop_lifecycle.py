@@ -472,7 +472,9 @@ def test_failed_key_response_is_closed(tmp_path, monkeypatch):
     job = base.M3U8Crawler.__new__(base.M3U8Crawler)
     job._m3u8url = 'https://example.test/playlist'
     job._extra_headers = {}
-    job._load_m3u8 = lambda _: SimpleNamespace(playlists=[], keys=[SimpleNamespace(uri='https://example.test/key')])
+    import m3u8
+    job._load_m3u8 = lambda _: m3u8.loads('#EXTM3U\n#EXT-X-TARGETDURATION:1\n'
+        '#EXT-X-KEY:METHOD=AES-128,URI="https://example.test/key"\n#EXTINF:1,\n0.ts\n#EXT-X-ENDLIST\n')
     response = SimpleNamespace(status_code=404, headers={}, content=b'missing', close=lambda: closed.append(True))
     monkeypatch.setattr(base, '_http_get', lambda *a, **kw: response)
     with pytest.raises(Exception, match='AES'):

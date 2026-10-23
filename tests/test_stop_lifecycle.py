@@ -221,7 +221,12 @@ def test_cross_device_copy_drops_data_read_after_stop(tmp_path,monkeypatch):
 def test_merge_copy_observes_stop_between_reads_and_closes_before_cleanup(tmp_path,monkeypatch):
     job=segment_job(tmp_path,monkeypatch)
     job._dest_folder=str(tmp_path);job._targetName='output'
-    segment=Path(job._seg_savename(0));segment.write_bytes(b'valuable cache')
+    payload=b'\x47\x40\x00\x10'+bytes(184)
+    segment=Path(job._seg_savename(0));segment.write_bytes(payload)
+    import hashlib
+    from uav_downloader.core.download_storage import url_fingerprint
+    job._legacy_segment_records={0:dict(bytes=len(payload),
+        sha256=hashlib.sha256(payload).hexdigest(), url_sha256=url_fingerprint(job._tsList[0]))}
     events=[];writes=[]
     class Reader:
         def __init__(self):self.reads=0
@@ -240,7 +245,7 @@ def test_merge_copy_observes_stop_between_reads_and_closes_before_cleanup(tmp_pa
     monkeypatch.setattr(base.shutil,'rmtree',cleanup)
     assert job._mergeMp4Chunks()==0
     assert not writes and events==['reader closed','writer closed','cleanup']
-    assert segment.read_bytes()==b'valuable cache' and not (tmp_path/'output.mp4').exists()
+    assert segment.read_bytes()==payload and not (tmp_path/'output.mp4').exists()
 
 
 def test_real_segment_worker_propagates_stop_to_transport_fallback(tmp_path,monkeypatch):

@@ -261,7 +261,12 @@ def test_failed_kill_and_wait_keep_workdir_and_ownership_until_child_exits(tmp_p
     job._tsList = ['https://example.test/0.ts']
     job._temp_folder = str(tmp_path / 'segments')
     (tmp_path/'segments').mkdir()
-    (tmp_path/'segments'/'000000.mp4').write_bytes(b'controlled media')
+    import hashlib
+    from uav_downloader.core.download_storage import url_fingerprint
+    payload = b'\x47\x40\x00\x10' + bytes(184)
+    (tmp_path/'segments'/'000000.mp4').write_bytes(payload)
+    job._legacy_segment_records = {0: dict(bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest(),
+        url_sha256=url_fingerprint(job._tsList[0]))}
     waiting, release, ended = threading.Event(), threading.Event(), threading.Event()
     errors, workdirs = [], []
     class Process:

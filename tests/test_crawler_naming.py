@@ -4,6 +4,7 @@
 import sys
 import shutil
 import types
+import hashlib
 from pathlib import Path
 
 
@@ -19,6 +20,7 @@ _stub('customtkinter')
 
 from Crypto.Cipher import AES
 from uav_downloader.sites.base import M3U8Crawler
+from uav_downloader.core.download_storage import url_fingerprint
 
 
 def test_seg_savename_unique_by_index():
@@ -86,13 +88,16 @@ def test_remux_workspace_uses_the_download_destination_volume(
     destination = tmp_path / 'downloads'
     segments = destination / 'segments'
     segments.mkdir(parents=True)
-    (segments / '000000.mp4').write_bytes(b'segment')
+    payload = b'\x47\x40\x00\x10' + bytes(184)
+    (segments / '000000.mp4').write_bytes(payload)
 
     crawler = object.__new__(M3U8Crawler)
     crawler._dest_folder = str(destination)
     crawler._temp_folder = str(segments)
     crawler._targetName = 'example'
     crawler._tsList = ['https://cdn.example.test/000000.ts']
+    crawler._legacy_segment_records = {0: dict(bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest(),
+        url_sha256=url_fingerprint(crawler._tsList[0]))}
     crawler._cancel_job = False
     crawler._deleteMp4Chunks = lambda: None
 
@@ -116,4 +121,4 @@ def test_remux_workspace_uses_the_download_destination_volume(
     crawler._mergeMp4Chunks()
 
     assert Path(created['dir']).resolve() == destination.resolve()
-    assert (destination / 'example.mp4').read_bytes() == b'segment'
+    assert (destination / 'example.mp4').read_bytes() == payload

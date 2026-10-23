@@ -259,7 +259,7 @@ class DownloadStorage:
                 and record.get('validated_writer') == self.writer
                 and self.local_segment_valid(index))
 
-    def record_segment(self, index, url, data, etag=''):
+    def record_segment(self, index, url, data, etag='', *, validation=None):
         if not self._running:
             raise RuntimeError('Segment publication requires task ownership')
         with self._metadata_lock:
@@ -267,18 +267,26 @@ class DownloadStorage:
             expected = self.manifest.get('expected_segments', {}).get(str(index), {})
             if expected and (expected.get('sha256') != digest or expected.get('bytes') != len(data)):
                 raise RuntimeError('Media changed during download; resolve the source again before retrying')
-            self.manifest['segments'][str(index)] = dict(bytes=len(data),
+            manifest = dict(self.manifest, segments=dict(self.manifest['segments']))
+            manifest['segments'][str(index)] = dict(bytes=len(data),
                 sha256=digest, url_sha256=url_fingerprint(url), validated_writer=self.writer,
                 etag=etag if isinstance(etag, str) and len(etag) < 1024 and etag.startswith('"') and etag.endswith('"') else '')
-            _write_json(self.cache / 'manifest.json', self.manifest)
+            if validation is not None:
+                manifest['segments'][str(index)]['validation'] = validation
+            _write_json(self.cache / 'manifest.json', manifest, stop_context=current_stop_context())
+            self.manifest = manifest
 
-    def revalidate_segment(self, index, url):
+    def revalidate_segment(self, index, url, *, validation=None):
         if not self._running or not self.local_segment_valid(index):
             return False
         with self._metadata_lock:
-            self.manifest['segments'][str(index)]['url_sha256'] = url_fingerprint(url)
-            self.manifest['segments'][str(index)]['validated_writer'] = self.writer
-            _write_json(self.cache / 'manifest.json', self.manifest)
+            manifest = dict(self.manifest, segments=dict(self.manifest['segments']))
+            manifest['segments'][str(index)] = dict(manifest['segments'][str(index)],
+                url_sha256=url_fingerprint(url), validated_writer=self.writer)
+            if validation is not None:
+                manifest['segments'][str(index)]['validation'] = validation
+            _write_json(self.cache / 'manifest.json', manifest, stop_context=current_stop_context())
+            self.manifest = manifest
         return True
 
     def confirm_output_sources(self, sources):
@@ -286,17 +294,20 @@ class DownloadStorage:
         if not self._running:
             raise RuntimeError('Source confirmation requires ownership')
         with self._metadata_lock:
+            manifest = dict(self.manifest, segments=dict(self.manifest['segments']))
             for index, source in enumerate(sources):
-                self.manifest['segments'][str(index)] = dict(source, validated_writer=self.writer)
-            _write_json(self.cache / 'manifest.json', self.manifest)
+                manifest['segments'][str(index)] = dict(source, validated_writer=self.writer)
+            _write_json(self.cache / 'manifest.json', manifest, stop_context=current_stop_context())
+            self.manifest = manifest
 
     def expect_segments(self, sources):
         if not self._running:
             raise RuntimeError('Source expectations require ownership')
         with self._metadata_lock:
-            self.manifest['expected_segments'] = {
-                str(index): dict(bytes=s['bytes'], sha256=s['sha256']) for index, s in enumerate(sources)}
-            _write_json(self.cache / 'manifest.json', self.manifest)
+            manifest = dict(self.manifest, expected_segments={
+                str(index): dict(bytes=s['bytes'], sha256=s['sha256']) for index, s in enumerate(sources)})
+            _write_json(self.cache / 'manifest.json', manifest, stop_context=current_stop_context())
+            self.manifest = manifest
 
     def _output_meta(self, path):
         key = hashlib.sha256(os.path.normcase(str(path.resolve())).encode()).hexdigest()

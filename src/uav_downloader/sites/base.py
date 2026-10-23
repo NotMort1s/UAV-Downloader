@@ -20,6 +20,7 @@ from uav_downloader.core import config
 from uav_downloader.core.storage import StorageWriteError, storage_open
 from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, current_stop_context, stop_scope, execution_scope
 from Crypto.Cipher import AES
+from Crypto.Util.Padding import unpad
 from uav_downloader.core.config import headers
 import concurrent.futures
 import copy
@@ -327,8 +328,14 @@ class _SpeedLimiter:
 speed_limiter = _SpeedLimiter()
 
 
+_TS_VALIDATION = 'mpegts188-v1'
+
+
 def _is_valid_ts_segment(data):
-    return bool(data and len(data) >= 188 and data[:1] == b'\x47')
+    # Packet framing only: decoding, track continuity and duration belong to
+    # output validation. A leading sync byte alone accepts truncated packets.
+    return bool(data and len(data) % 188 == 0
+                and all(data[index] == 0x47 for index in range(0, len(data), 188)))
 
 _FFMPEG_PATH = None
 _FFMPEG_RESOLVED = False
@@ -785,8 +792,91 @@ class M3U8Crawler:
     def _segment_is_reusable(self, index, url):
         storage = getattr(self, '_storage', None)
         if storage is not None:
-            return storage.reusable_segment(index, url)
-        return os.path.exists(self._seg_savename(index))
+            return (storage.reusable_segment(index, url)
+                    and self._segment_format_confirmed(index))
+        record = getattr(self, '_legacy_segment_records', {}).get(index, {})
+        try:
+            path = self._seg_savename(index)
+            if record.get('url_sha256') != url_fingerprint(url) or os.path.getsize(path) != record['bytes']:
+                return False
+            with open(path, 'rb') as stream:
+                return (hashlib.file_digest(stream, 'sha256').hexdigest() == record['sha256']
+                        and self._segment_format_confirmed(index))
+        except (OSError, KeyError):
+            return False
+
+    def _segment_format_confirmed(self, index):
+        storage = getattr(self, '_storage', None)
+        record = (storage.segment_record(index) if storage is not None else
+                  getattr(self, '_legacy_segment_records', {}).get(index, {}))
+        if record.get('validation') == _TS_VALIDATION:
+            return True
+        try:
+            found = False
+            with open(self._seg_savename(index), 'rb') as stream:
+                while not self._cancel_job:
+                    data = stream.read(188 * 4096)
+                    if not data:
+                        return found
+                    if not _is_valid_ts_segment(data):
+                        return False
+                    found = True
+        except OSError:
+            pass
+        return False
+
+    def _decode_segment_response(self, index, response):
+        data = response.content
+        metadata = {str(k).lower(): str(v).strip() for k, v in
+                    (getattr(response, 'headers', {}) or {}).items()}
+        # Requests/curl expose decoded content. Content-Length describes the
+        # encoded representation, so compare only for an identity response.
+        if (metadata.get('content-encoding', 'identity').lower() == 'identity'
+                and not metadata.get('transfer-encoding')):
+            length = metadata.get('content-length')
+            if length is not None:
+                lengths = [int(value.strip()) for value in length.split(',')]
+                if not lengths or any(value < 0 or value != len(data) for value in lengths):
+                    raise ValueError('Incomplete HLS segment response')
+        byte_range = self._segment_range(index)
+        if byte_range is not None:
+            start, length = byte_range
+            if response.status_code == 206:
+                match = re.fullmatch(r'bytes (\d+)-(\d+)/(\d+|\*)', metadata.get('content-range', ''))
+                if (not match or int(match[1]) != start or int(match[2]) != start + length - 1
+                        or len(data) != length or metadata.get('content-encoding', 'identity').lower() != 'identity'
+                        or (match[3] != '*' and int(match[3]) <= int(match[2]))):
+                    raise ValueError('Incorrect HLS byte range response')
+            elif response.status_code == 200:
+                # Servers may ignore Range. Slice only from a complete full
+                # representation, never concatenate the whole asset per URI.
+                if len(data) < start + length:
+                    raise ValueError('Incomplete HLS byte range fallback')
+                data = data[start:start + length]
+            else:
+                raise ValueError('Unexpected HLS byte range status')
+        elif response.status_code != 200:
+            raise ValueError('Unexpected partial HLS response')
+        cipher = self._make_cipher(index)
+        if cipher is not None:
+            data = unpad(cipher.decrypt(data), AES.block_size)
+        data = self._transform_segment(data)
+        if not _is_valid_ts_segment(data):
+            raise ValueError('Invalid MPEG-TS segment packet framing')
+        return data
+
+    def _segment_range(self, index):
+        ranges = getattr(self, '_segment_ranges', ())
+        return ranges[index] if index < len(ranges) else None
+
+    def _hls_segment_headers(self, index):
+        request_headers = self._m3u8_headers()
+        byte_range = self._segment_range(index)
+        if byte_range is not None:
+            start, length = byte_range
+            request_headers['Range'] = f'bytes={start}-{start + length - 1}'
+            request_headers['Accept-Encoding'] = 'identity'
+        return request_headers
 
     def _verify_owned_hls_output(self):
         """Revalidate remote assets before trusting a previous completed file.
@@ -804,27 +894,23 @@ class M3U8Crawler:
             if self._cancel_job:
                 return
             previous = storage.segment_record(index)
-            request_headers = self._m3u8_headers()
+            request_headers = self._hls_segment_headers(index)
             etag = previous.get('etag', '')
             strong = isinstance(etag, str) and etag.startswith('"') and etag.endswith('"')
-            if strong:
+            if strong and previous.get('validation') == _TS_VALIDATION:
                 request_headers['If-None-Match'] = etag
             response = _http_get(url, request_headers, timeout=25)
             try:
                 if self._cancel_job:
                     return
-                if response.status_code == 304 and strong and previous.get('sha256') and previous.get('bytes', 0) > 0:
+                if response.status_code == 304 and 'If-None-Match' in request_headers and previous.get('sha256') and previous.get('bytes', 0) > 0:
                     current = dict(previous, url_sha256=url_fingerprint(url))
-                elif response.status_code == 200:
-                    data = response.content
-                    if self._key_content:
-                        data = self._make_cipher(index).decrypt(data)
-                    data = self._transform_segment(data)
-                    if not _is_valid_ts_segment(data):
-                        raise RuntimeError('Cannot verify existing output: source segment is invalid')
+                elif response.status_code in (200, 206):
+                    data = self._decode_segment_response(index, response)
                     fresh_etag = (getattr(response, 'headers', {}) or {}).get('ETag',
                                   (getattr(response, 'headers', {}) or {}).get('etag', ''))
                     current = dict(bytes=len(data), sha256=hashlib.sha256(data).hexdigest(),
+                        validation=_TS_VALIDATION,
                         url_sha256=url_fingerprint(url), etag=fresh_etag if isinstance(fresh_etag, str)
                         and fresh_etag.startswith('"') and fresh_etag.endswith('"') else '')
                 else:
@@ -904,39 +990,62 @@ class M3U8Crawler:
                 variant = dict(height=height, bandwidth=bandwidth,
                     codecs=getattr(stream, 'codecs', None), audio=getattr(stream, 'audio', None),
                     video=getattr(stream, 'video', None), resolution=getattr(stream, 'resolution', None))
-                m3u8obj, downloadurl = self._getm3u8PlayList(best.uri)
+                m3u8obj, downloadurl = self._getm3u8PlayList(
+                    getattr(best, 'absolute_uri', None) or best.uri)
+        downloadurl = getattr(m3u8obj, 'base_uri', None) or downloadurl
 
         # Extract key info (store bytes + IV, not a cipher - cipher is NOT thread-safe)
         self._key_content = None
         self._key_method = None
         self._key_iv = None
-        for key in m3u8obj.keys:
-            if key and key.uri:
-                m3u8_key_uri = key.uri
-                if not m3u8_key_uri.startswith('http'):
-                    m3u8_key_uri = downloadurl + m3u8_key_uri
-                with response_scope(_http_get(m3u8_key_uri, self._m3u8_headers(), timeout=15)) as resp:
-                    blocked = _is_cf_block_resp(resp)
-                    if resp.status_code != 200 or blocked:
-                        if blocked:
-                            raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
-                        raise Exception("AES 金鑰取得失敗")
-                    self._key_content = resp.content
-                self._key_method = getattr(key, 'method', 'AES-128')
-                self._key_iv = getattr(key, 'iv', None)
-                break  # use first key
 
         # Per HLS: a key with no explicit IV uses an implicit IV = the segment's MEDIA
         # SEQUENCE number, which begins at #EXT-X-MEDIA-SEQUENCE (may be non-zero), not 0.
         self._media_sequence = getattr(m3u8obj, 'media_sequence', 0) or 0
         # Build segment URL list
         self._tsList = []
+        self._segment_ranges = []
+        self._segment_keys = []
+        key_cache = {}
+        previous_url, previous_range = None, None
         for seg in m3u8obj.segments:
-            uri = seg.uri
-            if uri.startswith('https://') or uri.startswith('http://'):
-                tsUrl = uri
-            else:
-                tsUrl = downloadurl + uri
+            self._stop().check()
+            tsUrl = urljoin(downloadurl, seg.uri)
+            declared_range = getattr(seg, 'byterange', None)
+            byte_range = None
+            if declared_range:
+                match = re.fullmatch(r'(\d+)(?:@(\d+))?', declared_range)
+                if not match or int(match[1]) <= 0:
+                    raise ValueError('Invalid HLS byte range')
+                if match[2] is None and (previous_url != tsUrl or previous_range is None):
+                    raise ValueError('Implicit HLS byte range has no preceding range on the same resource')
+                start = int(match[2]) if match[2] is not None else sum(previous_range)
+                byte_range = (start, int(match[1]))
+            previous_url, previous_range = tsUrl, byte_range
+            self._segment_ranges.append(byte_range)
+            key = getattr(seg, 'key', None)
+            specification = None
+            if key is not None and getattr(key, 'method', 'NONE') != 'NONE':
+                if key.method != 'AES-128' or getattr(key, 'keyformat', None) not in (None, 'identity'):
+                    raise ValueError('Unsupported HLS encryption method or key format')
+                if not key.uri:
+                    raise ValueError('HLS AES-128 key URI is missing')
+                key_url = urljoin(downloadurl, key.uri)
+                if key_url not in key_cache:
+                    with response_scope(_http_get(key_url, self._m3u8_headers(), timeout=15)) as resp:
+                        if _is_cf_block_resp(resp):
+                            raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
+                        if resp.status_code != 200 or len(resp.content) != 16:
+                            raise ValueError('HLS AES-128 key must contain exactly 16 bytes')
+                        key_cache[key_url] = resp.content
+                iv = getattr(key, 'iv', None)
+                if iv is not None and not re.fullmatch(r'0[xX][0-9a-fA-F]{1,32}', iv):
+                    raise ValueError('Invalid HLS AES-128 IV')
+                specification = (key_cache[key_url], iv)
+                if self._key_content is None:
+                    self._key_content, self._key_iv = specification
+                    self._key_method = 'AES-128'
+            self._segment_keys.append(specification)
             self._tsList.append(tsUrl)
         if not self._tsList:
             raise Exception("m3u8 無有效片段（可能被阻擋或改版）")
@@ -951,19 +1060,31 @@ class M3U8Crawler:
                 discontinuity=bool(getattr(segment, 'discontinuity', False)),
                 init=url_fingerprint(getattr(getattr(segment, 'init_section', None), 'uri', ''), signed=True))
                 for url, segment in zip(self._tsList, m3u8obj.segments)])
+        if len(set(self._segment_keys)) > 1:
+            self._media_descriptor['segment_keys'] = [
+                dict(method='AES-128', iv=spec[1], sha256=hashlib.sha256(spec[0]).hexdigest())
+                if spec is not None else dict(method='NONE') for spec in self._segment_keys]
 
     def _make_cipher(self, seq_num=0):
         """Create a fresh AES cipher for one segment (thread-safe)."""
-        if not self._key_content:
+        specifications = getattr(self, '_segment_keys', None)
+        if specifications is not None:
+            specification = specifications[seq_num]
+            if specification is None:
+                return None
+            key, iv = specification
+        else:
+            key, iv = getattr(self, '_key_content', None), getattr(self, '_key_iv', None)
+        if not key:
             return None
-        if self._key_iv:
-            iv_hex = self._key_iv.replace("0x", "").replace("0X", "")
+        if iv:
+            iv_hex = iv.replace("0x", "").replace("0X", "")
             iv_bytes = bytes.fromhex(iv_hex.zfill(32))
         else:
             # Default IV = this segment's media-sequence number (base + playlist index),
             # as a 16-byte big-endian value.
             iv_bytes = (seq_num + getattr(self, '_media_sequence', 0)).to_bytes(16, 'big')
-        return AES.new(self._key_content, AES.MODE_CBC, iv_bytes)
+        return AES.new(key, AES.MODE_CBC, iv_bytes)
 
     def _seg_savename(self, index):
         """Per-segment temp file named by playlist INDEX, not URL basename. Two segment
@@ -1015,6 +1136,18 @@ class M3U8Crawler:
     def _mergeMp4Chunks(self):
         if self._cancel_job:
             return 0
+        storage = getattr(self, '_storage', None)
+        invalid = []
+        for index, url in enumerate(self._tsList):
+            if self._cancel_job:
+                return 0
+            if not self._segment_is_reusable(index, url):
+                invalid.append((index, url))
+        if self._cancel_job:
+            return 0
+        if invalid:
+            self._pending_set = getattr(self, '_pending_set', set()) | set(invalid)
+            raise DownloadIncompleteError(len(invalid))
         start_time = time.time()
         saveName = self._get_video_savename()
         part = saveName + '.part'
@@ -1044,6 +1177,9 @@ class M3U8Crawler:
                     if self._cancel_job:
                         return 0
                     seg = self._seg_savename(idx)
+                    record = (storage.segment_record(idx) if storage is not None else
+                              self._legacy_segment_records[idx])
+                    digest, copied, tail = hashlib.sha256(), 0, b''
                     if not os.path.exists(seg):
                         if not self._cancel_job:
                             print(f"\n片段 {idx} 遺失, 合成失敗!!!", flush=True)
@@ -1055,9 +1191,19 @@ class M3U8Crawler:
                                 return 0
                             if not data:
                                 break
+                            digest.update(data)
+                            copied += len(data)
+                            framed = tail + data
+                            boundary = len(framed) // 188 * 188
+                            if boundary and not _is_valid_ts_segment(framed[:boundary]):
+                                raise DownloadIncompleteError(1)
+                            tail = framed[boundary:]
                             out.write(data)
                         if self._cancel_job:
                             return 0
+                    if tail or copied != record['bytes'] or digest.hexdigest() != record['sha256']:
+                        self._pending_set = getattr(self, '_pending_set', set()) | {(idx, ts_url)}
+                        raise DownloadIncompleteError(1)
                     remaining -= 1
                     print(f'\r合成影片中, 剩餘 {remaining} 個片段', end="")
             print()
@@ -1090,11 +1236,7 @@ class M3U8Crawler:
 
         spent_time = time.time() - start_time
         print(f'\n合成完成，花費 {spent_time:.1f} 秒', flush=True)
-        self._deleteMp4Chunks()
-        if self._temp_folder != self._dest_folder:
-            try: os.removedirs(self._temp_folder)
-            except OSError: pass
-        return spent_time
+        return True
 
     def _remux_to_mp4(self, merged_ts, out_mp4, workdir):
         with execution_scope(self._stop()):
@@ -1221,50 +1363,51 @@ class M3U8Crawler:
             return True
 
         response = None
+        part = None
         try:
             storage = getattr(self, '_storage', None)
-            request_headers = self._m3u8_headers()
+            request_headers = self._hls_segment_headers(seq_num)
             record = storage.segment_record(seq_num) if storage is not None else {}
-            conditional = bool(record.get('etag') and storage.local_segment_valid(seq_num)) if storage is not None else False
+            conditional = bool(record.get('etag') and storage.local_segment_valid(seq_num)
+                               and self._segment_format_confirmed(seq_num)) if storage is not None else False
             if conditional:
                 request_headers['If-None-Match'] = record['etag']
             response = _http_get(url, request_headers, timeout=25)
             if self._cancel_job:
                 return False
             if response.status_code == 304 and conditional:
-                if storage.revalidate_segment(seq_num, url):
+                if storage.revalidate_segment(seq_num, url, validation=_TS_VALIDATION):
                     with self._speed_lock:
                         self._pending_set.discard((seq_num, url))
                         self._cached_bytes = getattr(self, '_cached_bytes', 0) + record['bytes']
+                        if self._progress_callback:
+                            self._progress_callback(self._job_total - len(self._pending_set), self._job_total, 0)
                     return True
                 return False
-            if response.status_code != 200:
+            if response.status_code not in (200, 206):
                 return False
-            content_ts = response.content
-            if not content_ts:
-                return False
-            if self._key_content:
-                cipher = self._make_cipher(seq_num)
-                content_ts = cipher.decrypt(content_ts)
-            # Provider wrappers/TS headers belong to the plaintext stream.
-            # LUC encrypts the whole segment, so stripping its ciphertext
-            # before AES decryption would discard every valid segment.
-            content_ts = self._transform_segment(content_ts)
-            if not _is_valid_ts_segment(content_ts):
-                return False
+            content_ts = self._decode_segment_response(seq_num, response)
             if (speed_limiter.acquire(len(content_ts), cancel_check=lambda: self._cancel_job) is False
                     or self._cancel_job or getattr(self, '_storage_error', None)):
                 return False
             # Publish only fully written segments. A disk error must not
             # leave a truncated .ts looking resumable on the next run.
-            part = saveName + '.part'
+            try:
+                descriptor, part = tempfile.mkstemp(prefix=os.path.basename(saveName) + '.',
+                    suffix='.part', dir=os.path.dirname(saveName))
+                os.close(descriptor)
+            except OSError as exc:
+                raise StorageWriteError(saveName, exc, operation='create segment staging file') from exc
             with storage_open(part, 'wb') as f:
                 f.write(content_ts)
-            if self._cancel_job:
+                if self._cancel_job:
+                    return False
+                f.flush()
                 try:
-                    os.remove(part)
-                except OSError:
-                    pass
+                    os.fsync(f.fileno())
+                except OSError as exc:
+                    raise StorageWriteError(part, exc, operation='sync segment') from exc
+            if self._cancel_job:
                 return False
             try:
                 os.replace(part, saveName)
@@ -1273,7 +1416,11 @@ class M3U8Crawler:
             if storage is not None:
                 storage.record_segment(seq_num, url, content_ts,
                     (getattr(response, 'headers', {}) or {}).get('ETag',
-                     (getattr(response, 'headers', {}) or {}).get('etag', '')))
+                     (getattr(response, 'headers', {}) or {}).get('etag', '')), validation=_TS_VALIDATION)
+            else:
+                self.__dict__.setdefault('_legacy_segment_records', {})[seq_num] = dict(
+                    bytes=len(content_ts), sha256=hashlib.sha256(content_ts).hexdigest(),
+                    url_sha256=url_fingerprint(url), validation=_TS_VALIDATION)
             with self._speed_lock:
                 self._pending_set.discard((seq_num, url))
                 self._bytes_downloaded += len(content_ts)
@@ -1293,11 +1440,17 @@ class M3U8Crawler:
             return True
         except StorageWriteError as exc:
             self._storage_error = exc
+            self.request_stop(StopReason.STORAGE_ERROR, cleanup=False)
             raise
         except Exception:
             return False
         finally:
             close_response(response)
+            if part:
+                try:
+                    os.remove(part)
+                except OSError:
+                    pass
 
     def _startCrawl(self):
         self._storage_error = None
@@ -1305,7 +1458,7 @@ class M3U8Crawler:
         self._speed_start = time.time()
         self._bytes_downloaded = 0
         total = len(self._tsList)
-        self._job_total = len(self._pending_set)
+        self._job_total = total
         self._cached_bytes = 0
         pending_indices = {index for index, _ in self._pending_set}
         for index in range(total):
@@ -1314,7 +1467,10 @@ class M3U8Crawler:
                     self._cached_bytes += os.path.getsize(self._seg_savename(index))
                 except OSError:
                     pass
-        print(f'共 {total} 片段，已完成 {total - self._job_total}，剩餘 {self._job_total}...', flush=True)
+        completed = total - len(self._pending_set)
+        print(f'共 {total} 片段，已完成 {completed}，剩餘 {len(self._pending_set)}...', flush=True)
+        if self._progress_callback:
+            self._progress_callback(completed, total, 0)
 
         max_rounds = max(1, int(getattr(
             self, '_segment_retry_rounds',
@@ -1431,6 +1587,8 @@ class M3U8Crawler:
             result = self._start_download_owned()
             if result and storage is not None and not storage.output_exists():
                 storage.publish_output()
+            if result and not self._cancel_job:
+                self._deleteMp4Chunks()
             return result
 
     def _start_download_owned(self):

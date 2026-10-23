@@ -1,0 +1,524 @@
+{
+  "issue": "UAV-007",
+  "status": "DONE",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T03:50:58.084183+00:00",
+  "base_commit": "846e8952a454a5980ef0e1fefbe45c727d68d0c2",
+  "branch": "codex/fix-uav-007",
+  "run": {
+    "junit": "build/uav007-final-related-03.xml",
+    "tests": 599,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 28.231
+  },
+  "unique_passed_latest": 599,
+  "new_integrity_cases": 55,
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_segment_integrity.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_download_storage.py",
+    "tests/test_storage_failures.py",
+    "tests/test_supjav.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_hanime1.py",
+    "tests/test_resolution_pref.py",
+    "tests/test_jable_canonical_urls.py",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_stop_cleanup_ownership.py",
+    "tests/test_storage_publication_stop.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_task_service.py",
+    "tests/test_browser_workflow_sizes.py",
+    "tests/test_persistence.py",
+    "tests/test_download_workflow.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_web_queue.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav007-final-related-03",
+    "--junitxml=build/uav007-final-related-03.xml"
+  ],
+  "requirements": {
+    "I1": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files",
+        "passed_cases": [
+          "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files[write]",
+          "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files[close]",
+          "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files[rename]"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_stop_between_file_rename_and_manifest_commit_keeps_recoverable_cache",
+        "passed_cases": [
+          "test_stop_between_file_rename_and_manifest_commit_keeps_recoverable_cache"
+        ]
+      }
+    ],
+    "I2": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_segment_framing_rejects_partial_or_unsynchronised_packets",
+        "passed_cases": [
+          "test_segment_framing_rejects_partial_or_unsynchronised_packets[truncated-packet]",
+          "test_segment_framing_rejects_partial_or_unsynchronised_packets[trailing-byte]",
+          "test_segment_framing_rejects_partial_or_unsynchronised_packets[second-sync-corrupt]"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_incomplete_or_invalid_content_length_never_publishes_segment",
+        "passed_cases": [
+          "test_incomplete_or_invalid_content_length_never_publishes_segment[752]",
+          "test_incomplete_or_invalid_content_length_never_publishes_segment[1]",
+          "test_incomplete_or_invalid_content_length_never_publishes_segment[-1]",
+          "test_incomplete_or_invalid_content_length_never_publishes_segment[not-a-length]"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_aes_pkcs7_padding_is_removed_before_publishing_plaintext",
+        "passed_cases": [
+          "test_aes_pkcs7_padding_is_removed_before_publishing_plaintext"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_bad_aes_padding_is_not_a_valid_segment",
+        "passed_cases": [
+          "test_bad_aes_padding_is_not_a_valid_segment"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_real_http_range_and_decoded_full_response_preserve_exact_content",
+        "passed_cases": [
+          "test_real_http_range_and_decoded_full_response_preserve_exact_content[requests-range]",
+          "test_real_http_range_and_decoded_full_response_preserve_exact_content[requests-ignored-range]",
+          "test_real_http_range_and_decoded_full_response_preserve_exact_content[requests-gzip-full]",
+          "test_real_http_range_and_decoded_full_response_preserve_exact_content[curl-range]",
+          "test_real_http_range_and_decoded_full_response_preserve_exact_content[curl-ignored-range]",
+          "test_real_http_range_and_decoded_full_response_preserve_exact_content[curl-gzip-full]"
+        ]
+      }
+    ],
+    "I3": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_failed_manifest_commit_does_not_validate_in_memory_segment",
+        "passed_cases": [
+          "test_failed_manifest_commit_does_not_validate_in_memory_segment"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_actual_process_exit_at_publication_boundary_can_resume",
+        "passed_cases": [
+          "test_actual_process_exit_at_publication_boundary_can_resume[staged]",
+          "test_actual_process_exit_at_publication_boundary_can_resume[renamed]",
+          "test_actual_process_exit_at_publication_boundary_can_resume[recorded]"
+        ]
+      }
+    ],
+    "I4": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_rotated_key_material_is_part_of_media_identity",
+        "passed_cases": [
+          "test_rotated_key_material_is_part_of_media_identity"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_old_cache_with_matching_digest_but_bad_packet_framing_is_refetched",
+        "passed_cases": [
+          "test_old_cache_with_matching_digest_but_bad_packet_framing_is_refetched"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_signed_hls_refresh_revalidates_cache_without_storing_tokens",
+        "passed_cases": [
+          "test_signed_hls_refresh_revalidates_cache_without_storing_tokens"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_real_crawlers_isolate_cross_site_and_resolution_caches",
+        "passed_cases": [
+          "test_real_crawlers_isolate_cross_site_and_resolution_caches"
+        ]
+      }
+    ],
+    "I5": [
+      {
+        "source": "tests/test_speed_limiter.py",
+        "test": "test_hls_cancel_while_throttled_does_not_write_or_publish",
+        "passed_cases": [
+          "test_hls_cancel_while_throttled_does_not_write_or_publish"
+        ]
+      },
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_stop_during_segment_write_closes_part_without_publishing",
+        "passed_cases": [
+          "test_stop_during_segment_write_closes_part_without_publishing"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_stop_during_merge_preflight_preserves_prior_partial",
+        "passed_cases": [
+          "test_stop_during_merge_preflight_preserves_prior_partial[False]",
+          "test_stop_during_merge_preflight_preserves_prior_partial[True]"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_real_hls_cancel_defers_cleanup_until_worker_exit",
+        "passed_cases": [
+          "test_real_hls_cancel_defers_cleanup_until_worker_exit"
+        ]
+      }
+    ],
+    "I6": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_recovered_progress_uses_complete_playlist",
+        "passed_cases": [
+          "test_recovered_progress_uses_complete_playlist"
+        ]
+      }
+    ],
+    "I7": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_changed_segment_after_download_is_rejected_before_remux",
+        "passed_cases": [
+          "test_changed_segment_after_download_is_rejected_before_remux"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_missing_or_changed_file_after_manifest_commit_cannot_be_merged",
+        "passed_cases": [
+          "test_missing_or_changed_file_after_manifest_commit_cannot_be_merged[deleted]",
+          "test_missing_or_changed_file_after_manifest_commit_cannot_be_merged[changed_at_copy]"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_output_metadata_failure_keeps_valid_segments_for_recovery",
+        "passed_cases": [
+          "test_output_metadata_failure_keeps_valid_segments_for_recovery"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_real_hls_sample_recovers_and_remuxes_to_identical_decoded_frames",
+        "passed_cases": [
+          "test_real_hls_sample_recovers_and_remuxes_to_identical_decoded_frames"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_successful_merge_does_not_depend_on_wall_clock_resolution",
+        "passed_cases": [
+          "test_successful_merge_does_not_depend_on_wall_clock_resolution"
+        ]
+      }
+    ],
+    "T1": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_segment_framing_rejects_partial_or_unsynchronised_packets",
+        "passed_cases": [
+          "test_segment_framing_rejects_partial_or_unsynchronised_packets[truncated-packet]",
+          "test_segment_framing_rejects_partial_or_unsynchronised_packets[trailing-byte]",
+          "test_segment_framing_rejects_partial_or_unsynchronised_packets[second-sync-corrupt]"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_old_cache_with_matching_digest_but_bad_packet_framing_is_refetched",
+        "passed_cases": [
+          "test_old_cache_with_matching_digest_but_bad_packet_framing_is_refetched"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_modified_or_unrecorded_segment_is_not_reused",
+        "passed_cases": [
+          "test_modified_or_unrecorded_segment_is_not_reused"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_changed_playlist_or_key_gets_another_cache",
+        "passed_cases": [
+          "test_changed_playlist_or_key_gets_another_cache"
+        ]
+      }
+    ],
+    "T2": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files",
+        "passed_cases": [
+          "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files[write]",
+          "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files[close]",
+          "test_segment_storage_failure_keeps_other_valid_data_and_unproven_files[rename]"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_stop_between_file_rename_and_manifest_commit_keeps_recoverable_cache",
+        "passed_cases": [
+          "test_stop_between_file_rename_and_manifest_commit_keeps_recoverable_cache"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_actual_process_exit_at_publication_boundary_can_resume",
+        "passed_cases": [
+          "test_actual_process_exit_at_publication_boundary_can_resume[staged]",
+          "test_actual_process_exit_at_publication_boundary_can_resume[renamed]",
+          "test_actual_process_exit_at_publication_boundary_can_resume[recorded]"
+        ]
+      }
+    ],
+    "T3": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_failed_manifest_commit_does_not_validate_in_memory_segment",
+        "passed_cases": [
+          "test_failed_manifest_commit_does_not_validate_in_memory_segment"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_output_metadata_failure_keeps_valid_segments_for_recovery",
+        "passed_cases": [
+          "test_output_metadata_failure_keeps_valid_segments_for_recovery"
+        ]
+      },
+      {
+        "source": "tests/test_storage_failures.py",
+        "test": "test_remux_disk_full_does_not_start_raw_fallback",
+        "passed_cases": [
+          "test_remux_disk_full_does_not_start_raw_fallback"
+        ]
+      }
+    ],
+    "T4": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_real_hls_sample_recovers_and_remuxes_to_identical_decoded_frames",
+        "passed_cases": [
+          "test_real_hls_sample_recovers_and_remuxes_to_identical_decoded_frames"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_signed_hls_refresh_revalidates_cache_without_storing_tokens",
+        "passed_cases": [
+          "test_signed_hls_refresh_revalidates_cache_without_storing_tokens"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_real_crawlers_isolate_cross_site_and_resolution_caches",
+        "passed_cases": [
+          "test_real_crawlers_isolate_cross_site_and_resolution_caches"
+        ]
+      }
+    ],
+    "T5": [
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_real_hls_sample_recovers_and_remuxes_to_identical_decoded_frames",
+        "passed_cases": [
+          "test_real_hls_sample_recovers_and_remuxes_to_identical_decoded_frames"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_recovered_progress_uses_complete_playlist",
+        "passed_cases": [
+          "test_recovered_progress_uses_complete_playlist"
+        ]
+      },
+      {
+        "source": "tests/test_segment_integrity.py",
+        "test": "test_stop_during_merge_preflight_preserves_prior_partial",
+        "passed_cases": [
+          "test_stop_during_merge_preflight_preserves_prior_partial[False]",
+          "test_stop_during_merge_preflight_preserves_prior_partial[True]"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_previous_instance_cannot_clean_new_instance_cache",
+        "passed_cases": [
+          "test_previous_instance_cannot_clean_new_instance_cache"
+        ]
+      }
+    ],
+    "T6": [
+      {
+        "artifact": "docs/known-issues/segment-integrity-contract.zh-CN.md",
+        "utf8_lf_sha256": "b94cc82e6c9aabe6ebedeba122f4e433ddb797298a18a9b2640e9c2a94590c49"
+      }
+    ]
+  },
+  "baselines": [
+    {
+      "junit": "build/uav007-initial-baseline.xml",
+      "tests": 15,
+      "failures": 12,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.406
+    },
+    {
+      "junit": "build/uav007-framing-provenance-baseline.xml",
+      "tests": 2,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.136
+    },
+    {
+      "junit": "build/uav007-playlist-baseline.xml",
+      "tests": 10,
+      "failures": 10,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.427
+    },
+    {
+      "junit": "build/uav007-redirect-base-baseline.xml",
+      "tests": 2,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.065
+    },
+    {
+      "junit": "build/uav007-merge-clock-baseline.xml",
+      "tests": 1,
+      "failures": 1,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.104
+    }
+  ],
+  "implementation_regressions": [
+    {
+      "junit": "build/uav007-preflight-stop-baseline.xml",
+      "tests": 2,
+      "failures": 2,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 1.096
+    }
+  ],
+  "fixture_notes": [
+    "Original encrypted SupJav test encrypted unpadded plaintext; updated fixture to the HLS PKCS7 contract, while still verifying decrypt-before-wrapper ordering.",
+    "Existing bare-crawler merge fixtures now provide valid packet bytes and per-instance provenance rather than unproven arbitrary files.",
+    "Failed-key response fixture now supplies a parsed segment/key association; obsolete keys-only SimpleNamespace no longer represented the parser contract.",
+    "Seeded an already committed first segment in the manifest-failure fixture to avoid depending on unordered set scheduling.",
+    "Explicit-IV fixture was strengthened from 0x08 (same as implicit sequence) to 0x09 to distinguish actual per-segment IV handling."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "563dd5b7afbb5503e1ad156d790bc16dc705c4318d2983fe5bf96450cb78f559"
+    },
+    {
+      "path": "src/uav_downloader/core/download_storage.py",
+      "utf8_lf_sha256": "6b2fdc5e28196f4c8da98ab93e6b557f3c7b373654de210d94bd99ef8929ad6c"
+    },
+    {
+      "path": "tests/test_segment_integrity.py",
+      "utf8_lf_sha256": "ed7df33c2e9755259c66def4747cadbf06755d35660f46953d6940dcd493f28b"
+    },
+    {
+      "path": "tests/test_crawler_naming.py",
+      "utf8_lf_sha256": "fc89d1e02341369f4f8d1d8c26685118aff5cc969da2a40afd4669154a3c7292"
+    },
+    {
+      "path": "tests/test_downloader_retirement.py",
+      "utf8_lf_sha256": "736e87d41a5e8b087fc7459b537d119fa26f6bebd5ae3545e5d55355ad1a6336"
+    },
+    {
+      "path": "tests/test_http_stop_lifecycle.py",
+      "utf8_lf_sha256": "461b70b6832f0a14256140150a3e8be60f52cfe930a74b05ffd683108ecea5c7"
+    },
+    {
+      "path": "tests/test_stop_lifecycle.py",
+      "utf8_lf_sha256": "cc228a0f37ecb5d951410eaa1e05bb8103f87548fdb109e1897cf7a0ce90869f"
+    },
+    {
+      "path": "tests/test_supjav.py",
+      "utf8_lf_sha256": "cd888bbe87a41bb535bb7e24da21dcf4dbc6bef806d4cc3dcf810edfb6cb1e45"
+    }
+  ],
+  "runtime_evidence": {
+    "native_h264_sample": {
+      "producer": "imageio-ffmpeg 0.6.0 bundled FFmpeg 7.1",
+      "duration_seconds": 2,
+      "source_segments": 2,
+      "decoded_video_frames": 20,
+      "result": "After partial failure, resumed cache and real MP4 remux decoded to the same frame MD5 sequence as the source playlist."
+    },
+    "real_process_exit": [
+      "staged file closed and synced",
+      "segment renamed before manifest",
+      "manifest record committed"
+    ],
+    "real_http_backends": [
+      "Requests",
+      "curl_cffi"
+    ],
+    "real_http_cases": [
+      "206 exact byte range",
+      "200 ignores Range and returns full representation",
+      "200 gzip full representation with encoded Content-Length"
+    ]
+  },
+  "protocol_sources": [
+    "https://datatracker.ietf.org/doc/html/rfc8216#section-4.3.2.2",
+    "https://datatracker.ietf.org/doc/html/rfc8216#section-4.3.2.4",
+    "https://datatracker.ietf.org/doc/html/rfc8216#section-5.2"
+  ],
+  "limitations": [
+    "TS validation checks whole 188-byte packet framing and sync positions, not full transport semantics, CRC, tracks, duration or all source corruption.",
+    "Without reliable source length/digest, an aligned whole-packet truncation at the origin cannot be independently identified.",
+    "Strong ETag permits conditional revalidation without downloading valid bodies; without a reliable validator actual source data is still obtained.",
+    "No new general fMP4/initialization-section or special encryption playback support; ignored Range fallback retains the existing buffered response strategy.",
+    "Final format/track/duration and raw TS fallback policy remain UAV-017; direct cross-restart resume remains UAV-009.",
+    "No real websites, physical display/long-run acceptance, new EXE build, remote push or release."
+  ]
+}

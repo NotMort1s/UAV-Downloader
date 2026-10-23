@@ -1,0 +1,116 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T02:12:56.445592+00:00",
+  "base_commit": "47adc47",
+  "branch": "codex/fix-uav-008",
+  "related_suite": {
+    "junit": "build/uav008-compat-shutdown-delivery.xml",
+    "passed": 657,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 30.81
+  },
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_proxy.py",
+    "tests/test_cf_override.py",
+    "tests/test_supjav.py",
+    "tests/test_hanime1.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_storage_failures.py",
+    "tests/test_download_storage.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_persistence.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_task_service.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_listing_pool.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_qt_entrypoints.py",
+    "tests/test_web_queue.py",
+    "tests/test_smalltool_categories.py",
+    "tests/test_smalltool_dates.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_smalltool_output.py",
+    "tests/test_smalltool_schedule.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_scan_limits.py",
+    "tests/test_qt_watcher_controller.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_qt_stop_presentation.py",
+    "tests/test_qt_task_controller.py",
+    "tests/test_qt_task_model.py",
+    "tests/test_qt_i18n.py",
+    "tests/test_qt_settings_controller.py",
+    "tests/test_qt_v321_integration.py",
+    "tests/test_qt_v330_integration.py",
+    "tests/test_download_workflow.py",
+    "tests/test_compat_stop_shutdown.py",
+    "tests/test_browser_shutdown.py",
+    "tests/test_queue_writer.py",
+    "tests/test_ui_theme.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav008-compat-shutdown-delivery",
+    "--junitxml=build/uav008-compat-shutdown-delivery.xml"
+  ],
+  "baseline": {
+    "junit": "build/uav008-compat-close-baseline.xml",
+    "failures": 3,
+    "reason": "Browser called slow cancellation on the Tk thread and never awaited manager retirement; Watcher closed after a short join while live and suppressed final-save errors. The first assertion also checks the missing background attempt interface."
+  },
+  "proven": [
+    "Browser captures immutable recoverable rows before shutdown; live manager records remain accurate until actual stop. Pausing/cancelling restoration reuses recovered_state.",
+    "Cancellation, manager wait, listing context retirement, final snapshot publication and writer thread retirement run in a background attempt. Tk only captures widgets, polls, prompts and destroys.",
+    "Watcher requests non-destructive shutdown, waits actual worker retirement in background, then writes captured preferences; final write errors are surfaced and retry really writes the same draft.",
+    "An observation timeout while a close attempt is running continues observing that exact Future; it does not start another operation. A failed terminal attempt can be retried.",
+    "Pending/final publication Future is retained across retry, so a slow write or already-closing writer is not blindly resubmitted. Only explicit exit without waiting abandons the waiting window.",
+    "Controlled blocking cancellation, queue and listing waits, stop timeout retry, failed settings save retry and early Browser construction close regressions pass."
+  ],
+  "fixture_notes": [
+    "An existing Browser startup-close fixture now asserts the combined stop/save barrier rather than the raw writer Future and provides a retirement waiter.",
+    "Initial new retry tests raced synchronous poll completion with very fast fake failures; fixture Events/scheduled polling now synchronize the first attempt before assertions. These were not production defects."
+  ],
+  "limitations": [
+    "Controlled callbacks and real queue-writer threads; no full physical Tk GUI matrix, external sites, new EXE, remote publication or merge to main.",
+    "Native cancel/disk calls that remain blocked cannot be force-killed. UI continues polling and explicitly offers waiting or exit without waiting; no false worker-exit acknowledgement.",
+    "Subtitle component/model/inference resource disposal and final all-entry lifecycle audit remain."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/shutdown.py",
+      "utf8_lf_sha256": "66e2bf601450b3ca9b0135b0e5f1eb787f5c1b261a778c7237a9f2ea31f0fb75"
+    },
+    {
+      "path": "src/uav_downloader/apps/browse.py",
+      "utf8_lf_sha256": "0e4a6010cdafea07ebfcf10e75c9c9efc9e39e2cd3154d19f7cab8c2cff6b723"
+    },
+    {
+      "path": "src/uav_downloader/apps/watch.py",
+      "utf8_lf_sha256": "866510f2a89143b50741df85ce939f1b66af643a6d8752d7549040fb7a644318"
+    },
+    {
+      "path": "tests/test_compat_stop_shutdown.py",
+      "utf8_lf_sha256": "d5006673ac5f99f7d879965ed5c1718ddb01e50a469c7ea23fd9707fa06b0ebe"
+    },
+    {
+      "path": "tests/test_browser_shutdown.py",
+      "utf8_lf_sha256": "de6c2a7a6ff7efd6c65d79d47b676394dc2c5ed18e50f3ec31ba27cae3bffcde"
+    }
+  ]
+}

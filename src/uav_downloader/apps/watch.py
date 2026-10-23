@@ -18,6 +18,9 @@ import shutil
 import sys
 import threading
 import time
+from uav_downloader.core.shutdown import ShutdownAttempt, require_stopped
+from uav_downloader.core.stop import StopReason, StopTimeoutError
+from uav_downloader.i18n.qt_strings import translate as QT
 import re
 from itertools import count
 from dataclasses import dataclass
@@ -2729,6 +2732,8 @@ class SmallToolApp(ctk.CTk):
             pass
 
     def _on_close(self):
+        if self._is_closing:
+            return
         self._is_closing = True
         self._build_gen += 1
         for popup_name in (
@@ -2740,8 +2745,7 @@ class SmallToolApp(ctk.CTk):
                     popup.destroy()
             except tk.TclError:
                 pass
-        self._worker.stop()
-        self._worker.cancel_active_download()
+        self._worker.stop(StopReason.SHUTDOWN, cleanup=False)
         try:
             patch = {
                 'selected_targets': self._get_selected_targets(),
@@ -2767,14 +2771,47 @@ class SmallToolApp(ctk.CTk):
                     pass
                 else:
                     patch['baseline_date'] = candidate
-            update_config(patch, remove=('missav_version_preference',))
-        except Exception:
-            pass
-        self._worker.wait_until_stopped(timeout=1.5)
-        try:
-            self.destroy()
-        except tk.TclError:
-            pass
+            self._close_patch = patch
+        except Exception as error:
+            # Widget reads happen only on Tk's thread; do not silently discard
+            # a malformed final draft or run Tk access in the background.
+            self._close_capture_error = error
+            self._close_patch = None
+        attempt = SmallToolApp._start_close_work(self)
+        SmallToolApp._poll_close_work(self, attempt.future, time.monotonic()+10)
+
+    def _start_close_work(self):
+        def stop_and_save(deadline):
+            self._worker.cancel_active_download()
+            require_stopped(self._worker.wait_until_stopped, deadline)
+            if getattr(self, '_close_capture_error', None) is not None:
+                raise self._close_capture_error
+            update_config(self._close_patch, remove=('missav_version_preference',))
+            return True
+        self._close_attempt = ShutdownAttempt(stop_and_save)
+        return self._close_attempt
+
+    def _poll_close_work(self, future, deadline):
+        error = None
+        if future.done():
+            try:
+                future.result()
+            except Exception as failure:
+                error = QT('qt_stop_wait_timeout') if isinstance(failure, StopTimeoutError) else str(failure)
+            else:
+                self.destroy()
+                return
+        elif time.monotonic() >= deadline:
+            error = QT('qt_close_wait_timeout')
+        if error is not None:
+            if messagebox.askretrycancel(QT('qt_close_pending'), error+'\n\n'+QT('qt_stop_close_help')):
+                if future.done():
+                    future = SmallToolApp._start_close_work(self).future
+                deadline = time.monotonic()+10
+            else:
+                self.destroy()  # Explicit exit without waiting; no fake stop acknowledgement.
+                return
+        self.after(100, lambda: SmallToolApp._poll_close_work(self, future, deadline))
 
 
 def main():

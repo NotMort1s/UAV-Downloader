@@ -78,7 +78,7 @@ def test_deferred_close_after_construction_enters_existing_save_barrier():
     final_save = Future()
     observed = []
     manager = SimpleNamespace(_lock=threading.RLock(), _items={}, snapshot_csv=lambda: ('fixture',),
-                              cancel_all=lambda **kw: observed.append(('cancel', kw)))
+                              cancel_all=lambda **kw: observed.append(('cancel', kw)), wait_stopped=lambda **kw: True)
     app = SimpleNamespace(_startup_complete=True, _is_closing=True, _close_requested=True,
                           withdraw=lambda: observed.append('withdraw'), _dl_drain_id=None,
                           _thumb_executor=SimpleNamespace(shutdown=lambda **kw: None),
@@ -86,7 +86,11 @@ def test_deferred_close_after_construction_enters_existing_save_barrier():
                           _poll_close_save=lambda future, deadline: observed.append(future))
     browse.ModernApp._on_close(app)
     assert app._close_requested is False and app._close_save_pending is True
-    assert 'withdraw' in observed and final_save in observed
+    assert 'withdraw' in observed and app._close_attempt.future in observed
+    assert not app._close_attempt.future.done()
+    final_save.set_exception(OSError('controlled save failure'))
+    assert app._close_attempt.wait(2)
+    assert isinstance(app._close_attempt.future.exception(), OSError)
 
 
 def test_mainloop_runs_while_early_close_waits_for_async_save(monkeypatch):

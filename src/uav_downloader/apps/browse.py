@@ -32,7 +32,9 @@ from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import updater
 from uav_downloader.core.queue_store import QueueSnapshotWriter, write_csv_snapshot
 from uav_downloader.core.listing_pool import ListingRequest
-from uav_downloader.core.stop import StopReason, DownloadStopped, execution_scope
+from uav_downloader.core.stop import StopReason, DownloadStopped, StopTimeoutError, execution_scope
+from uav_downloader.core.shutdown import ShutdownAttempt, require_stopped, remaining
+from uav_downloader.i18n.qt_strings import translate as QT
 from uav_downloader.core.ssl import SharedSSLAdapter, get_shared_ssl_context
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
@@ -78,6 +80,7 @@ from uav_downloader.apps.downloads import (
     FAILED_STATES,
     PAUSED_STATES,
     QUEUED_STATES,
+    recovered_state,
     QueueAddSummary,
     classify_download_problem,
     export_items,
@@ -4518,16 +4521,39 @@ class ModernApp(ctk.CTk):
             self._thumb_executor.shutdown(wait=False, cancel_futures=True)
         except Exception:
             pass
-        with self._dlmgr._lock:
-            for item in self._dlmgr._items.values():
-                if item.state in ('準備中', '下載中', '等待中', '等待重試', '已排程', '字幕準備中', '字幕模型準備中', '字幕辨識中', '字幕翻譯中'):
-                    item.state = '未完成'
-                    item.speed = ''
-            self._close_snapshot = self._dlmgr.snapshot_csv()
-        final_save = self._queue_writer.submit(self._close_snapshot)
+        rows = self._dlmgr.snapshot_csv()
+        self._close_snapshot = (rows[0],) + tuple(
+            (recovered_state(row[0]), row[1], row[2], '', *row[4:])
+            if row[0] in ACTIVE_STATES or row[0] in QUEUED_STATES else row for row in rows[1:])
+        lock = getattr(self, '_listing_lock', None)
+        with lock if lock is not None else threading.RLock():
+            self._close_listings = tuple(getattr(self, '_listing_requests', ()))
+        self._close_publish = None
+        attempt = ModernApp._start_close_work(self)
+        self._poll_close_save(attempt.future, time.monotonic() + 10)
 
-        self._dlmgr.cancel_all(cleanup=False, reason=StopReason.SHUTDOWN)
-        self._poll_close_save(final_save, time.monotonic() + 10)
+    def _start_close_work(self):
+        def stop_and_save(deadline):
+            self._dlmgr.cancel_all(cleanup=False, reason=StopReason.SHUTDOWN)
+            require_stopped(self._dlmgr.wait_stopped, deadline)
+            for request in self._close_listings:
+                if not request.stop.finished.wait(remaining(deadline)):
+                    raise StopTimeoutError('Listing fetch is still stopping')
+            publication = self._close_publish
+            if publication is None or (publication.done() and (publication.exception() is not None or not publication.result())):
+                publication = self._close_publish = self._queue_writer.submit(self._close_snapshot)
+            try:
+                published = publication.result(timeout=remaining(deadline))
+            except concurrent.futures.TimeoutError as error:
+                raise TimeoutError(T('queue_save_pending')) from error
+            if not published:
+                raise OSError(T('queue_save_pending'))
+            self._queue_writer.close()
+            if not self._queue_writer.wait_closed(remaining(deadline)):
+                raise TimeoutError(T('queue_save_pending'))
+            return True
+        self._close_attempt = ShutdownAttempt(stop_and_save)
+        return self._close_attempt
 
     def _poll_close_save(self, future, deadline):
         error = None
@@ -4545,9 +4571,11 @@ class ModernApp(ctk.CTk):
             error = T('queue_save_pending')
         if error is not None:
             if messagebox.askretrycancel(
-                    T('queue_save_failed'), T('queue_save_close_failed', error=error)):
+                    QT('qt_close_pending'),
+                    (QT('qt_stop_wait_timeout') if future.done() and isinstance(future.exception(), StopTimeoutError) else str(error))
+                    + '\n\n' + QT('qt_stop_close_help')):
                 if future.done():
-                    future = self._queue_writer.submit(self._close_snapshot)
+                    future = ModernApp._start_close_work(self).future
                 deadline = time.monotonic() + 10
             else:
                 self._queue_writer.close(discard=True)

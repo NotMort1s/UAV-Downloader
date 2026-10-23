@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "issue": "UAV-009",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "baseline": "0198167",
+  "branch": "codex/fix-uav-009",
+  "tests": {
+    "tests": "300",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "16.194"
+  },
+  "xml": "build/uav009-checkpoint-20261023-13.xml",
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_direct_resume.py tests/test_direct_manifest.py tests/test_supjav.py tests/test_hanime1.py tests/test_download_storage.py tests/test_storage_publication_stop.py tests/test_stop_cleanup_ownership.py tests/test_http_stop_lifecycle.py tests/test_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_task_outcome.py -q --tb=short --timeout=25 --basetemp=build/uav009-checkpoint-20261023-13 --junitxml=build/uav009-checkpoint-20261023-13.xml",
+  "direct_cases": 70,
+  "source_hash_normalization": "CRLF normalized to LF",
+  "source_sha256": {
+    "src/uav_downloader/core/direct_transfer.py": "d725d2da0a2e2bd276f652f174a8fb024c3176f3023577e00970a921d5edc140",
+    "src/uav_downloader/core/direct_download.py": "70ebe2d7367fd82742d653a3db80cff7d12b487be1b24d85b21ec5ad4b9b91e0",
+    "src/uav_downloader/sites/supjav.py": "35887ae2e7cdee628623c4d6167654fd5674e26ce82cd24bf288286d67870cf3",
+    "tests/test_direct_manifest.py": "551f76637dbbf1ebadbc330e4b95a0071106d4f838cebdb66fa1ac7f02a71da9",
+    "tests/test_direct_resume.py": "9827b7bc7ab3bd16e2c930888efe81e8d8bf0b3474be1d2a98154044d3b1559e"
+  },
+  "native_evidence": [
+    "test_cancel_retains_file_ownership_until_every_range_worker_exits[False]",
+    "test_cancel_retains_file_ownership_until_every_range_worker_exits[True]",
+    "test_killed_process_recovers_only_fsynced_blocks",
+    "test_real_http_range_restart_and_full_response_fallback[False]",
+    "test_real_http_range_restart_and_full_response_fallback[True]"
+  ],
+  "completed": [
+    "Durable full-block proofs and copy-on-write atomic metadata",
+    "New-instance missing-range resume across signed URL refresh",
+    "Changed length, validator and redirect identity isolation",
+    "Block-specific corruption and uncommitted-byte rejection",
+    "200 full-response fallback keeps and verifies committed blocks",
+    "206 exact offsets/length, 416 rejection, unencoded bytes",
+    "Clean nonempty EOF for unknown lengths",
+    "Final-file proof verification and strict byte totals",
+    "Paused/failed transfers retained; explicit cleanup waits for actual writers",
+    "Native child-process kill/recovery and real local HTTP requests"
+  ],
+  "remaining": [
+    "HLS-to-direct source fallback and actual-quality notices across frontends",
+    "Probe anomaly and no-resume/resource-change presentation audit",
+    "Final original seven-step and seven-gate requirement audit"
+  ],
+  "limits": [
+    "No remote-site downloads, model inference or media playback acceptance",
+    "No executable rebuild or remote push/release",
+    "Only strong ETag authorizes cross-response byte reuse; dates/weak validators use a full response",
+    "UAV-009 remains IN_PROGRESS; goal remains one of eight completed"
+  ]
+}

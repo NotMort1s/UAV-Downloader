@@ -25,6 +25,8 @@ from bs4 import BeautifulSoup
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.core import config
 from uav_downloader.core.download_storage import ResourceChangedError, file_digest
+from uav_downloader.core.direct_transfer import DirectTransfer
+from uav_downloader.core.direct_download import DirectDownloader
 from uav_downloader.core.http import controlled_get, controlled_request
 
 
@@ -36,6 +38,7 @@ _DIRECT_RETRY_BASE_DELAY = 1.0
 # Bound a single large-media response without imposing the 60 s header/idle
 # timeout on a complete movie. Range/serial retries retain this attempt's bytes.
 _DIRECT_REQUEST_BUDGET_SECONDS = 3600.0
+_DIRECT_BLOCK_BYTES = 1024 * 1024
 
 _browser_scraper = None
 _browser_scraper_lock = _threading.Lock()
@@ -438,12 +441,14 @@ class SiteSupJav(M3U8Crawler):
             return self._download_direct_scoped()
 
     def _download_direct_scoped(self):
+        self._direct_transfer = None
         storage = getattr(self, '_storage', None)
         with storage.session() if storage is not None else nullcontext():
             if self._cancel_job:
                 return False
             if storage is not None:
                 descriptor = self._probe_direct_storage_identity()
+                self._direct_media_descriptor = descriptor
                 if self._cancel_job:
                     return False
                 storage.bind_media(descriptor)
@@ -462,13 +467,15 @@ class SiteSupJav(M3U8Crawler):
         """Use a strong validator for signed URL refreshes; otherwise fail closed."""
         self._direct_probe_info = None
         self._direct_expected_etag = ''
+        self._direct_total_bytes = 0
         response = None
         descriptor = dict(kind='direct', url=url_fingerprint(self._direct_url))
         try:
             response = controlled_get(_get_session(), self._direct_url,
-                headers={'Referer': self._direct_referer or self.direct_default_referer, 'Range': 'bytes=0-0'},
+                headers={'Referer': self._direct_referer or self.direct_default_referer,
+                         'Range': 'bytes=0-0', 'Accept-Encoding': 'identity'},
                 timeout=60, stream=True, context=self._stop(), allow_redirects=True, **config.proxy_request_kwargs())
-            headers = getattr(response, 'headers', {}) or {}
+            headers = {str(key).lower(): value for key, value in (getattr(response, 'headers', {}) or {}).items()}
             info = _content_range(headers.get('content-range'))
             status = getattr(response, 'status_code', 0)
             if status == 206 and info and info[:2] == (0, 0):
@@ -479,10 +486,12 @@ class SiteSupJav(M3U8Crawler):
                 size = int(headers.get('content-length') or 0)
             else:
                 return descriptor
-            etag = headers.get('ETag', headers.get('etag', ''))
-            if isinstance(etag, str) and etag.startswith('"') and etag.endswith('"') and size > 0:
+            self._direct_total_bytes = size if size > 0 else 0
+            etag = headers.get('etag', '')
+            if isinstance(etag, str) and re.fullmatch(r'"[\x21\x23-\x7e\x80-\xff]*"', etag) and size > 0:
                 self._direct_expected_etag = etag
                 descriptor = dict(kind='direct', url=url_fingerprint(self._direct_url, signed=True),
+                    resolved=url_fingerprint(getattr(response, 'url', None) or self._direct_url, signed=True),
                     bytes=size, etag_sha256=hashlib.sha256(etag.encode()).hexdigest())
             return descriptor
         except Exception:
@@ -496,21 +505,26 @@ class SiteSupJav(M3U8Crawler):
     def _verify_direct_without_validator(self, descriptor):
         """A URL alone cannot identify bytes: compare a fresh owned scratch file."""
         storage = self._storage
-        fd, part = tempfile.mkstemp(prefix='direct-verify-', suffix='.part', dir=storage.cache)
-        os.close(fd)
+        self._direct_transfer = self._new_direct_transfer(reusable=False)
+        part = str(self._direct_transfer.path)
+        verified = False
         try:
             done, total = self._download_direct_to(part, self._direct_referer or self.direct_default_referer, time.time())
             if self._cancel_job:
                 return False
-            if done <= 0 or os.path.getsize(part) != done or (total > 0 and done != total):
+            if (done <= 0 or os.path.getsize(part) != done or (total > 0 and done != total)
+                    or not self._direct_transfer.verify_complete()):
                 raise ResourceChangedError('Cannot verify an incomplete direct media response')
-            digest = file_digest(part)
-            if digest == file_digest(storage.output):
+            digest = file_digest(part, stop_context=self._stop())
+            if digest == file_digest(storage.output, stop_context=self._stop()):
+                verified = True
                 return True
+            self._stop().check()
             storage.bind_media(dict(descriptor, content_revision=digest))
             self._temp_folder = str(storage.cache)
             self._reserve_storage_output()
             if storage.output_exists():
+                verified = True
                 return True
             if self._cancel_job:
                 return False
@@ -518,11 +532,31 @@ class SiteSupJav(M3U8Crawler):
                 os.replace(part, storage.output)
             except OSError as exc:
                 raise StorageWriteError(storage.output, exc) from exc
+            verified = True
             return True
         finally:
-            self._safe_remove(part)
+            if verified and not self._cancel_job:
+                self._safe_remove(part)
+
+    def _new_direct_transfer(self, *, reusable):
+        descriptor = getattr(self, '_direct_media_descriptor', {})
+        total = getattr(self, '_direct_total_bytes', 0) or descriptor.get('bytes', 0)
+        return DirectTransfer(self._storage, total, reusable=reusable,
+                              context=self._stop(), block_size=_DIRECT_BLOCK_BYTES)
 
     def _download_direct_to(self, part, ref, start):
+        transfer = getattr(self, '_direct_transfer', None)
+        if transfer is not None:
+            probe = getattr(self, '_direct_probe_info', None) or {}
+            return DirectDownloader(transfer, self._direct_url, ref,
+                session=_get_session(), etag=getattr(self, '_direct_expected_etag', ''),
+                resolved_fingerprint=getattr(self, '_direct_media_descriptor', {}).get('resolved', ''),
+                range_supported=probe.get('range_supported', False),
+                workers=min(_DIRECT_RANGE_WORKERS, getattr(self, '_max_workers', _DIRECT_RANGE_WORKERS)),
+                progress=self._progress_callback, limiter=speed_limiter,
+                request_kwargs=config.proxy_request_kwargs(), retry_limit=_DIRECT_RANGE_RETRIES,
+                retry_delay=_DIRECT_RETRY_BASE_DELAY, request_budget=_DIRECT_REQUEST_BUDGET_SECONDS,
+                executor_changed=lambda executor: setattr(self, '_t2_executor', executor)).run()
         try:
             ranged = self._download_direct_ranges(part, ref, start)
         except (StorageWriteError, ResourceChangedError):
@@ -546,8 +580,13 @@ class SiteSupJav(M3U8Crawler):
             return True
         out = self._get_video_savename()
         storage = getattr(self, '_storage', None)
-        part = str(storage._managed(storage.cache / 'direct.part')) if storage is not None else out + '.part'
-        self._safe_remove(part)
+        if storage is not None:
+            self._direct_transfer = self._new_direct_transfer(
+                reusable=bool(getattr(self, '_direct_expected_etag', '')))
+            part = str(self._direct_transfer.path)
+        else:
+            part = out + '.part'
+            self._safe_remove(part)
         ref = self._direct_referer or self.direct_default_referer
         start = time.time()
         try:
@@ -557,7 +596,8 @@ class SiteSupJav(M3U8Crawler):
             # subjected to a source fallback or another write attempt.
             raise
         except Exception:
-            self._safe_remove(part)
+            if storage is None:
+                self._safe_remove(part)
             raise
         if self._cancel_job:
             # Pause/shutdown retain the owned transfer. Explicit discard is
@@ -569,13 +609,17 @@ class SiteSupJav(M3U8Crawler):
             raise StorageWriteError(part, exc, operation='validate direct transfer') from exc
         if done <= 0 or actual_size != done or (total > 0 and done != total):
             raise ResourceChangedError('Direct download is incomplete; retry before publishing the video')
+        if storage is not None and not self._direct_transfer.verify_complete():
+            raise ResourceChangedError('Direct output has missing or unverified intervals')
+        self._stop().check()
         self._progress_unit = 'postprocess'
         try:
             os.replace(part, out)
         except OSError as exc:
             raise StorageWriteError(out, exc) from exc
         except Exception:
-            self._safe_remove(part)
+            if storage is None:
+                self._safe_remove(part)
             raise
         print(f"\n下載完成: {os.path.basename(out)}", flush=True)
         return True

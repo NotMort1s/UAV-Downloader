@@ -1,10 +1,20 @@
 """UAV-009 direct-transfer recovery uses synthetic owned bytes, never a site."""
 from pathlib import Path
+import re
+import os
+import subprocess
+import sys
+import threading
 
 import pytest
 
 from uav_downloader.core.download_storage import DownloadStorage, task_identity
 from uav_downloader.core.stop import StopReason
+from uav_downloader.core.stop import DownloadStopped
+from uav_downloader.core.download_storage import ResourceChangedError
+from uav_downloader.core.download_storage import ResourceBusyError
+from uav_downloader.core.storage import StorageWriteError
+from uav_downloader.sites import supjav as supjav_module
 from uav_downloader.sites.supjav import SiteSupJav
 from uav_downloader.sites.hanime1 import SiteHanime1
 
@@ -62,8 +72,459 @@ def test_exact_direct_completion_still_publishes(tmp_path):
     job = crawler(tmp_path)
     def transfer(part, ref, start):
         Path(part).write_bytes(b'x' * 100)
+        job._direct_transfer.commit(0)
         return 100, 100
     job._download_direct_to = transfer
     assert job._download_direct() is True
     assert Path(job._get_video_savename()).read_bytes() == b'x' * 100
     assert job._storage.output_exists()
+
+
+class ByteServer:
+    def __init__(self, payload=b'aaaabbbbccccddddeeeeffffgggghhhh'):
+        self.payload, self.etag = payload, '"media-v1"'
+        self.calls = []
+        self.range_supported = True
+        self.ignore_ranges = False
+        self.data_status = None
+        self.data_headers = {}
+        self.extra = b''
+        self.fail_once = False
+        self.resolved_url = ''
+        self.omit_length = False
+
+    def get(self, url, headers=None, **kwargs):
+        self.calls.append((url, dict(headers or {})))
+        requested = (headers or {}).get('Range', '')
+        probe = requested == 'bytes=0-0'
+        match = re.fullmatch(r'bytes=(\d+)-(\d+)', requested)
+        ranged = match and self.range_supported and (probe or not self.ignore_ranges)
+        start, end = tuple(map(int, match.groups())) if ranged else (0, len(self.payload) - 1)
+        data = self.payload[start:end + 1]
+        response_headers = {'ETag': self.etag, 'content-length': str(len(data))}
+        if ranged:
+            response_headers['content-range'] = f'bytes {start}-{end}/{len(self.payload)}'
+        status = 206 if ranged else 200
+        if not probe:
+            status = self.data_status or status
+            response_headers.update(self.data_headers)
+            data += self.extra
+        if self.omit_length:
+            response_headers.pop('content-length', None)
+        server = self
+        response_url = server.resolved_url or url
+        class Response:
+            status_code = status
+            headers = response_headers
+            url = response_url
+            def iter_content(self, chunk_size):
+                for offset in range(0, len(data), 4):
+                    yield data[offset:offset + 4]
+                    if server.fail_once and not probe:
+                        server.fail_once = False
+                        raise ConnectionResetError('controlled reset')
+            def close(self):
+                pass
+        return Response()
+
+
+def live_crawler(tmp_path, monkeypatch, server, cls=SiteSupJav, *, token='first', workers=1):
+    monkeypatch.setattr(supjav_module, '_get_session', lambda: server)
+    monkeypatch.setattr(supjav_module, '_DIRECT_BLOCK_BYTES', 4)
+    monkeypatch.setattr(supjav_module, '_DIRECT_RETRY_BASE_DELAY', 0)
+    job = crawler(tmp_path, cls)
+    del job.__dict__['_probe_direct_storage_identity']
+    job._direct_url = f'https://cdn.example.test/video.mp4?token={token}'
+    job._max_workers = workers
+    return job
+
+
+@pytest.mark.parametrize('cls', [SiteSupJav, SiteHanime1])
+@pytest.mark.parametrize('workers', [1, 3])
+def test_new_instance_after_pause_downloads_only_missing_blocks(tmp_path, monkeypatch, cls, workers):
+    server = ByteServer()
+    first = live_crawler(tmp_path, monkeypatch, server, cls)
+    def pause_after_checkpoint(done, total, speed):
+        if done >= 4:
+            first._stop().request(StopReason.PAUSE)
+    first._progress_callback = pause_after_checkpoint
+    with pytest.raises(DownloadStopped):
+        first._download_direct()
+    original_partial = first._direct_transfer.path
+    assert original_partial.exists() and original_partial.stat().st_size == len(server.payload)
+    assert first._direct_transfer.completed_bytes == 4
+    server.calls.clear()
+    resumed = live_crawler(tmp_path, monkeypatch, server, cls, token='refreshed', workers=workers)
+    progress = []
+    resumed._progress_callback = lambda done, total, speed: progress.append((done, total))
+    assert resumed._download_direct() is True
+    assert resumed._direct_transfer.path == original_partial
+    assert Path(resumed._get_video_savename()).read_bytes() == server.payload
+    ranges = [h['Range'] for _, h in server.calls if h.get('Range') != 'bytes=0-0']
+    assert ranges and all(int(value[6:].split('-')[0]) >= 4 for value in ranges)
+    assert progress[0] == (4, len(server.payload))
+    assert progress[-1] == (len(server.payload), len(server.payload))
+    assert all('If-Match' in h and 'If-Range' in h for _, h in server.calls if h.get('Range') != 'bytes=0-0')
+    assert not original_partial.exists()
+
+
+@pytest.mark.parametrize('change', ['etag', 'length', 'redirect'])
+def test_changed_resource_uses_new_cache_and_keeps_old_partial(tmp_path, monkeypatch, change):
+    server = ByteServer()
+    first = live_crawler(tmp_path, monkeypatch, server)
+    def pause(done, *_):
+        if done >= 4:
+            first._stop().request(StopReason.PAUSE)
+    first._progress_callback = pause
+    with pytest.raises(DownloadStopped):
+        first._download_direct()
+    old = first._direct_transfer.path
+    if change == 'etag':
+        server.etag = '"media-v2"'
+        server.payload = b'zzzz' + server.payload[4:]
+    elif change == 'length':
+        server.payload += b'new-tail'
+    else:
+        server.resolved_url = 'https://another-cdn.example.test/unrelated-resource.mp4'
+        server.payload = b'zzzz' + server.payload[4:]
+    server.calls.clear()
+    fresh = live_crawler(tmp_path, monkeypatch, server)
+    assert fresh._download_direct() is True
+    assert old.exists()
+    assert fresh._direct_transfer.path != old
+    assert Path(fresh._get_video_savename()).read_bytes() == server.payload
+
+
+@pytest.mark.parametrize('headers,status', [
+    ({'content-range': 'bytes 1-31/32'}, 206),
+    ({'content-length': '999'}, 206),
+    ({'content-encoding': 'gzip'}, 206),
+    ({}, 416), ({'ETag': '"different"'}, 206),
+])
+def test_invalid_range_never_publishes_media(tmp_path, monkeypatch, headers, status):
+    server = ByteServer()
+    server.data_headers, server.data_status = headers, status
+    job = live_crawler(tmp_path, monkeypatch, server)
+    with pytest.raises(ResourceChangedError):
+        job._download_direct()
+    assert not Path(job._get_video_savename()).exists()
+    assert not job._storage.output_exists()
+
+
+def test_ignored_range_falls_back_to_full_body_without_discarding_verified_blocks(tmp_path, monkeypatch):
+    server = ByteServer()
+    first = live_crawler(tmp_path, monkeypatch, server)
+    first._progress_callback = lambda done, *_: first._stop().request(StopReason.PAUSE) if done >= 4 else None
+    with pytest.raises(DownloadStopped):
+        first._download_direct()
+    proof = first._direct_transfer.blocks['0']
+    server.ignore_ranges = True
+    server.calls.clear()
+    resumed = live_crawler(tmp_path, monkeypatch, server, workers=3)
+    assert resumed._download_direct() is True
+    assert any(not headers.get('Range') for _, headers in server.calls)
+    assert resumed._direct_transfer.blocks['0'] == proof
+    assert Path(resumed._get_video_savename()).read_bytes() == server.payload
+
+
+@pytest.mark.parametrize('etag', ['', 'W/"weak"'])
+def test_unvalidated_source_never_mixes_prefix_from_another_request(tmp_path, monkeypatch, etag):
+    server = ByteServer()
+    server.etag = etag
+    first = live_crawler(tmp_path, monkeypatch, server)
+    first._progress_callback = lambda done, *_: first._stop().request(StopReason.PAUSE) if done >= 4 else None
+    with pytest.raises(DownloadStopped):
+        first._download_direct()
+    old = first._direct_transfer.path
+    server.payload = b'zzzz' + server.payload[4:]
+    server.calls.clear()
+    resumed = live_crawler(tmp_path, monkeypatch, server)
+    assert resumed._download_direct() is True
+    assert resumed._direct_transfer.path != old
+    assert old.exists()
+    assert Path(resumed._get_video_savename()).read_bytes() == server.payload
+    assert all(not headers.get('Range') for _, headers in server.calls if headers.get('Range') != 'bytes=0-0')
+
+
+def test_connection_reset_retries_only_uncommitted_blocks(tmp_path, monkeypatch):
+    server = ByteServer()
+    server.fail_once = True
+    job = live_crawler(tmp_path, monkeypatch, server)
+    assert job._download_direct() is True
+    ranges = [h['Range'] for _, h in server.calls if h.get('Range') != 'bytes=0-0']
+    assert ranges == ['bytes=0-31', 'bytes=4-31']
+    assert Path(job._get_video_savename()).read_bytes() == server.payload
+
+
+def test_oversized_response_does_not_authorize_its_final_block(tmp_path, monkeypatch):
+    server = ByteServer()
+    server.extra = b'bad!'
+    job = live_crawler(tmp_path, monkeypatch, server)
+    with pytest.raises(ResourceChangedError):
+        job._download_direct()
+    assert not job._direct_transfer.has_block(7)
+    assert not Path(job._get_video_savename()).exists()
+    server.extra = b''
+    server.calls.clear()
+    resumed = live_crawler(tmp_path, monkeypatch, server)
+    assert resumed._download_direct() is True
+    assert Path(resumed._get_video_savename()).read_bytes() == server.payload
+    assert [h['Range'] for _, h in server.calls if h.get('Range') != 'bytes=0-0'] == ['bytes=28-31']
+
+
+def test_parallel_pause_recovers_holes_without_requesting_any_committed_block(tmp_path, monkeypatch):
+    server = ByteServer()
+    first = live_crawler(tmp_path, monkeypatch, server, workers=3)
+    first._progress_callback = lambda done, *_: first._stop().request(StopReason.PAUSE) if done >= 4 else None
+    with pytest.raises(DownloadStopped):
+        first._download_direct()
+    committed = {int(index) for index in first._direct_transfer.blocks}
+    assert committed
+    server.calls.clear()
+    resumed = live_crawler(tmp_path, monkeypatch, server, workers=2)
+    assert resumed._download_direct() is True
+    for _, headers in server.calls:
+        if headers.get('Range') == 'bytes=0-0':
+            continue
+        start, end = map(int, headers['Range'][6:].split('-'))
+        assert not set(range(start // 4, end // 4 + 1)) & committed
+    assert Path(resumed._get_video_savename()).read_bytes() == server.payload
+
+
+def test_unknown_length_requires_clean_eof_and_a_nonempty_body(tmp_path, monkeypatch):
+    server = ByteServer(b'controlled unknown-length body')
+    server.range_supported, server.omit_length, server.etag = False, True, ''
+    job = live_crawler(tmp_path, monkeypatch, server)
+    assert job._download_direct() is True
+    assert job._direct_transfer.total == len(server.payload)
+    assert Path(job._get_video_savename()).read_bytes() == server.payload
+
+
+def test_disk_failure_in_one_worker_retires_peers_and_preserves_original_error(tmp_path, monkeypatch):
+    from uav_downloader.core import direct_transfer
+    server = ByteServer()
+    job = live_crawler(tmp_path, monkeypatch, server, workers=3)
+    real_publish = direct_transfer._write_json
+    def fail_checkpoint(path, value, **kwargs):
+        if value.get('direct', {}).get('blocks'):
+            raise StorageWriteError(path, OSError(28, 'controlled full disk'))
+        return real_publish(path, value, **kwargs)
+    monkeypatch.setattr(direct_transfer, '_write_json', fail_checkpoint)
+    with pytest.raises(StorageWriteError):
+        job._download_direct()
+    assert job._stop().reason == StopReason.STORAGE_ERROR
+    assert job._t2_executor is None
+    assert job._direct_transfer.path.exists()
+    assert job._direct_transfer.completed_bytes == 0
+    assert not Path(job._get_video_savename()).exists()
+    with DownloadStorage(tmp_path, job._storage.identity).session():
+        pass
+
+
+@pytest.mark.parametrize('cleanup', [False, True])
+def test_cancel_retains_file_ownership_until_every_range_worker_exits(tmp_path, monkeypatch, cleanup):
+    server = ByteServer()
+    job = live_crawler(tmp_path, monkeypatch, server, workers=2)
+    entered, release = threading.Event(), threading.Event()
+    original_get = server.get
+    def blocked_get(url, headers=None, **kwargs):
+        response = original_get(url, headers, **kwargs)
+        if (headers or {}).get('Range') != 'bytes=0-0':
+            real_iter = response.iter_content
+            def blocked(chunk_size):
+                entered.set()
+                assert release.wait(3)
+                yield from real_iter(chunk_size)
+            response.iter_content = blocked
+        return response
+    server.get = blocked_get
+    errors = []
+    def run():
+        try:
+            job._download_direct()
+        except DownloadStopped:
+            pass
+        except Exception as exc:
+            errors.append(exc)
+    thread = threading.Thread(target=run)
+    try:
+        thread.start()
+        assert entered.wait(3)
+        cache = job._storage.cache
+        job.cancel_download(cleanup=cleanup)
+        assert thread.is_alive() and cache.exists()
+        with pytest.raises(ResourceBusyError):
+            with DownloadStorage(tmp_path, job._storage.identity).session():
+                pass
+    finally:
+        release.set()
+        thread.join(4)
+    assert not thread.is_alive() and not errors
+    assert cache.exists() is (not cleanup)
+    assert job._t2_executor is None
+    with DownloadStorage(tmp_path, job._storage.identity).session():
+        pass
+
+
+def test_killed_process_recovers_only_fsynced_blocks(tmp_path, monkeypatch):
+    script = r'''
+import sys
+from uav_downloader.core.download_storage import DownloadStorage, task_identity, url_fingerprint
+from uav_downloader.core.direct_transfer import DirectTransfer
+from uav_downloader.core.stop import StopContext
+import hashlib
+store=DownloadStorage(sys.argv[1],task_identity('https://supjav.com/123.html','123','720'))
+url='https://cdn.example.test/video.mp4?token=process-secret'
+with store.session():
+    store.bind_media(dict(kind='direct',url=url_fingerprint(url,signed=True),resolved=url_fingerprint(url,signed=True),bytes=32,etag_sha256=hashlib.sha256(b'"media-v1"').hexdigest()))
+    transfer=DirectTransfer(store,32,reusable=True,context=StopContext(),block_size=4)
+    transfer.prepare()
+    with transfer.path.open('r+b') as stream:
+        stream.write(b'aaaabbbb')
+    transfer.commit(0)
+    print('checkpoint-ready',flush=True)
+    sys.stdin.readline()
+'''
+    env = {**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[1] / 'src')}
+    process = subprocess.Popen([sys.executable, '-u', '-c', script, str(tmp_path)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, env=env, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    try:
+        assert process.stdout.readline().strip() == 'checkpoint-ready'
+        process.kill()
+        process.communicate(timeout=4)
+        server = ByteServer()
+        job = live_crawler(tmp_path, monkeypatch, server, workers=3)
+        assert job._download_direct() is True
+        assert Path(job._get_video_savename()).read_bytes() == server.payload
+        ranges = [h['Range'] for _, h in server.calls if h.get('Range') != 'bytes=0-0']
+        assert ranges and all(int(value[6:].split('-')[0]) >= 4 for value in ranges)
+        # bbbb was written, but not committed: it must be transferred again.
+        assert any(value.startswith('bytes=4-') for value in ranges)
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.communicate(timeout=4)
+
+
+@pytest.mark.parametrize('ignore_ranges', [False, True])
+def test_real_http_range_restart_and_full_response_fallback(tmp_path, monkeypatch, ignore_ranges):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import requests
+    payload = bytes(range(251)) * 100
+    calls, call_lock = [], threading.Lock()
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = 'HTTP/1.1'
+        def do_GET(self):
+            requested = self.headers.get('Range', '')
+            match = re.fullmatch(r'bytes=(\d+)-(\d+)', requested)
+            use_range = bool(match) and (not ignore_ranges or requested == 'bytes=0-0')
+            start, end = map(int, match.groups()) if use_range else (0, len(payload) - 1)
+            with call_lock:
+                calls.append(requested)
+            self.send_response(206 if use_range else 200)
+            self.send_header('ETag', '"native-v1"')
+            self.send_header('Content-Length', str(end - start + 1))
+            if use_range:
+                self.send_header('Content-Range', f'bytes {start}-{end}/{len(payload)}')
+            self.end_headers()
+            try:
+                self.wfile.write(payload[start:end + 1])
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+        def log_message(self, *args):
+            pass
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    server.daemon_threads = True
+    thread = threading.Thread(target=server.serve_forever, kwargs={'poll_interval': .02}, daemon=True)
+    thread.start()
+    session = requests.Session()
+    session.trust_env = False
+    monkeypatch.setattr(supjav_module, '_get_session', lambda: session)
+    monkeypatch.setattr(supjav_module, '_DIRECT_BLOCK_BYTES', 1024)
+    monkeypatch.setattr(supjav_module, '_DIRECT_RETRY_BASE_DELAY', 0)
+    monkeypatch.setattr(supjav_module.config, 'proxy_request_kwargs', lambda: {})
+    def create(token, workers):
+        job = crawler(tmp_path)
+        del job.__dict__['_probe_direct_storage_identity']
+        job._direct_url = f'http://127.0.0.1:{server.server_port}/video?token={token}'
+        job._max_workers = workers
+        return job
+    try:
+        first = create('first', 1)
+        first._progress_callback = lambda done, *_: first._stop().request(StopReason.PAUSE) if done >= 1024 else None
+        with pytest.raises(DownloadStopped):
+            first._download_direct()
+        assert first._direct_transfer.completed_bytes >= 1024
+        with call_lock:
+            calls.clear()
+        resumed = create('refreshed', 3)
+        assert resumed._download_direct() is True
+        assert Path(resumed._get_video_savename()).read_bytes() == payload
+        with call_lock:
+            data_calls = [call for call in calls if call != 'bytes=0-0']
+        if ignore_ranges:
+            assert '' in data_calls
+        else:
+            assert data_calls and all(int(value[6:].split('-')[0]) >= 1024 for value in data_calls)
+    finally:
+        session.close()
+        server.shutdown()
+        server.server_close()
+        thread.join(3)
+    assert not thread.is_alive()
+
+
+def test_failed_unvalidated_output_recheck_keeps_partial_and_original_video(tmp_path, monkeypatch):
+    from uav_downloader.core import direct_transfer
+    server = ByteServer()
+    server.etag = ''
+    original = live_crawler(tmp_path, monkeypatch, server)
+    assert original._download_direct() is True
+    output = Path(original._get_video_savename())
+    content = output.read_bytes()
+    real_publish = direct_transfer._write_json
+    def fail(path, value, **kwargs):
+        if value.get('direct', {}).get('blocks'):
+            raise StorageWriteError(path, OSError(28, 'controlled recheck disk failure'))
+        return real_publish(path, value, **kwargs)
+    monkeypatch.setattr(direct_transfer, '_write_json', fail)
+    retried = live_crawler(tmp_path, monkeypatch, server)
+    with pytest.raises(StorageWriteError):
+        retried._download_direct()
+    assert retried._direct_transfer.path.exists()
+    assert output.read_bytes() == content
+
+
+def test_stop_at_atomic_rename_boundary_keeps_verified_partial(tmp_path, monkeypatch):
+    server = ByteServer()
+    job = live_crawler(tmp_path, monkeypatch, server)
+    real_replace = supjav_module.os.replace
+    def stop_at_rename(source, destination):
+        if str(source).endswith('.part') and str(destination).endswith('.mp4'):
+            job._stop().request(StopReason.PAUSE)
+            raise DownloadStopped('controlled final rename stop')
+        return real_replace(source, destination)
+    monkeypatch.setattr(supjav_module.os, 'replace', stop_at_rename)
+    with pytest.raises(DownloadStopped):
+        job._download_direct()
+    assert job._direct_transfer.path.exists()
+    assert job._direct_transfer.verify_complete() if not job._cancel_job else job._direct_transfer.proof_complete
+    assert not Path(job._get_video_savename()).exists()
+
+
+def test_final_proof_rejects_file_tampering_after_transfer(tmp_path, monkeypatch):
+    server = ByteServer()
+    job = live_crawler(tmp_path, monkeypatch, server)
+    transfer = job._download_direct_to
+    def corrupt_after_download(part, ref, start):
+        result = transfer(part, ref, start)
+        with Path(part).open('r+b') as stream:
+            stream.seek(28)
+            stream.write(b'BAD!')
+        return result
+    job._download_direct_to = corrupt_after_download
+    with pytest.raises(ResourceChangedError):
+        job._download_direct()
+    assert job._direct_transfer.path.exists()
+    assert not Path(job._get_video_savename()).exists()

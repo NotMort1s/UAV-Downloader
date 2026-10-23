@@ -1,0 +1,524 @@
+{
+  "issue": "UAV-008",
+  "status": "DONE",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T02:57:45.152931+00:00",
+  "base_commit": "3eba1a8e3e9bf9094fda8bdd8b6caae5d1cdb555",
+  "run": {
+    "junit": "build/uav008-final-lifecycle.xml",
+    "passed": 962,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 39.95
+  },
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_proxy.py",
+    "tests/test_cf_override.py",
+    "tests/test_supjav.py",
+    "tests/test_hanime1.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_storage_failures.py",
+    "tests/test_download_storage.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_persistence.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_task_service.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_listing_pool.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_qt_entrypoints.py",
+    "tests/test_web_queue.py",
+    "tests/test_smalltool_categories.py",
+    "tests/test_smalltool_dates.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_smalltool_output.py",
+    "tests/test_smalltool_schedule.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_scan_limits.py",
+    "tests/test_qt_watcher_controller.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_qt_stop_presentation.py",
+    "tests/test_qt_task_controller.py",
+    "tests/test_qt_task_model.py",
+    "tests/test_qt_i18n.py",
+    "tests/test_qt_settings_controller.py",
+    "tests/test_qt_v321_integration.py",
+    "tests/test_qt_v330_integration.py",
+    "tests/test_download_workflow.py",
+    "tests/test_compat_stop_shutdown.py",
+    "tests/test_browser_shutdown.py",
+    "tests/test_queue_writer.py",
+    "tests/test_ui_theme.py",
+    "tests/test_subtitle_stop_lifecycle.py",
+    "tests/test_subtitle_engine.py",
+    "tests/test_reazonspeech_engine.py",
+    "tests/test_whisper_download_safety.py",
+    "tests/test_translation_pack.py",
+    "tests/test_local_subtitles.py",
+    "tests/test_subtitle_provider_integration.py",
+    "tests/test_subtitle_domain.py",
+    "tests/test_whisper_quality.py",
+    "tests/test_reazonspeech_supply_chain.py",
+    "tests/test_llm_translation.py",
+    "tests/test_translation_settings.py",
+    "tests/test_translation_settings_ui.py",
+    "tests/test_subtitle_provenance.py",
+    "tests/test_subtitle_publication_stop.py",
+    "tests/test_subtitle_model_activation_stop.py",
+    "tests/test_stop_cleanup_ownership.py",
+    "tests/test_storage_publication_stop.py",
+    "tests/test_tk_stop_event_loop.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav008-final-lifecycle",
+    "--junitxml=build/uav008-final-lifecycle.xml"
+  ],
+  "requirements": {
+    "I1": [
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_cancel_latch_cannot_be_cleared_by_a_late_start_reset",
+        "passed_cases": [
+          "test_cancel_latch_cannot_be_cleared_by_a_late_start_reset"
+        ]
+      },
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_storage_stop_overrides_destructive_cleanup_intent",
+        "passed_cases": [
+          "test_storage_stop_overrides_destructive_cleanup_intent"
+        ]
+      }
+    ],
+    "I2": [
+      {
+        "source": "tests/test_http_stop_lifecycle.py",
+        "test": "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content",
+        "passed_cases": [
+          "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content[http-/body]",
+          "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content[http-/headers]",
+          "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content[http-/gzip-trickle]",
+          "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content[https-/body]",
+          "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content[https-/headers]",
+          "test_stop_interrupts_trickled_headers_and_body_without_waiting_for_full_content[https-/gzip-trickle]"
+        ]
+      },
+      {
+        "source": "tests/test_speed_limiter.py",
+        "test": "test_hls_cancel_while_throttled_does_not_write_or_publish",
+        "passed_cases": [
+          "test_hls_cancel_while_throttled_does_not_write_or_publish"
+        ]
+      },
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_hls_backoff_wakes_on_stop_without_another_request",
+        "passed_cases": [
+          "test_hls_backoff_wakes_on_stop_without_another_request"
+        ]
+      },
+      {
+        "source": "tests/test_subtitle_model_activation_stop.py",
+        "test": "test_stopped_model_waiter_exits_without_waiting_for_other_installer",
+        "passed_cases": [
+          "test_stopped_model_waiter_exits_without_waiting_for_other_installer[_prepare_translation_runtime_locked-_translation_runtime_lock]",
+          "test_stopped_model_waiter_exits_without_waiting_for_other_installer[_prepare_reazonspeech_runtime_locked-_reazonspeech_runtime_lock]",
+          "test_stopped_model_waiter_exits_without_waiting_for_other_installer[_prepare_runtime_locked-_runtime_lock]",
+          "test_stopped_model_waiter_exits_without_waiting_for_other_installer[_prepare_whisper_fallback_model-_runtime_lock]"
+        ]
+      }
+    ],
+    "I3": [
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_stop_during_segment_write_closes_part_without_publishing",
+        "passed_cases": [
+          "test_stop_during_segment_write_closes_part_without_publishing"
+        ]
+      },
+      {
+        "source": "tests/test_subtitle_publication_stop.py",
+        "test": "test_atomic_sidecar_write_rechecks_stop_after_flush",
+        "passed_cases": [
+          "test_atomic_sidecar_write_rechecks_stop_after_flush"
+        ]
+      },
+      {
+        "source": "tests/test_storage_publication_stop.py",
+        "test": "test_stopped_output_publication_keeps_reserved_record",
+        "passed_cases": [
+          "test_stopped_output_publication_keeps_reserved_record[before_hash]",
+          "test_stopped_output_publication_keeps_reserved_record[after_hash]",
+          "test_stopped_output_publication_keeps_reserved_record[metadata_flush]"
+        ]
+      }
+    ],
+    "I4": [
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_real_hls_cancel_defers_cleanup_until_worker_exit",
+        "passed_cases": [
+          "test_real_hls_cancel_defers_cleanup_until_worker_exit"
+        ]
+      },
+      {
+        "source": "tests/test_downloader_retirement.py",
+        "test": "test_failed_kill_and_wait_keep_workdir_and_ownership_until_child_exits",
+        "passed_cases": [
+          "test_failed_kill_and_wait_keep_workdir_and_ownership_until_child_exits"
+        ]
+      },
+      {
+        "source": "tests/test_stop_cleanup_ownership.py",
+        "test": "test_manager_does_not_repeat_downloader_cleanup",
+        "passed_cases": [
+          "test_manager_does_not_repeat_downloader_cleanup[False]",
+          "test_manager_does_not_repeat_downloader_cleanup[True]"
+        ]
+      }
+    ],
+    "I5": [
+      {
+        "source": "tests/test_listing_cancellation.py",
+        "test": "test_same_url_new_generation_waits_for_old_instance_exit",
+        "passed_cases": [
+          "test_same_url_new_generation_waits_for_old_instance_exit[video]",
+          "test_same_url_new_generation_waits_for_old_instance_exit[subtitle]"
+        ]
+      },
+      {
+        "source": "tests/test_stop_presentation.py",
+        "test": "test_requested_stop_is_not_displayed_as_complete_while_io_is_live",
+        "passed_cases": [
+          "test_requested_stop_is_not_displayed_as_complete_while_io_is_live[cancel-\\u53d6\\u6d88\\u4e2d-\\u5df2\\u53d6\\u6d88-video]",
+          "test_requested_stop_is_not_displayed_as_complete_while_io_is_live[cancel-\\u53d6\\u6d88\\u4e2d-\\u5df2\\u53d6\\u6d88-subtitle]",
+          "test_requested_stop_is_not_displayed_as_complete_while_io_is_live[pause-\\u66ab\\u505c\\u4e2d-\\u5df2\\u66ab\\u505c-video]",
+          "test_requested_stop_is_not_displayed_as_complete_while_io_is_live[pause-\\u66ab\\u505c\\u4e2d-\\u5df2\\u66ab\\u505c-subtitle]"
+        ]
+      },
+      {
+        "source": "tests/test_listing_cancellation.py",
+        "test": "test_old_row_identity_cannot_overwrite_readded_same_epoch_row",
+        "passed_cases": [
+          "test_old_row_identity_cannot_overwrite_readded_same_epoch_row"
+        ]
+      }
+    ],
+    "I6": [
+      {
+        "source": "tests/test_tk_stop_event_loop.py",
+        "test": "test_tk_event_loop_remains_live_until_shutdown_owner_retires",
+        "passed_cases": [
+          "test_tk_event_loop_remains_live_until_shutdown_owner_retires[browser]",
+          "test_tk_event_loop_remains_live_until_shutdown_owner_retires[watcher]"
+        ]
+      },
+      {
+        "source": "tests/test_compat_stop_shutdown.py",
+        "test": "test_browser_final_save_waits_for_actual_worker_and_preserves_pause",
+        "passed_cases": [
+          "test_browser_final_save_waits_for_actual_worker_and_preserves_pause"
+        ]
+      },
+      {
+        "source": "tests/test_stop_acknowledgement.py",
+        "test": "test_close_timeout_is_retryable_and_does_not_fake_worker_exit",
+        "passed_cases": [
+          "test_close_timeout_is_retryable_and_does_not_fake_worker_exit"
+        ]
+      }
+    ],
+    "I7": [
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_cancelled_worker_exits_prepare_semaphore_without_waiting_for_owner",
+        "passed_cases": [
+          "test_cancelled_worker_exits_prepare_semaphore_without_waiting_for_owner"
+        ]
+      },
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_cancelled_missav_worker_leaves_site_gate_before_owner_releases",
+        "passed_cases": [
+          "test_cancelled_missav_worker_leaves_site_gate_before_owner_releases"
+        ]
+      },
+      {
+        "source": "tests/test_watcher_stop_lifecycle.py",
+        "test": "test_stop_reaches_site_factory_before_active_site_is_registered",
+        "passed_cases": [
+          "test_stop_reaches_site_factory_before_active_site_is_registered"
+        ]
+      }
+    ],
+    "T1": [
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_cross_device_copy_drops_data_read_after_stop",
+        "passed_cases": [
+          "test_cross_device_copy_drops_data_read_after_stop"
+        ]
+      },
+      {
+        "source": "tests/test_subtitle_model_activation_stop.py",
+        "test": "test_interrupted_model_activation_restores_previous_installation",
+        "passed_cases": [
+          "test_interrupted_model_activation_restores_previous_installation[translation-old_moved]",
+          "test_interrupted_model_activation_restores_previous_installation[translation-new_activated]",
+          "test_interrupted_model_activation_restores_previous_installation[translation-activation_failed]",
+          "test_interrupted_model_activation_restores_previous_installation[reazon-old_moved]",
+          "test_interrupted_model_activation_restores_previous_installation[reazon-new_activated]",
+          "test_interrupted_model_activation_restores_previous_installation[reazon-activation_failed]"
+        ]
+      },
+      {
+        "source": "tests/test_storage_publication_stop.py",
+        "test": "test_stopped_output_publication_keeps_reserved_record",
+        "passed_cases": [
+          "test_stopped_output_publication_keeps_reserved_record[before_hash]",
+          "test_stopped_output_publication_keeps_reserved_record[after_hash]",
+          "test_stopped_output_publication_keeps_reserved_record[metadata_flush]"
+        ]
+      }
+    ],
+    "T2": [
+      {
+        "source": "tests/test_stop_presentation.py",
+        "test": "test_worker_exit_does_not_finish_display_before_overlapping_cleanup",
+        "passed_cases": [
+          "test_worker_exit_does_not_finish_display_before_overlapping_cleanup[pause-\\u66ab\\u505c\\u4e2d]",
+          "test_worker_exit_does_not_finish_display_before_overlapping_cleanup[cancel-\\u53d6\\u6d88\\u4e2d]"
+        ]
+      },
+      {
+        "source": "tests/test_listing_cancellation.py",
+        "test": "test_new_same_url_waits_for_both_old_worker_and_slow_clear_cleanup",
+        "passed_cases": [
+          "test_new_same_url_waits_for_both_old_worker_and_slow_clear_cleanup"
+        ]
+      },
+      {
+        "source": "tests/test_downloader_retirement.py",
+        "test": "test_task_service_keeps_slot_until_an_unreaped_child_really_exits",
+        "passed_cases": [
+          "test_task_service_keeps_slot_until_an_unreaped_child_really_exits"
+        ]
+      }
+    ],
+    "T3": [
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_cancel_during_cffi_failure_never_starts_requests_fallback",
+        "passed_cases": [
+          "test_cancel_during_cffi_failure_never_starts_requests_fallback"
+        ]
+      },
+      {
+        "source": "tests/test_subtitle_publication_stop.py",
+        "test": "test_standalone_translation_callback_controls_final_write",
+        "passed_cases": [
+          "test_standalone_translation_callback_controls_final_write"
+        ]
+      },
+      {
+        "source": "tests/test_subtitle_stop_lifecycle.py",
+        "test": "test_already_cancelled_audio_helper_does_not_spawn",
+        "passed_cases": [
+          "test_already_cancelled_audio_helper_does_not_spawn"
+        ]
+      },
+      {
+        "source": "tests/test_subtitle_integration.py",
+        "test": "test_modern_cancel_blocks_stale_download_progress",
+        "passed_cases": [
+          "test_modern_cancel_blocks_stale_download_progress"
+        ]
+      }
+    ],
+    "T4": [
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_cleanup_waits_for_active_owner_and_never_deletes_legacy_directory",
+        "passed_cases": [
+          "test_cleanup_waits_for_active_owner_and_never_deletes_legacy_directory"
+        ]
+      },
+      {
+        "source": "tests/test_download_storage.py",
+        "test": "test_previous_instance_cannot_clean_new_instance_cache",
+        "passed_cases": [
+          "test_previous_instance_cannot_clean_new_instance_cache"
+        ]
+      },
+      {
+        "source": "tests/test_stop_lifecycle.py",
+        "test": "test_storage_stopped_job_does_not_clean_even_if_old_caller_requests_cleanup",
+        "passed_cases": [
+          "test_storage_stopped_job_does_not_clean_even_if_old_caller_requests_cleanup"
+        ]
+      }
+    ],
+    "T5": [
+      {
+        "source": "tests/test_listing_cancellation.py",
+        "test": "test_overlapping_cancel_cleanups_all_finish_before_same_url_handoff",
+        "passed_cases": [
+          "test_overlapping_cancel_cleanups_all_finish_before_same_url_handoff"
+        ]
+      },
+      {
+        "source": "tests/test_listing_cancellation.py",
+        "test": "test_cleanup_exception_does_not_strand_same_url_replacement",
+        "passed_cases": [
+          "test_cleanup_exception_does_not_strand_same_url_replacement"
+        ]
+      },
+      {
+        "source": "tests/test_persistence.py",
+        "test": "test_remove_after_restart_request_never_resurrects_item",
+        "passed_cases": [
+          "test_remove_after_restart_request_never_resurrects_item"
+        ]
+      }
+    ],
+    "T6": [
+      {
+        "source": "tests/test_tk_stop_event_loop.py",
+        "test": "test_tk_event_loop_remains_live_until_shutdown_owner_retires",
+        "passed_cases": [
+          "test_tk_event_loop_remains_live_until_shutdown_owner_retires[browser]",
+          "test_tk_event_loop_remains_live_until_shutdown_owner_retires[watcher]"
+        ]
+      },
+      {
+        "source": "tests/test_console_stop_lifecycle.py",
+        "test": "test_sigint_stops_pool_workers_before_join_and_restores_handler",
+        "passed_cases": [
+          "test_sigint_stops_pool_workers_before_join_and_restores_handler"
+        ]
+      },
+      {
+        "source": "tests/test_downloader_retirement.py",
+        "test": "test_real_child_is_reaped_before_standalone_remux_acknowledges_exit",
+        "passed_cases": [
+          "test_real_child_is_reaped_before_standalone_remux_acknowledges_exit"
+        ]
+      },
+      {
+        "source": "tests/test_http_stop_lifecycle.py",
+        "test": "test_native_resolution_without_a_socket_never_fakes_worker_exit",
+        "passed_cases": [
+          "test_native_resolution_without_a_socket_never_fakes_worker_exit[http]",
+          "test_native_resolution_without_a_socket_never_fakes_worker_exit[https]"
+        ]
+      }
+    ],
+    "T7": [
+      {
+        "artifact": "docs/known-issues/stop-lifecycle-contract.zh-CN.md",
+        "utf8_lf_sha256": "9c5e99af3dec43369def5676b7b753d6ae84d84860ea31ada67925875e6024a1"
+      }
+    ]
+  },
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/stop.py",
+      "utf8_lf_sha256": "dbfd0b6bb0a5c844c28691db851c7d7bc55bdae1e13bbfe59d9f21cb6a1f6ff0"
+    },
+    {
+      "path": "src/uav_downloader/core/http.py",
+      "utf8_lf_sha256": "e182972f2f23564474d9812a26bb3ddf2fbd244daa38e8d03a3252596cfbef3d"
+    },
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "utf8_lf_sha256": "034d231f691d049f390ca4d2ab01ff9bc5974f704a1da3558023ab18e4427ba4"
+    },
+    {
+      "path": "src/uav_downloader/core/task_service.py",
+      "utf8_lf_sha256": "d3aced2af927750402cf201043825154e26c1f8a2ac5ae626df6430a4798711a"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher.py",
+      "utf8_lf_sha256": "c2373f55fb7ba74a21077ace30ebd0d7f6a95901a4b6274d14b1c7b8b4817703"
+    },
+    {
+      "path": "src/uav_downloader/core/watcher_service.py",
+      "utf8_lf_sha256": "b00c0aefaed78395cbb2d68de8b91bfe07bf2a4c4a942c3b54966398893bebc3"
+    },
+    {
+      "path": "src/uav_downloader/core/download_storage.py",
+      "utf8_lf_sha256": "b0004d6a837d58e71ace137cfaea8eab7c84534b8a6180b8f456ed41199cd1e0"
+    },
+    {
+      "path": "src/uav_downloader/sites/base.py",
+      "utf8_lf_sha256": "bdefd967241b94b09f43ab1a2073add9644c211b2ca0b833444d70b3aa63408a"
+    },
+    {
+      "path": "src/uav_downloader/sites/supjav.py",
+      "utf8_lf_sha256": "61c23e5bec4217adb3109ec4862cfe6a919159e58552a3447c7ef6b27964e00b"
+    },
+    {
+      "path": "src/uav_downloader/sites/__init__.py",
+      "utf8_lf_sha256": "dc0284a3333e562a33d5b4f1af53c9b560a04a81f75872bb57f30181dc69de0c"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/engine.py",
+      "utf8_lf_sha256": "33ed157e690b742cf7ab5b09861ad3b4f6760edabdbc38158b97bf4ac7703616"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/llm.py",
+      "utf8_lf_sha256": "b6b15a991041e7b1dfc930484d5f92794f73ee2349f8372c3743597540f61adb"
+    },
+    {
+      "path": "src/uav_downloader/apps/browse.py",
+      "utf8_lf_sha256": "0e4a6010cdafea07ebfcf10e75c9c9efc9e39e2cd3154d19f7cab8c2cff6b723"
+    },
+    {
+      "path": "src/uav_downloader/apps/watch.py",
+      "utf8_lf_sha256": "866510f2a89143b50741df85ce939f1b66af643a6d8752d7549040fb7a644318"
+    },
+    {
+      "path": "tests/test_storage_publication_stop.py",
+      "utf8_lf_sha256": "78f03371e586e0746e1c49f4a1c694d2978fd8b4a054d61c94c5f8a92d04984f"
+    },
+    {
+      "path": "tests/test_tk_stop_event_loop.py",
+      "utf8_lf_sha256": "8f078d973d0273239994ad5193ca0cf1ffb949002b70a2847a2a606900b5cdd3"
+    }
+  ],
+  "additional_baseline": {
+    "junit": "build/uav008-storage-publish-baseline.xml",
+    "failures": 4,
+    "note": "Three production publication boundaries failed; fourth case defines the new cancellable-hash interface and failed on unsupported keyword before implementation."
+  },
+  "runtime_validation": [
+    "Real Tk 8.6.12 event loop ran eight heartbeat callbacks per Browser/Watcher close while background retirement was blocked, then saved/destroyed successfully.",
+    "Real local HTTP/HTTPS trickles, native subprocess reap, multiprocessing spawn retirement, queue writer threads, filesystem ownership and CLI SIGINT covered in current combination."
+  ],
+  "observed_bounds_and_limits": [
+    "Connected Requests HTTP/HTTPS and curl body stop completed within the test join threshold of 0.8 seconds; this is local observed acceptance, not a universal runtime guarantee.",
+    "Model lock wait stop completed before releasing the other owner, within the test join threshold of 0.5 seconds; poll interval 0.05 seconds.",
+    "TaskService/WatcherService default stop observation timeout 10 seconds; native DNS/connect/SSL without usable socket or blocking disk calls retain real ownership and report retryable timeout.",
+    "curl header/no-body phases depend on native total timeout rather than immediate content callback."
+  ],
+  "out_of_scope": [
+    "No claim of original-machine visual tearing/DPI acceptance (UAV-001), all-site network acceptance, long-run stress or new EXE packaging.",
+    "Media integrity/output usability, independent subtitle persistence, direct cross-restart resume, global pause gate and watcher retry classification stay in their original issues.",
+    "No upstream/remote release or push. Existing dist/v3.3.0-qt is not updated by source fixes."
+  ]
+}

@@ -41,4 +41,4 @@ Qt 的 TaskService/WatcherService 后台发出停止并有界等待，超时报�
 - UAV-009：在同一身份、强来源校验和清理策略下补跨重启断点；当前停止保留数据不等于已实现 Range 恢复。
 - UAV-010/017：独立阶段结果和媒体有效性另行验收；安全停止不等于字幕或成品一定有效。
 
-当前相关验证见[发布证据](evidence/UAV-008-publication-2026-10-23.json)与[模型激活/清理证据](evidence/UAV-008-activation-2026-10-23.json)。真实站点、长期运行和原机视觉验收没有由这些受控用例替代。
+最终 962 项相关验证及原清单对账见[最终验收](UAV-008-final-acceptance-2026-10-23.zh-CN.md)和[机器证据](evidence/UAV-008-final-acceptance-2026-10-23.json)；原[发布证据](evidence/UAV-008-publication-2026-10-23.json)与[模型激活/清理证据](evidence/UAV-008-activation-2026-10-23.json)保留。真实站点、长期运行和原机视觉验收没有由这些受控用例替代。

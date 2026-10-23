@@ -17,6 +17,7 @@ import uuid
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from uav_downloader.core.storage import StorageWriteError
+from uav_downloader.core.stop import current_stop_context
 from uav_downloader.core.video_identity import site_from_url
 
 
@@ -53,9 +54,18 @@ def task_identity(url, video_id, resolution):
     return dict(site=site, video_id=str(video_id).casefold(), resolution=str(resolution))
 
 
-def file_digest(path):
+def file_digest(path, *, stop_context=None):
     with open(path, 'rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
+        if stop_context is None:
+            return hashlib.file_digest(stream, 'sha256').hexdigest()
+        digest = hashlib.sha256()
+        while True:
+            stop_context.check()
+            chunk = stream.read(1024 * 1024)
+            stop_context.check()
+            if not chunk:
+                return digest.hexdigest()
+            digest.update(chunk)
 
 
 def _read_json(path):
@@ -68,9 +78,11 @@ def _read_json(path):
         return {}
 
 
-def _write_json(path, value):
+def _write_json(path, value, *, stop_context=None):
     tmp = None
     try:
+        if stop_context is not None:
+            stop_context.check()
         path.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
                                          prefix=path.name + '.', suffix='.tmp', delete=False) as stream:
@@ -78,6 +90,8 @@ def _write_json(path, value):
             json.dump(value, stream, sort_keys=True, ensure_ascii=True)
             stream.flush()
             os.fsync(stream.fileno())
+        if stop_context is not None:
+            stop_context.check()
         os.replace(tmp, path)
     except OSError as exc:
         raise StorageWriteError(path, exc, operation='write ownership metadata') from exc
@@ -345,16 +359,19 @@ class DownloadStorage:
     def publish_output(self):
         if not self._running or self._output_lock is None:
             raise RuntimeError('Output publication requires ownership')
+        context = current_stop_context()
+        if context is not None:
+            context.check()
         try:
             size = self.output.stat().st_size
             if size <= 0:
                 raise RuntimeError('Empty output cannot be marked as this resource')
-            digest = file_digest(self.output)
+            digest = file_digest(self.output, stop_context=context)
         except OSError as exc:
             raise StorageWriteError(self.output, exc, operation='validate published output') from exc
         _write_json(self.output_record, dict(schema=SCHEMA,
             owner=identity_hash([self.task_key, self.media_key]), state='published',
-            bytes=size, sha256=digest))
+            bytes=size, sha256=digest), stop_context=context)
 
     def _cleanup_locked(self):
         if self.media_key is None:

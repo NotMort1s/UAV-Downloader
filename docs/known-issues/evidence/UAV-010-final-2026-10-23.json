@@ -42,5 +42,21 @@
     "Synthetic output bytes validate ownership, not media usability",
     "Local subtitle tasks remain session-only",
     "Queue multi-instance ownership and 5000-row cap unchanged"
-  ]
+  ],
+  "source_sha256_represents": "Pre-commit working-copy bytes; core.autocrlf may change line endings after checkout.",
+  "verified_source_commit": "c90d773",
+  "committed_blob_sha256": {
+    "src/uav_downloader/core/task_outcome.py": "94810d564353d969abde94a1b5a12f08ed9aa5ec0eb8cb8455e2c5ac0ec32f53",
+    "src/uav_downloader/core/task_queue.py": "21b5667e8926e4c411491bf54e14ba3cc33cde0d7de2131b84bd01e835d5d62b",
+    "src/uav_downloader/core/download_storage.py": "392061726f685eb290bbaeccb4b6a7106dd87cf3f361b891601f46a719e3f1be",
+    "src/uav_downloader/core/task_service.py": "6a925af454647533bba50740db331e2fb9faeceb1f63b9fa46435707aabf0a7c",
+    "src/uav_downloader/apps/browse.py": "b523979918e532dce71c4ea92629f5793de7abb3d774e347f739ee790d3da0d4",
+    "src/uav_downloader/apps/downloads.py": "57a3339b6dfc64612d148bc06cd0f9483b7f0c4580222287ccae034c830112ef",
+    "src/uav_downloader/i18n/locales.py": "b48af277f3dc6d08dcc5e5ebff74ce494e0749067bc6e7fc1ea326f342d8669c",
+    "src/uav_downloader/ui/qt/task_controller.py": "3f4252d13f67c551c0a62450615430297b3c671da8897bdfe190cab13d836152",
+    "tests/test_task_outcome.py": "16656b1d3be84df320e2c0f7dae554af2ae5ff04f849aab1ca4ef89cfcd32242",
+    "tests/test_persistence.py": "4d63eb2c3d639b5f063bbfc49d7514673aa5d604425b579ebddf45d93defaf83",
+    "tests/test_qt_v330_integration.py": "404382ae1ea51fb1dfc9eeb108c3b1f3a913e2d0ab968ebcc838f824ae507b1c",
+    "tests/test_task_service.py": "3c90818f66957913b192a56c3436345d953ebc5cb85584c849abd726434cc711"
+  }
 }

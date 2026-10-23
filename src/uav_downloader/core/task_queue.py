@@ -74,6 +74,7 @@ class DownloadSnapshot:
     outcome: TaskOutcome | None = None
     subtitle_mode: str = ''
     transfer_info: TransferInfo = TransferInfo()
+    resume_requested: bool = False
 
     @property
     def source_kind(self): return self.transfer_info.kind
@@ -301,6 +302,7 @@ class DownloadManager:
         # touching the same temporary files at once.
         self._restart_pending: dict[
             str, tuple[_DownloadTask, str, threading.Event]] = {}
+        self._resume_requests = {}
         self._cleanup_inflight: dict[_DownloadTask, int] = {}
         self._deferred_completions = {}
         self._deferred_subtitles = {}
@@ -385,10 +387,11 @@ class DownloadManager:
                 item.job_id, item.site, item.resolution, item.filename_template,
                 item.thumbnail, item.eta, item.error_code, item.retry_count,
                 item.next_retry_at, item.not_before, item.created_at, item.updated_at,
-                effective_outcome(item), item.subtitle_mode, item.transfer_info)
+                effective_outcome(item), item.subtitle_mode, item.transfer_info, item.url in self._resume_requests)
                 for item in self._items.values())
     def remove_item(self, url: str):
         with self._lock:
+            self._resume_requests.pop(url, None)
             self._items.pop(url, None)
             restart = self._restart_pending.pop(url, None)
             if restart is not None:
@@ -485,7 +488,7 @@ class DownloadManager:
         return True
 
 
-    def _enqueue_locked(self, url, dest, not_before=None):
+    def _enqueue_locked(self, url, dest, not_before=None, *, defer_dispatch=False):
         if not self._can_enqueue_locked(url):
             return None
         item = self._items.get(url)
@@ -497,7 +500,16 @@ class DownloadManager:
         item.auto_requeues = 0  # a fresh enqueue starts a new session
         outcome = effective_outcome(item)
         resume_subtitle = outcome.video == 'succeeded' and outcome.phase == 'subtitle'
-        if not resume_subtitle:
+        resume_video = item.state == '已暫停' and not resume_subtitle
+        if resume_video:
+            # Retain the last observation while the new owner validates its
+            # cache. The first authoritative media callback replaces it,
+            # including a lower value if cached data was changed or lost.
+            item.size_recorded = item.downloaded_bytes >= 0 or item.file_bytes >= 0
+            info = item.transfer_info
+            if info.kind == 'direct':
+                item.transfer_info = TransferInfo('direct', info.fallback, 'needs_check')
+        elif not resume_subtitle:
             item.reset_sizes()
             item.output_reference = None
             item.transfer_info = TransferInfo()
@@ -522,12 +534,12 @@ class DownloadManager:
             filename_template=item.filename_template,
             not_before=due, job_id=item.job_id, subtitle_mode=mode,
             output_reference=item.output_reference if resume_subtitle else None)
-        self._set_state(url, '等待中', progress=0, error='')
+        self._set_state(url, '等待中', progress=-1 if resume_video else 0, error='')
         if due:
             self._pending.append(task)
             self._set_state(url, '已排程', progress=0, error='')
             self._arm_schedule_locked()
-        elif (self._dispatch_open.is_set() and not self._url_retiring_locked(url)
+        elif (not defer_dispatch and self._dispatch_open.is_set() and not self._url_retiring_locked(url)
               and len(self._active) < self._max_concurrent):
             self._active[url] = task
             return task
@@ -566,6 +578,7 @@ class DownloadManager:
         self._finish_cancel(contexts, cleanup=cleanup)
 
     def _cancel_all_locked(self, reason=StopReason.CANCEL):
+        self._resume_requests.clear()
         self._cancel_epoch += 1
         if self._schedule_timer is not None:
             self._schedule_timer.cancel()
@@ -627,6 +640,7 @@ class DownloadManager:
             for task, (phase, state, progress, error) in completed:
                 finish = self._complete_download if phase == 'download' else self._complete_subtitle
                 finish(task, state, progress, error)
+            self._drain_resume_requests()
             self._try_next()
             self._try_next_subtitle()
     def _run(self, url: str, dest: str, epoch: int | None = None):
@@ -1178,6 +1192,7 @@ class DownloadManager:
                         self._set_state(task.url, state, progress=progress, error=error)
                     self._settle_item_stop_locked(task.url)
             task.stop.finish()
+        self._drain_resume_requests()
         self._try_next()
 
 
@@ -1202,6 +1217,7 @@ class DownloadManager:
                     self._set_state(task.url, state, progress=progress, error=error)
                 self._settle_item_stop_locked(task.url)
             task.stop.finish()
+        self._drain_resume_requests()
         self._try_next_subtitle()
         self._try_next()
 
@@ -1289,10 +1305,15 @@ class DownloadManager:
             item = self._items.get(task.url)
             self._capture_transfer_info_locked(task)
             job = task.job
+            if (item and item.size_recorded and done == 0
+                    and (getattr(job, '_progress_initializing', False)
+                         or (item.transfer_info.kind == 'direct' and item.transfer_info.resume == 'checking'))):
+                return  # History is replaced by verified progress, not a parser's initial zero.
             unit = getattr(job, '_progress_unit', 'unknown')
             if item and unit in ('bytes', 'segments'):
                 if item.size_kind != unit or done < task.last_done:
                     item.reset_sizes()
+                item.size_recorded = False
                 item.size_kind = unit
                 if unit == 'bytes':
                     item.downloaded_bytes = max(0, int(done))
@@ -1387,15 +1408,17 @@ class DownloadManager:
                 '結果版本', '視頻結果', '字幕結果', '目前階段',
                 '字幕模式', '視頻憑證',
                 '實際來源類型', '來源降級', '續傳提示',
+                '佇列記錄版本', '全局暫停',
             )
-            return (header,) + tuple(
+            gate = (tuple('1' if column in {'佇列記錄版本', '全局暫停'} else '' for column in header),) if self.dispatch_paused else ()
+            return (header,) + gate + tuple(
                 (item.state, item.name, f'{item.progress}%', item.speed,
                  item.url, item.dest, '|'.join(item.source_subtitle_evidence),
                  item.downloaded_bytes, item.total_bytes, item.file_bytes, item.size_kind,
                  item.segments_done, item.segments_total, item.job_id, item.site, item.resolution, item.filename_template, item.thumbnail, *persistent_problem(item), item.retry_count, item.not_before, item.created_at, item.updated_at,
                  '1', effective_outcome(item).video, effective_outcome(item).subtitle, effective_outcome(item).phase,
                  item.subtitle_mode, item.output_reference.serialize() if item.output_reference else '',
-                 item.transfer_info.kind, '1' if item.transfer_info.fallback else '0', item.transfer_info.resume)
+                 item.transfer_info.kind, '1' if item.transfer_info.fallback else '0', item.transfer_info.resume, '', '')
                 for item in items)
     def save_csv(self, path: str):
 
@@ -1407,10 +1430,18 @@ class DownloadManager:
             if not os.path.exists(path):
                 return
             with open(path, 'r', encoding='utf-8') as f:
+                metadata_seen = False
                 for idx, row in enumerate(csv.DictReader(f)):
-                    if idx >= HARD_LOAD_LIMIT:
+                    if idx >= HARD_LOAD_LIMIT + int(metadata_seen):
                         break
                     url = row.get('網址', '')
+                    if not url and row.get('佇列記錄版本'):
+                        metadata_seen = True
+                        # Unknown/corrupt global-state metadata fails closed;
+                        # loading never creates workers or silently unpauses.
+                        if row.get('佇列記錄版本') != '1' or row.get('全局暫停') != '0':
+                            self._dispatch_open.clear()
+                        continue
                     if url:
                         stored_state = row.get('狀態', '')
                         state = recovered_state(stored_state)
@@ -1532,15 +1563,26 @@ class DownloadManager:
     def subtitle_pending_count(self) -> int:
         with self._lock:
             return len(self._subtitle_pending)
-    def enqueue_local_subtitles(self, path: str, mode: str) -> bool:
+    def enqueue_local_subtitles(self, path: str, mode: str, *, _resume_request=None) -> bool:
         """Queue an existing local video for subtitle generation only."""
         mode = normalize_subtitle_mode(mode)
         if mode == 'none':
+            if _resume_request is not None:
+                raise ValueError(T('subtitle_local_need_mode'))
             return False
         abs_path = os.path.abspath(path)
         if not os.path.isfile(abs_path):
+            if _resume_request is not None:
+                raise ValueError(T('subtitle_local_missing', path=abs_path))
             return False
         with self._lock:
+            if _resume_request is not None:
+                item = self._items.get(abs_path)
+                if (self._resume_requests.get(abs_path) is not _resume_request
+                        or item is not _resume_request[0] or self._cancel_epoch != _resume_request[2]
+                        or item.state != '已暫停'):
+                    return False
+                self._resume_requests.pop(abs_path, None)
             if self._url_inflight_locked(abs_path):
                 return False
             item = self._items.get(abs_path)
@@ -1706,13 +1748,40 @@ class DownloadManager:
 
     def pause_all(self) -> int:
         with self._lock:
+            self._resume_requests.clear()
             self._dispatch_open.clear()
+            items = {item.url: item for item in self._items.values()
+                     if item.state in (ACTIVE_STATES | QUEUED_STATES) - STOPPING_STATES}
+            candidates = set(self._pending) | set(self._subtitle_pending) | set(self._active.values()) | set(self._subtitle_active.values())
+            contexts = [task for task in candidates if task.url in items and self._task_owns_item_locked(task)]
+            selected = set(contexts)
+            self._pending = [task for task in self._pending if task not in selected]
+            self._subtitle_pending = [task for task in self._subtitle_pending if task not in selected]
+            for task in contexts:
+                task.pause_requested = True
+                task.stop.request(StopReason.PAUSE)
+                task.monitor_stop.set()
+                self._begin_item_stop_locked(task)
+            claimed = {task.url for task in contexts}
+            for url in set(items) - claimed:
+                # Merely imported records were never admitted for execution.
+                # Keep them distinct from paused jobs so Resume All cannot
+                # silently turn an add-only operation into a download.
+                if items[url].state in QUEUED_STATES:
+                    items.pop(url)
+                else:
+                    self._set_state(url, '已暫停', error='')
+            self._register_cleanup_locked(contexts)
             self._arm_schedule_locked()
-            urls = [
-                item.url for item in self._items.values()
-                if item.state in ACTIVE_STATES or item.state in QUEUED_STATES
-            ]
-        return sum(1 for url in urls if self.pause(url))
+        self._finish_cancel(contexts, cleanup=False)
+        return len(items)
+
+    def control_snapshot(self):
+        with self._lock:
+            return dict(paused=self.dispatch_paused,
+                        paused_tasks=sum(item.state == '已暫停' for item in self._items.values()),
+                        pausing_tasks=sum(item.state == '暫停中' for item in self._items.values()),
+                        pending_resumes=len(self._resume_requests))
 
     @property
     def dispatch_paused(self):
@@ -1729,31 +1798,81 @@ class DownloadManager:
     def resume_all(self) -> int:
         with self._lock:
             self._dispatch_open.set()
-            urls = [item.url for item in self._items.values() if item.state == '已暫停']
-        resumed = sum(bool(self.resume(url)) for url in urls)
+            items = [item for item in self._items.values() if item.state in {'已暫停', '暫停中'}]
+            for item in items:
+                self._resume_requests[item.url] = (item, item.dest, self._cancel_epoch)
+        self._drain_resume_requests()
         for _ in range(self._max_concurrent):
             self._try_next()
         self._try_next_subtitle()
-        return resumed
+        return len(items)
 
-    def resume(self, url: str, dest: str = '') -> bool:
+    def _drain_resume_requests(self):
+        with self._lock:
+            ready = []
+            for url, request in tuple(self._resume_requests.items()):
+                item = self._items.get(url)
+                if (item is not request[0] or request[2] != self._cancel_epoch
+                        or item.state not in {'已暫停', '暫停中'}):
+                    self._resume_requests.pop(url, None)
+                elif item.state == '已暫停' and not self._owned_item_contexts_locked(item):
+                    ready.append((url, request))
+        for url, request in ready:
+            try:
+                self.resume(url, request[1], _request=request)
+            except (ValueError, OSError) as error:
+                # A legacy subtitle record can need a language selection, or
+                # its local file may have disappeared. Do not let that one
+                # record break retirement/dispatch of every other job.
+                with self._lock:
+                    if self._resume_requests.get(url) is request:
+                        self._resume_requests.pop(url, None)
+                        self._set_state(url, '未完成', error=str(error))
+
+    def resume(self, url: str, dest: str = '', *, _request=None) -> bool:
         with self._lock:
             item = self._items.get(url)
-            if item is None or item.state != '已暫停':
+            if item is None:
+                return False
+            if _request is not None and (self._resume_requests.get(url) is not _request
+                    or item is not _request[0] or self._cancel_epoch != _request[2]):
+                return False
+            if item.state == '暫停中':
+                if _request is None:
+                    self._resume_requests[url] = (item, item.dest or dest, self._cancel_epoch)
+                return True
+            if item.state != '已暫停' or self._owned_item_contexts_locked(item):
                 return False
             item.not_before = 0.0
             local = item.local
-            item_dest = item.dest
             subtitle_mode = item.subtitle_mode
+            if local:
+                if _request is None:
+                    _request = (item, item.dest or dest, self._cancel_epoch)
+                    self._resume_requests[url] = _request
+            else:
+                if not self._can_enqueue_locked(url):
+                    return False
+                self._enqueue_locked(url, item.dest or dest, defer_dispatch=True)
+                self._resume_requests.pop(url, None)
         if local:
-            return self.enqueue_local_subtitles(
-                url, subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter()))
-        return bool(self.enqueue(url, dest or item_dest))
+            try:
+                return self.enqueue_local_subtitles(
+                    url, subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter()), _resume_request=_request)
+            except (ValueError, OSError) as error:
+                with self._lock:
+                    if self._resume_requests.get(url) is _request:
+                        self._resume_requests.pop(url, None)
+                        self._set_state(url, '未完成', error=str(error))
+                raise
+        self._try_next()
+        return True
 
     def pause(self, url: str) -> bool:
         """Pause one queued/active item while preserving resumable chunks."""
         contexts = []
         with self._lock:
+            self._resume_requests.pop(url, None)
             item = self._items.get(url)
             if (item is None or item.state in STOPPING_STATES
                     or item.state not in ACTIVE_STATES | QUEUED_STATES):

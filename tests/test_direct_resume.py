@@ -589,7 +589,8 @@ def test_hls_fallback_resumes_direct_cache_and_reports_unverified_quality(tmp_pa
     assert all(int(h['Range'][6:].split('-')[0]) >= 4 for _, h in server.calls if h.get('Range') != 'bytes=0-0')
 
 
-def test_service_close_save_reload_and_retry_reuses_real_direct_checkpoints(tmp_path, monkeypatch):
+@pytest.mark.parametrize('operation', ['close', 'pause'])
+def test_service_close_save_reload_and_retry_reuses_real_direct_checkpoints(tmp_path, monkeypatch, operation):
     from uav_downloader.core import task_queue
     from uav_downloader.core.task_service import TaskService
     server = ByteServer()
@@ -628,14 +629,28 @@ def test_service_close_save_reload_and_retry_reuses_real_direct_checkpoints(tmp_
         service.ready.result(3)
         assert service.submit('enqueue', 'https://supjav.com/123.html', str(media)).result(3)
         assert entered.wait(3)
-        closing = service.close()
+        if operation == 'pause':
+            service.submit('pause_all').result(3)
+            assert manager.resume_all() == 1
+            # Defer the continue intent behind the still-owned range response,
+            # then revoke it with a newer pause before persisting/restarting.
+            service.submit('pause_all').result(3)
+            closing = None
+        else:
+            closing = service.close()
         assert stopped.wait(3)
-        assert not closing.done()
+        assert closing is None or not closing.done()
         part = first_job[0]._direct_transfer.path
         assert part.exists()
         release.set()
-        assert closing.result(5)
-        assert first_job[0]._stop().reason == StopReason.SHUTDOWN
+        if operation == 'pause':
+            assert manager.wait_stopped(timeout=5)
+            assert manager.get_items()[0].state == '已暫停'
+            assert first_job[0]._stop().reason == StopReason.PAUSE
+            assert service.close().result(5)
+        else:
+            assert closing.result(5)
+            assert first_job[0]._stop().reason == StopReason.SHUTDOWN
         assert part.exists()
     finally:
         release.set()
@@ -646,9 +661,14 @@ def test_service_close_save_reload_and_retry_reuses_real_direct_checkpoints(tmp_
     try:
         service.ready.result(3)
         row, = restored.snapshot_items()
-        assert row.state == '未完成' and row.action == 'retry'
+        assert row.state == ('已暫停' if operation == 'pause' else '未完成')
+        assert row.action == ('resume' if operation == 'pause' else 'retry')
         assert row.source_kind == 'direct'
-        assert service.submit('retry', row.url).result(3)
+        if operation == 'pause':
+            assert restored.dispatch_paused
+            assert service.submit('resume_all').result(3) == 1
+        else:
+            assert service.submit('retry', row.url).result(3)
         assert restored.wait_stopped(timeout=5)
         completed, = restored.snapshot_items()
         assert completed.state == '已下載' and not completed.error

@@ -49,9 +49,11 @@ class TaskService:
         self._failed_writes = {}
         self.stop_timeout = 10.0
         self.listings = ListingPool(lambda request, batch: self._put('listing_batch', request, batch),
-                                    lambda request, error: self._put('listing_error', request, error), listing_fetcher)
+                                    lambda request, error: self._put('listing_error', request, error), listing_fetcher,
+                                    wait_dispatch=self.manager.wait_dispatch)
         self.files = FileImporter(lambda request, batch: self._put('import_batch', request, batch),
-                                  lambda request, error: self._put('listing_error', request, error))
+                                  lambda request, error: self._put('listing_error', request, error),
+                                  wait_dispatch=self.manager.wait_dispatch)
         self._next_save = time.monotonic() + 5
         self.ready = self._put('load')
         self._thread = threading.Thread(target=self._run, name='task-commands', daemon=True)
@@ -67,7 +69,7 @@ class TaskService:
             raise RuntimeError('Task service is closing')
         if action not in {'enqueue', 'enqueue_video', 'add_video', 'enqueue_urls', 'queue_urls', 'import_files',
                           'local_subtitles', 'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
-                          'pause', 'resume', 'pause_all', 'add_batch', 'export',
+                          'pause', 'resume', 'pause_all', 'resume_all', 'add_batch', 'export',
                           'get_preferences', 'set_preferences', 'get_system_proxy',
                           'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
             raise ValueError(f'Unknown task command: {action}')
@@ -209,9 +211,9 @@ class TaskService:
         elif action == 'resume':
             return self.manager.resume(*args)
         elif action == 'pause_all':
-            self.listings.stop_all()
-            self.files.stop_all()
             return self.manager.pause_all()
+        elif action == 'resume_all':
+            return self.manager.resume_all()
         elif action == 'export':
             return export_items(self.manager.snapshot_items(), args[0])
         elif action in {'enqueue_urls', 'queue_urls'}:

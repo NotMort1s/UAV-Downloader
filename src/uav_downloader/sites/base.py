@@ -1469,8 +1469,16 @@ class M3U8Crawler:
                     pass
         completed = total - len(self._pending_set)
         print(f'共 {total} 片段，已完成 {completed}，剩餘 {len(self._pending_set)}...', flush=True)
-        if self._progress_callback:
-            self._progress_callback(completed, total, 0)
+        progress_callback = getattr(self, '_progress_callback', None)
+        if progress_callback:
+            # This precedes remote validation of prior segments. Consumers
+            # may retain explicitly labelled historical progress until a
+            # segment has actually been validated or received.
+            self._progress_initializing = True
+            try:
+                progress_callback(completed, total, 0)
+            finally:
+                self._progress_initializing = False
 
         max_rounds = max(1, int(getattr(
             self, '_segment_retry_rounds',

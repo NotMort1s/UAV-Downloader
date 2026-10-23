@@ -75,7 +75,12 @@ def test_requested_stop_is_not_displayed_as_complete_while_io_is_live(tmp_path, 
         assert snapshot.speed == snapshot.eta == ''
         assert filter_items((snapshot,), 'active') == [snapshot]
         assert filter_items((snapshot,), 'paused') == []
-        assert not manager.resume(item.url) and not task.stop.finished.is_set()
+        # A continue intent is now accepted during pausing, but it must not
+        # start until the owner exits; explicitly revoke it for this stop test.
+        assert manager.resume(item.url) is (operation == 'pause')
+        assert not task.stop.finished.is_set() and len(jobs) == 1
+        if operation == 'pause':
+            manager.pause(item.url)
         assert not manager.wait_stopped(timeout=0.03)
         release.set()
         assert manager.wait_stopped(timeout=3)

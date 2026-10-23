@@ -17,6 +17,7 @@ class ListingRequest:
     epoch: int
     stopped: threading.Event = field(default_factory=threading.Event)
     done: Future = field(default_factory=Future)
+    paused: bool = False
     stop: StopContext = field(default_factory=lambda: StopContext(managed=True), init=False, repr=False)
 
     def __post_init__(self):
@@ -26,9 +27,10 @@ class ListingRequest:
 
 
 class ListingPool:
-    def __init__(self, publish, fail, fetcher=fetch_listing_page, workers=2, max_pages=50):
+    def __init__(self, publish, fail, fetcher=fetch_listing_page, workers=2, max_pages=50, wait_dispatch=None):
         self.publish, self.fail, self.fetcher = publish, fail, fetcher
         self.max_pages = max_pages
+        self.wait_dispatch = wait_dispatch
         self._lock = threading.Lock()
         self._requests = set()
         self._queue = queue.Queue()
@@ -68,9 +70,23 @@ class ListingPool:
 
     def snapshot(self):
         with self._lock:
-            return dict(running=sum(not request.stopped.is_set() for request in self._requests),
+            return dict(running=sum(not request.stopped.is_set() and not request.paused for request in self._requests),
+                        paused=sum(request.paused and not request.stopped.is_set() for request in self._requests),
                         stopping=sum(request.stopped.is_set() and not request.done.done() for request in self._requests),
                         added=self._added)
+
+    def _boundary(self, request):
+        if request.stopped.is_set():
+            return False
+        if self.wait_dispatch is None:
+            return True
+        with self._lock:
+            request.paused = True
+        try:
+            return self.wait_dispatch(cancel_check=request.stopped.is_set)
+        finally:
+            with self._lock:
+                request.paused = False
 
     def _run(self):
         while True:
@@ -87,7 +103,7 @@ class ListingPool:
             try:
                 with execution_scope(request.stop):
                     for page in range(1, self.max_pages + 1):
-                        if request.stopped.is_set():
+                        if not self._boundary(request):
                             break
                         videos = self.fetcher(request.site, request.url, page)
                         if request.stopped.is_set() or not videos:
@@ -99,6 +115,8 @@ class ListingPool:
                                 seen.add(url)
                                 batch.append(dict(video))
                         if not batch or request.stopped.is_set():
+                            break
+                        if not self._boundary(request):
                             break
                         # At most one outstanding batch per worker keeps
                         # command/memory growth bounded during a fast fetch.

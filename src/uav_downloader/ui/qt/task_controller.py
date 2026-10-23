@@ -31,6 +31,7 @@ class TaskController(QObject):
     workflowChanged = Signal()
     batchCompleted = Signal(str)
     batchAdded = Signal('QVariantList')
+    controlChanged = Signal()
 
     def __init__(self, path, parent=None, service=None):
         super().__init__(parent)
@@ -55,7 +56,8 @@ class TaskController(QObject):
         self._batch_urls = set()
         self.console = None
         self.stderr_console = None
-        self._imports = dict(running=0, stopping=0, added=0)
+        self._imports = dict(running=0, stopping=0, paused=0, added=0)
+        self._control = dict(paused=False, paused_tasks=0, pausing_tasks=0, pending_resumes=0)
         self.timer = QTimer(self)
         self.timer.setInterval(100)
         self.timer.timeout.connect(self.poll)
@@ -79,6 +81,9 @@ class TaskController(QObject):
 
     @Property('QVariantMap', notify=importsChanged)
     def imports(self): return self._imports
+
+    @Property('QVariantMap', notify=controlChanged)
+    def control(self): return self._control
 
     @Property(int, notify=selectionChanged)
     def selectedCount(self): return len(self.model.selected)
@@ -206,6 +211,9 @@ class TaskController(QObject):
     def pauseAll(self): self._command('pause_all')
 
     @Slot()
+    def resumeAll(self): self._command('resume_all')
+
+    @Slot()
     def completionAlert(self):
         if os.name == 'nt':
             import winsound
@@ -257,10 +265,17 @@ class TaskController(QObject):
 
     @Slot()
     def poll(self):
+        snapshot = getattr(self.service.manager, 'control_snapshot', None)
+        if callable(snapshot):
+            control = snapshot()
+            if control != self._control:
+                self._control = control
+                self.controlChanged.emit()
         listings = getattr(self.service, 'listings', None)
         if listings is not None:
             imports = listings.snapshot()
             imports.setdefault('stopping', 0)
+            imports.setdefault('paused', 0)
             files = getattr(self.service, 'files', None)
             if files is not None:
                 file_imports = files.snapshot()

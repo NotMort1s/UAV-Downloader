@@ -229,7 +229,8 @@ ApplicationWindow {
         RowLayout {
             visible: tabs.currentIndex === root.tasksTabIndex
             enabled: controller.ready && !controller.closing
-            ActionButton { objectName: "pauseAllButton"; text: i18n.strings.pause_all; helpText: i18n.strings.pause_all; onClicked: controller.pauseAll() }
+            ActionButton { objectName: "pauseAllButton"; text: i18n.strings.pause_all; helpText: i18n.strings.pause_all_help; enabled: !controller.control.paused; onClicked: controller.pauseAll() }
+            ActionButton { objectName: "resumeAllButton"; text: i18n.strings.resume_all; helpText: i18n.strings.resume_all_help; enabled: controller.control.paused || controller.control.paused_tasks > 0 || controller.control.pausing_tasks > 0; onClicked: controller.resumeAll() }
             ActionButton { objectName: "cancelAllButton"; text: i18n.strings.qt_cancel_tasks; helpText: i18n.strings.qt_tip_cancel_all; onClicked: cancelDialog.open() }
             ActionButton { objectName: "downloadAllButton"; text: i18n.strings.qt_start_all; helpText: i18n.strings.qt_tip_start_all; onClicked: controller.downloadAll(root.downloadDestination, urls.text) }
             ActionButton { objectName: "clearAllButton"; text: i18n.strings.qt_clear_tasks; helpText: i18n.strings.qt_tip_clear_all; onClicked: clearDialog.open() }
@@ -256,8 +257,15 @@ ApplicationWindow {
         }
         Label { visible: !controller.ready || controller.closing; text: controller.closing ? i18n.strings.qt_stopping : i18n.strings.qt_loading; color: "#8490a5" }
         Label {
-            visible: tabs.currentIndex === root.tasksTabIndex && (controller.imports.running > 0 || controller.imports.stopping > 0 || controller.imports.added > 0)
-            text: controller.imports.running > 0 || controller.imports.stopping > 0 ? (controller.imports.running > 0 ? i18n.strings.crawling_url : "") + (controller.imports.stopping > 0 ? (controller.imports.running > 0 ? " · " : "") + i18n.strings.qt_import_stopping.replace("{n}", controller.imports.stopping) : "") : i18n.strings.crawl_added.replace("{n}", controller.imports.added)
+            objectName: "globalPauseNotice"
+            visible: root.workspaceMode !== "watcher" && (controller.control.paused || controller.control.pending_resumes > 0)
+            text: controller.control.paused ? i18n.strings.queue_globally_paused : i18n.strings.pause_resume_pending_help
+            color: root.dark ? "#e4b76f" : "#805400"
+            wrapMode: Text.Wrap; Layout.fillWidth: true
+        }
+        Label {
+            visible: tabs.currentIndex === root.tasksTabIndex && (controller.imports.running > 0 || controller.imports.stopping > 0 || controller.imports.paused > 0 || controller.imports.added > 0)
+            text: controller.imports.paused > 0 ? i18n.strings.imports_paused.replace("{n}", controller.imports.paused) : controller.imports.running > 0 || controller.imports.stopping > 0 ? (controller.imports.running > 0 ? i18n.strings.crawling_url : "") + (controller.imports.stopping > 0 ? (controller.imports.running > 0 ? " · " : "") + i18n.strings.qt_import_stopping.replace("{n}", controller.imports.stopping) : "") : i18n.strings.crawl_added.replace("{n}", controller.imports.added)
             color: "#8490a5"
         }
         Label { visible: tabs.currentIndex === root.tasksTabIndex && controller.summary.length > 0; text: controller.summary; wrapMode: Text.Wrap; Layout.fillWidth: true }
@@ -322,10 +330,10 @@ ApplicationWindow {
                         objectName: "taskStatusLabel"
                         Layout.fillWidth: false
                         Layout.minimumWidth: taskList.stateColumnWidth; Layout.preferredWidth: taskList.stateColumnWidth; Layout.maximumWidth: taskList.stateColumnWidth
-                        text: i18n.states[model.state] || model.state; textFormat: Text.PlainText; color: "#4da6ff"
+                        text: model.resume_requested && model.state === "暫停中" ? i18n.strings.pause_resume_pending : i18n.states[model.state] || model.state; textFormat: Text.PlainText; color: "#4da6ff"
                         wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                         HoverHandler { id: statusHover }
-                        ToolTip.visible: statusHover.hovered; ToolTip.delay: 500; ToolTip.text: i18n.stoppingStates.indexOf(model.state) >= 0 ? i18n.strings.qt_tip_stopping : text
+                        ToolTip.visible: statusHover.hovered; ToolTip.delay: 500; ToolTip.text: model.resume_requested ? i18n.strings.pause_resume_pending_help : i18n.stoppingStates.indexOf(model.state) >= 0 ? i18n.strings.qt_tip_stopping : text
                     }
                     TaskTransfer { row: model; columnWidth: taskList.transferColumnWidth }
                     RowLayout {

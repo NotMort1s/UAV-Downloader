@@ -1965,3 +1965,30 @@ for _language, _text in {
     'th': 'จะตรวจสอบข้อมูลที่บันทึกไว้ก่อนดำเนินการต่อ',
 }.items():
     STRINGS[_language]['direct_resume_needs_check'] = _text
+
+_PAUSE_KEYS = ('resume_all', 'pause_all_help', 'resume_all_help', 'queue_globally_paused',
+               'pause_resume_pending', 'pause_resume_pending_help', 'imports_paused')
+_PAUSE_TEXT = {
+    'en': ('Resume all', 'Pause downloads, subtitles and imports. New tasks wait for Resume all.',
+           'Resume paused tasks and imports. Failed, cancelled and completed records stay unchanged.',
+           'Downloads are globally paused. New tasks and individual resumes wait for Resume all; current work stops at safe boundaries.',
+           'Resume pending', 'Resume requested. Waiting for the current work to stop safely.', '{n} imports paused'),
+    'zh': ('全部繼續', '暫停下載、字幕與匯入；新任務等待「全部繼續」。',
+           '繼續暫停的任務與匯入；失敗、取消與完成記錄不會重新啟動。',
+           '全局下載已暫停。新增任務及單項繼續仍等待「全部繼續」；目前工作會在安全邊界停下。',
+           '等待繼續', '已收到繼續請求，等待目前工作安全停止後繼續。', '{n} 項匯入已暫停'),
+    'zh-Hans': ('全部继续', '暂停下载、字幕与导入；新任务等待“全部继续”。',
+                '继续暂停的任务与导入；失败、取消和完成记录不会重新启动。',
+                '全局下载已暂停。新增任务及单项继续仍等待“全部继续”；当前工作会在安全边界停下。',
+                '等待继续', '已收到继续请求，等待当前工作安全停止后继续。', '{n} 项导入已暂停'),
+    'ja': ('すべて再開', 'ダウンロード、字幕、読み込みを一時停止します。新しい処理は「すべて再開」を待ちます。',
+           '一時停止した処理と読み込みを再開します。失敗・取消・完了した項目は再実行しません。',
+           '全体を一時停止中です。新しい処理や個別の再開は「すべて再開」を待ちます。実行中の処理は安全な区切りで停止します。',
+           '再開待ち', '再開を受け付けました。現在の処理が安全に停止するまで待ちます。', '{n} 件の読み込みを一時停止中'),
+    'th': ('ดำเนินการต่อทั้งหมด', 'พักการดาวน์โหลด คำบรรยาย และการนำเข้า งานใหม่จะรอดำเนินการต่อทั้งหมด',
+           'ดำเนินงานและการนำเข้าที่พักไว้ต่อ โดยไม่เริ่มรายการที่ล้มเหลว ยกเลิก หรือเสร็จแล้วใหม่',
+           'พักการดาวน์โหลดทั้งหมดอยู่ งานใหม่และการดำเนินต่อรายรายการจะรอคำสั่งดำเนินการต่อทั้งหมด งานปัจจุบันจะหยุดเมื่อปลอดภัย',
+           'รอดำเนินการต่อ', 'รับคำขอดำเนินการต่อแล้ว รอให้งานปัจจุบันหยุดอย่างปลอดภัย', 'พักการนำเข้า {n} รายการ'),
+}
+for _language, _texts in _PAUSE_TEXT.items():
+    STRINGS[_language].update(zip(_PAUSE_KEYS, _texts))

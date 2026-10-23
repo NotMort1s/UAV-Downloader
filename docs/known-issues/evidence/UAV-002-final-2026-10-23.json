@@ -1,0 +1,340 @@
+{
+  "schema": 1,
+  "issue": "UAV-002",
+  "status": "DONE",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T09:28:04.714009+00:00",
+  "branch": "codex/fix-uav-002",
+  "baseline": "45861f0",
+  "previous_stage_commit": "6330c2b",
+  "related": {
+    "tests": 535,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 46.007,
+    "xml": "build/uav002-final-related-20261023-43.xml",
+    "sha256": "720a4c7620e0d331abf526ba0c7322ce485c3fda9367db7d6f254bbe25fadd51"
+  },
+  "related_command": ".venv/Scripts/python.exe -m pytest tests/test_pause_dispatch.py tests/test_pause_producers.py tests/test_pause_stages.py tests/test_qt_pause_controls.py tests/test_task_service.py tests/test_listing_pool.py tests/test_listing_cancellation.py tests/test_persistence.py tests/test_locales.py tests/test_local_subtitles.py tests/test_stop_lifecycle.py tests/test_stop_presentation.py tests/test_stop_acknowledgement.py tests/test_stop_cleanup_ownership.py tests/test_task_outcome.py tests/test_direct_resume.py tests/test_direct_manifest.py tests/test_segment_integrity.py tests/test_qt_task_controller.py tests/test_qt_task_model.py tests/test_qt_task_row_layout.py tests/test_qt_stop_presentation.py tests/test_qt_v330_integration.py tests/test_download_workflow.py tests/test_console_stop_lifecycle.py tests/test_watcher_stop_lifecycle.py tests/test_http_stop_lifecycle.py tests/test_subtitle_stop_lifecycle.py tests/test_subtitle_publication_stop.py tests/test_subtitle_model_activation_stop.py tests/test_queue_writer.py tests/test_worker_limit.py -q --tb=short --timeout=25 --basetemp=build/uav002-final-related-20261023-43 --junitxml=build/uav002-final-related-20261023-43.xml",
+  "compatibility_tk": {
+    "tests": 2,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 1.653,
+    "xml": "build/uav002-tk-loop-20261023-41.xml",
+    "sha256": "3b6b68b48828d433fd94aca14d41094a9a49862d350e0ed7a77f517e6dfe75e4"
+  },
+  "compatibility_command": ".venv/Scripts/python.exe -m pytest tests/test_tk_stop_event_loop.py -q --tb=short --timeout=20 --basetemp=build/uav002-tk-loop-20261023-41 --junitxml=build/uav002-tk-loop-20261023-41.xml",
+  "native": [
+    {
+      "path": "build/uav002-native-zh-Hans-20261023-39.json",
+      "sha256": "2d0bf03e428440b44a491730661da66d060f7bc7ae963572eb8229036bd56008",
+      "language": "zh-Hans",
+      "platform": "windows",
+      "fonts": 143,
+      "dpr": 2.0,
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 9
+        }
+      ],
+      "stages": [
+        "準備中",
+        "下載中",
+        "字幕準備中",
+        "字幕模型準備中",
+        "字幕辨識中",
+        "字幕翻譯中"
+      ],
+      "captures": [
+        "uav002-native-zh-Hans-20261023-39-0-paused.png",
+        "uav002-native-zh-Hans-20261023-39-0-deferred.png",
+        "uav002-native-zh-Hans-20261023-39-1-paused.png",
+        "uav002-native-zh-Hans-20261023-39-1-deferred.png",
+        "uav002-native-zh-Hans-20261023-39-2-paused.png",
+        "uav002-native-zh-Hans-20261023-39-2-deferred.png",
+        "uav002-native-zh-Hans-20261023-39-3-paused.png",
+        "uav002-native-zh-Hans-20261023-39-3-deferred.png"
+      ]
+    },
+    {
+      "path": "build/uav002-native-en-20261023-39.json",
+      "sha256": "c1729f4d9981264f54116dd7309eb35ec49a5bc056117a3eaf1354f79ce03cc7",
+      "language": "en",
+      "platform": "windows",
+      "fonts": 143,
+      "dpr": 2.0,
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 9
+        }
+      ],
+      "stages": [
+        "準備中",
+        "下載中",
+        "字幕準備中",
+        "字幕模型準備中",
+        "字幕辨識中",
+        "字幕翻譯中"
+      ],
+      "captures": [
+        "uav002-native-en-20261023-39-0-paused.png",
+        "uav002-native-en-20261023-39-0-deferred.png",
+        "uav002-native-en-20261023-39-1-paused.png",
+        "uav002-native-en-20261023-39-1-deferred.png",
+        "uav002-native-en-20261023-39-2-paused.png",
+        "uav002-native-en-20261023-39-2-deferred.png",
+        "uav002-native-en-20261023-39-3-paused.png",
+        "uav002-native-en-20261023-39-3-deferred.png"
+      ]
+    },
+    {
+      "path": "build/uav002-native-zh-20261023-39.json",
+      "sha256": "5c5165308eb0fcf92f7db0aa354a7f6db32dfe92a08c2e25c1945867f425789b",
+      "language": "zh",
+      "platform": "windows",
+      "fonts": 143,
+      "dpr": 2.0,
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 9
+        }
+      ],
+      "stages": [
+        "準備中",
+        "下載中",
+        "字幕準備中",
+        "字幕模型準備中",
+        "字幕辨識中",
+        "字幕翻譯中"
+      ],
+      "captures": [
+        "uav002-native-zh-20261023-39-0-paused.png",
+        "uav002-native-zh-20261023-39-0-deferred.png",
+        "uav002-native-zh-20261023-39-1-paused.png",
+        "uav002-native-zh-20261023-39-1-deferred.png",
+        "uav002-native-zh-20261023-39-2-paused.png",
+        "uav002-native-zh-20261023-39-2-deferred.png",
+        "uav002-native-zh-20261023-39-3-paused.png",
+        "uav002-native-zh-20261023-39-3-deferred.png"
+      ]
+    },
+    {
+      "path": "build/uav002-native-ja-20261023-39.json",
+      "sha256": "0c5b470200ff829f64fba5fd9dd5d060566de09990b1c95c8e41a76444226209",
+      "language": "ja",
+      "platform": "windows",
+      "fonts": 143,
+      "dpr": 2.0,
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 9
+        }
+      ],
+      "stages": [
+        "準備中",
+        "下載中",
+        "字幕準備中",
+        "字幕模型準備中",
+        "字幕辨識中",
+        "字幕翻譯中"
+      ],
+      "captures": [
+        "uav002-native-ja-20261023-39-0-paused.png",
+        "uav002-native-ja-20261023-39-0-deferred.png",
+        "uav002-native-ja-20261023-39-1-paused.png",
+        "uav002-native-ja-20261023-39-1-deferred.png",
+        "uav002-native-ja-20261023-39-2-paused.png",
+        "uav002-native-ja-20261023-39-2-deferred.png",
+        "uav002-native-ja-20261023-39-3-paused.png",
+        "uav002-native-ja-20261023-39-3-deferred.png"
+      ]
+    },
+    {
+      "path": "build/uav002-native-th-20261023-39.json",
+      "sha256": "419ae1872a9d02cd8e365a8b964e217ac603c0e8cfe517c4046fa374841113a9",
+      "language": "th",
+      "platform": "windows",
+      "fonts": 143,
+      "dpr": 2.0,
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 9
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 9
+        }
+      ],
+      "stages": [
+        "準備中",
+        "下載中",
+        "字幕準備中",
+        "字幕模型準備中",
+        "字幕辨識中",
+        "字幕翻譯中"
+      ],
+      "captures": [
+        "uav002-native-th-20261023-39-0-paused.png",
+        "uav002-native-th-20261023-39-0-deferred.png",
+        "uav002-native-th-20261023-39-1-paused.png",
+        "uav002-native-th-20261023-39-1-deferred.png",
+        "uav002-native-th-20261023-39-2-paused.png",
+        "uav002-native-th-20261023-39-2-deferred.png",
+        "uav002-native-th-20261023-39-3-paused.png",
+        "uav002-native-th-20261023-39-3-deferred.png"
+      ]
+    }
+  ],
+  "layouts": [
+    {
+      "path": "build/uav002-layout-zh-Hans-20261023-30.json",
+      "sha256": "bcb3970f886e2804b51884d4a2e247176d965dcf858c99c2cb57366460ea31ee",
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+        "retry button pointer click dispatches the correct task once"
+      ]
+    },
+    {
+      "path": "build/uav002-layout-th-20261023-30.json",
+      "sha256": "1217908d0eb18235f2e56e8bd216c7b9ddd81fbc9f97a7afa8fdfe02f655bb86",
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+        "retry button pointer click dispatches the correct task once"
+      ]
+    }
+  ],
+  "source_hash_normalization": "CRLF normalized to LF",
+  "source_sha256": {
+    "src/uav_downloader/apps/browse.py": "761c7693c8732d74447b61355e2c3565d879e48d9bd61ad0223ed27aaf9b2350",
+    "src/uav_downloader/core/listing_pool.py": "5f877c967ff430b772ceb4eabed2987f617606353f6eff5688feb3eb12c1a33e",
+    "src/uav_downloader/core/task_queue.py": "18c7dde8c099c98690a79989fed9bdc2c3a4d0cc7ee1f015497e843e0e71b1e2",
+    "src/uav_downloader/core/task_service.py": "02e6e00af93a582581026fbb70f00db9ed63e333954db33c272a7b53e8a9c26e",
+    "src/uav_downloader/core/url_import.py": "bf7683fdffb7be8e273152e7b75e03e690ebc5067c96de09ab2dbe96f3036c23",
+    "src/uav_downloader/i18n/locales.py": "2272e3122fa61881a93f49faafd63bd59bc03606ccfedf27ee44997c74c52a25",
+    "src/uav_downloader/sites/base.py": "b6ec4c4ea95012f4dfd4d03dc87d51b20a87a855e6fcf270512d9fb6ef3fb0cb",
+    "src/uav_downloader/ui/qt/Tasks.qml": "9f3586c6124fa1497c43a842efdc0fb5dcb506714171f912c050f49f24ed1e5c",
+    "src/uav_downloader/ui/qt/task_controller.py": "78375ada1104b643b1be353455aa7935a60ac8f2d01f4a8ca69d3583d830ef17",
+    "src/uav_downloader/ui/qt/task_model.py": "2391510aa938cd1e2cb3bb718452874fe683acd4215b316a338e941a964d3ee0",
+    "tests/test_direct_resume.py": "ab2f42b3ac61580ad00dde9b3f908ed0007b9e81455397f2d49dc5593443f636",
+    "tests/test_pause_dispatch.py": "b2caaab007bc485164a91b6d1c3499126fb40ac04036e87aca9adad48c7e97a0",
+    "tests/test_pause_producers.py": "f2971e565f7a79c4d88f14f6b0a2d560569334e733fa81c2bbc9fbabb7e2c3cb",
+    "tests/test_pause_stages.py": "19afaaa4bb6c2c38aba752c6547e8d67ea621afff4621de01963ccac1deeba10",
+    "tests/test_persistence.py": "7f87f038c2390d7c59fd3ae82b98fdaf4badee9120fdc85c6c45cd18647f2c8e",
+    "tests/test_qt_pause_controls.py": "3b22191f7e8c2afeba03f95d9659ed9153b207e3f20ebb85eece9f7d4b2aa7cc",
+    "tests/test_segment_integrity.py": "fe17db5186aa123c46375e53cca0d727ff64f4039572d1ca298f1519e9e69425",
+    "tests/test_stop_presentation.py": "fb828b6cdb582ac69ec439e772cc0551413665ae358f5509f21bc6219ee2b929",
+    "tools/manual/check_pause_controls.py": "08386836fc962eddb234cc6dd34ec368b068e2685a1b2d5f692eae49f3d740eb"
+  },
+  "regression_history": {
+    "admission": "Confirmed one failure in status-assessment-20261023-01; passing final suite includes corrected add-only behavior.",
+    "order": "uav002-resume-order-red-20261023-36: one failure; corrected queue-tail ordering passes final suite.",
+    "combined_attempt": "uav002-final-related-20261023-38: two optional-callback fixture failures and one transient Tk initialization skip. Optional callback supported; final related run has zero failures/skips; separate native Tk run passes both cases."
+  },
+  "boundaries": [
+    "Native QML uses Windows software rendering, DPR 2, 143 font families; no claim about UAV-001 physical tearing.",
+    "Native stage fixtures test real delegate action routing; threaded stage matrix and controlled HLS/direct fixtures separately test resource retirement and media recovery.",
+    "Local subtitles remain session-only per UAV-010 contract; producer iterators are session-only, accepted URL records persist.",
+    "No real websites, cloud calls, model downloads, rebuilt EXE, push or release.",
+    "UAV-017/018/019/020/021 are outside this repair."
+  ]
+}

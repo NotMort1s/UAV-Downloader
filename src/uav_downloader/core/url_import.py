@@ -50,11 +50,13 @@ class FileRequest:
     epoch: int
     stopped: threading.Event = field(default_factory=threading.Event)
     done: Future = field(default_factory=Future)
+    paused: bool = False
 
 
 class FileImporter:
-    def __init__(self, publish, fail, reader=file_urls):
+    def __init__(self, publish, fail, reader=file_urls, wait_dispatch=None):
         self.publish, self.fail, self.reader = publish, fail, reader
+        self.wait_dispatch = wait_dispatch
         self._lock = threading.Lock()
         self._queue = queue.Queue()
         self._requests = set()
@@ -87,10 +89,13 @@ class FileImporter:
 
     def snapshot(self):
         with self._lock:
-            return dict(running=sum(not r.stopped.is_set() for r in self._requests),
+            return dict(running=sum(not r.stopped.is_set() and not r.paused for r in self._requests),
+                        paused=sum(r.paused and not r.stopped.is_set() for r in self._requests),
                         stopping=sum(r.stopped.is_set() and not r.done.done() for r in self._requests), added=self._added)
 
     def _publish(self, request, batch):
+        if not self._boundary(request):
+            return 0
         with self._lock:
             if request.stopped.is_set():
                 return 0
@@ -101,6 +106,19 @@ class FileImporter:
                 self._added += count
         return count
 
+    def _boundary(self, request):
+        if request.stopped.is_set():
+            return False
+        if self.wait_dispatch is None:
+            return True
+        with self._lock:
+            request.paused = True
+        try:
+            return self.wait_dispatch(cancel_check=request.stopped.is_set)
+        finally:
+            with self._lock:
+                request.paused = False
+
     def _run(self):
         while True:
             request = self._queue.get()
@@ -108,15 +126,28 @@ class FileImporter:
                 return
             added, batch = 0, []
             try:
-                for url in self.reader(request.paths, request.stopped):
-                    if request.stopped.is_set():
-                        break
-                    batch.append(url)
-                    if len(batch) == 100:
+                if not self._boundary(request):
+                    request.done.set_result(0)
+                    continue
+                iterator = iter(self.reader(request.paths, request.stopped))
+                try:
+                    while self._boundary(request):
+                        try:
+                            url = next(iterator)
+                        except StopIteration:
+                            break
+                        if request.stopped.is_set():
+                            break
+                        batch.append(url)
+                        if len(batch) == 100:
+                            added += self._publish(request, batch)
+                            batch = []
+                    if batch and not request.stopped.is_set():
                         added += self._publish(request, batch)
-                        batch = []
-                if batch and not request.stopped.is_set():
-                    added += self._publish(request, batch)
+                finally:
+                    close = getattr(iterator, 'close', None)
+                    if callable(close):
+                        close()
                 request.done.set_result(added)
             except Exception as error:
                 if not request.stopped.is_set():

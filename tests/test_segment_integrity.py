@@ -201,6 +201,31 @@ def test_output_metadata_failure_keeps_valid_segments_for_recovery(hls, monkeypa
     assert all(headers.get('If-None-Match') == '"asset-v1"' for _, headers in state.calls)
 
 
+def test_explicit_pause_reuses_verified_hls_segments_and_reports_recovered_progress(hls):
+    create, state = hls
+    state.count = 3
+    first = create()
+    def pause(done, total, speed):
+        if done >= 1:
+            first.request_stop(base.StopReason.PAUSE, cleanup=False)
+    first._progress_callback = pause
+    assert first.start_download() is False
+    assert first._stop().reason == base.StopReason.PAUSE
+    saved = [index for index in range(state.count) if first._storage.segment_record(index)]
+    assert len(saved) >= 1
+    assert Path(first._seg_savename(saved[0])).read_bytes() == state.content
+    state.calls.clear()
+    resumed = create()
+    progress = []
+    resumed._progress_callback = lambda done, total, speed: progress.append((done, total))
+    assert resumed.start_download() is True
+    assert progress[-1] == (3, 3)
+    assert (len(saved), 3) in progress
+    first_requests = [headers for url, headers in state.calls if f'/{saved[0]}.ts' in url]
+    assert len(first_requests) == 1 and first_requests[0].get('If-None-Match') == '"asset-v1"'
+    assert Path(resumed._get_video_savename()).read_bytes() == state.content * 3
+
+
 def test_old_cache_with_matching_digest_but_bad_packet_framing_is_refetched(hls):
     create, state = hls
     state.count = 1

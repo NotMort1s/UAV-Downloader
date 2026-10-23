@@ -1348,6 +1348,10 @@ class ModernApp(ctk.CTk):
                       border_color=BORDER_HOVER,
                       hover_color=BG_CARD_HOVER, text_color=WARNING,
                       command=self._dlmgr.pause_all).pack(side='left')
+        ctk.CTkButton(destructive, text=T('resume_all'), width=88, height=38,
+                      corner_radius=CONTROL_RADIUS, fg_color='transparent', border_width=1,
+                      border_color=BORDER_HOVER, hover_color=BG_CARD_HOVER, text_color=ACCENT,
+                      command=self._dlmgr.resume_all).pack(side='left', padx=(8, 0))
         ctk.CTkButton(destructive, text=T('cancel_all'), width=88, height=38,
                       corner_radius=CONTROL_RADIUS,
                       fg_color='transparent', border_width=1, border_color=BORDER_HOVER,
@@ -3407,7 +3411,11 @@ class ModernApp(ctk.CTk):
                     self._status_lbl.configure(text=text)
             self._ui(publish, gen=gen)
 
-        while not _cancelled():
+        def boundary():
+            wait = getattr(self._dlmgr, 'wait_dispatch', None)
+            return not _cancelled() and (not callable(wait) or wait(cancel_check=_cancelled))
+
+        while boundary():
             try:
                 if is_jable:
                     if page == 1:
@@ -3451,7 +3459,7 @@ class ModernApp(ctk.CTk):
 
             new_count = 0
             for v in videos:
-                if _cancelled():
+                if not boundary():
                     break
                 video_url = v.get('url', '')
                 if video_url and video_url not in seen and M3U8Sites.VaildateUrl(video_url):
@@ -3519,8 +3527,8 @@ class ModernApp(ctk.CTk):
                 continue
             # Skip items that are already active or completed; queued ('等待中')
             # items still need enqueue() to (re)start them.
-            if item.state in (
-                    '已下載', '未偵測到日語語音', '下載中', '準備中'):
+            if item.state in ACTIVE_STATES or item.state in (
+                    '已下載', '未偵測到日語語音', '已暫停'):
                 continue
             if self._dlmgr.enqueue(
                     item.url, item.dest or dest, not_before=due):
@@ -4084,6 +4092,10 @@ class ModernApp(ctk.CTk):
             a = self._dlmgr.active_count
             p = self._dlmgr.pending_count
             parts = []
+            if self._dlmgr.dispatch_paused:
+                parts.append(T('queue_globally_paused'))
+            elif self._dlmgr.control_snapshot()['pending_resumes']:
+                parts.append(T('pause_resume_pending_help'))
             if a:
                 parts.append(f'{state_label("下載中")} {a}/{self._dlmgr.max_concurrent}')
             if p:

@@ -309,6 +309,8 @@ class DownloadManager:
         # the lock — a plain Lock would deadlock the caller (often the main
         # GUI thread, freezing the app).
         self._lock = threading.RLock()
+        self._dispatch_open = threading.Event()
+        self._dispatch_open.set()
         self._max_concurrent = max(
             1, min(int(max_concurrent), MAX_CONCURRENT))
         self._prep_sem = threading.Semaphore(1)
@@ -525,7 +527,8 @@ class DownloadManager:
             self._pending.append(task)
             self._set_state(url, '已排程', progress=0, error='')
             self._arm_schedule_locked()
-        elif not self._url_retiring_locked(url) and len(self._active) < self._max_concurrent:
+        elif (self._dispatch_open.is_set() and not self._url_retiring_locked(url)
+              and len(self._active) < self._max_concurrent):
             self._active[url] = task
             return task
         else:
@@ -812,6 +815,8 @@ class DownloadManager:
     def _try_next(self):
         task = None
         with self._lock:
+            if not self._dispatch_open.is_set():
+                return
             candidates = len(self._pending)
             while (candidates > 0 and self._pending and
                    len(self._active) < self._max_concurrent):
@@ -860,6 +865,8 @@ class DownloadManager:
     def _try_next_subtitle(self):
         task = None
         with self._lock:
+            if not self._dispatch_open.is_set():
+                return
             if self._subtitle_active:
                 return
             while self._subtitle_pending:
@@ -1675,7 +1682,7 @@ class DownloadManager:
             task.not_before for task in self._pending
             if task.not_before > time.time() and not task.cancelled.is_set()
         ]
-        deadline = min(deadlines) if deadlines else 0.0
+        deadline = min(deadlines) if deadlines and self._dispatch_open.is_set() else 0.0
         if self._schedule_timer is not None:
             if deadline and abs(deadline - self._schedule_deadline) < 0.5:
                 return
@@ -1699,23 +1706,48 @@ class DownloadManager:
 
     def pause_all(self) -> int:
         with self._lock:
+            self._dispatch_open.clear()
+            self._arm_schedule_locked()
             urls = [
                 item.url for item in self._items.values()
                 if item.state in ACTIVE_STATES or item.state in QUEUED_STATES
             ]
         return sum(1 for url in urls if self.pause(url))
 
+    @property
+    def dispatch_paused(self):
+        return not self._dispatch_open.is_set()
+
+    def wait_dispatch(self, cancel_check=None):
+        """Cooperative producer boundary; never wait while owning the manager lock."""
+        while True:
+            if cancel_check is not None and cancel_check():
+                return False
+            if self._dispatch_open.wait(.05):
+                return cancel_check is None or not cancel_check()
+
+    def resume_all(self) -> int:
+        with self._lock:
+            self._dispatch_open.set()
+            urls = [item.url for item in self._items.values() if item.state == '已暫停']
+        resumed = sum(bool(self.resume(url)) for url in urls)
+        for _ in range(self._max_concurrent):
+            self._try_next()
+        self._try_next_subtitle()
+        return resumed
+
     def resume(self, url: str, dest: str = '') -> bool:
         with self._lock:
             item = self._items.get(url)
-            if item is None or item.state not in {'已暫停', '已取消'}:
+            if item is None or item.state != '已暫停':
                 return False
             item.not_before = 0.0
             local = item.local
             item_dest = item.dest
+            subtitle_mode = item.subtitle_mode
         if local:
             return self.enqueue_local_subtitles(
-                url, normalize_subtitle_mode(self._subtitle_mode_getter()))
+                url, subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter()))
         return bool(self.enqueue(url, dest or item_dest))
 
     def pause(self, url: str) -> bool:
@@ -1723,7 +1755,8 @@ class DownloadManager:
         contexts = []
         with self._lock:
             item = self._items.get(url)
-            if item is None or item.state in STOPPING_STATES:
+            if (item is None or item.state in STOPPING_STATES
+                    or item.state not in ACTIVE_STATES | QUEUED_STATES):
                 return False
             pending = [task for task in self._pending if task.url == url]
             if pending:

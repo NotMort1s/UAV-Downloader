@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "issue": "UAV-002",
+  "status": "IN_PROGRESS",
+  "branch": "codex/fix-uav-002",
+  "baseline": "45861f0",
+  "date": "2026-10-23",
+  "baseline_tests": {
+    "tests": "10",
+    "failures": "8",
+    "errors": "0",
+    "skipped": "0",
+    "time": "1.133"
+  },
+  "tests": {
+    "tests": "136",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "3.025"
+  },
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_pause_dispatch.py tests/test_persistence.py tests/test_stop_lifecycle.py tests/test_stop_acknowledgement.py tests/test_task_service.py tests/test_subtitle_integration.py tests/test_task_outcome.py -q --tb=short --timeout=25 --basetemp=build/uav002-dispatch-20261023-03 --junitxml=build/uav002-dispatch-20261023-03.xml",
+  "xml": "build/uav002-dispatch-20261023-03.xml",
+  "source_hash_normalization": "CRLF normalized to LF",
+  "source_sha256": {
+    "src/uav_downloader/core/task_queue.py": "0a00974e2df5cd89e528737c660274e2943cc5297d48a7bdb84828470304c807",
+    "tests/test_pause_dispatch.py": "8dff838f07ee766d6f16aa5c14fec7ba0ab9a8bba0b51299fb968aa8279dd61a"
+  },
+  "completed": [
+    "Global gate blocks later video/listing-result/local-subtitle dispatch",
+    "Gate holds timers and single-item resume until resume_all",
+    "Terminal/failed/cancelled records are not paused or resumed",
+    "Original local subtitle mode is preserved",
+    "Producer wait API is cancellable and does not hold manager lock"
+  ],
+  "remaining": [
+    "Persist global gate including empty queue",
+    "Wire safe producer boundaries and service commands",
+    "Deferred resume intent while old workers are still pausing",
+    "Resume-all UI/global indication and compatibility Browser",
+    "Full original per-phase and native UI acceptance"
+  ],
+  "limits": [
+    "Manager API stage only, not merged into main",
+    "UAV-002 remains IN_PROGRESS; no release or executable build"
+  ]
+}

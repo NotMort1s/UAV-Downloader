@@ -40,7 +40,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | 编号 | 问题及执行文档 | 优先级 | 状态 | 完成前置依赖 |
 | --- | --- | --- | --- | --- |
 | UAV-001 | [缩放与拖动时画面异常](UAV-001-window-rendering.md) | 优先处理，视觉影响待实机定级 | IN_PROGRESS | 011（正式迁移的功能保留验收） |
-| UAV-002 | [下载任务暂停与继续](UAV-002-pause-resume.md) | P2，已确认需求 | IN_PROGRESS | 005/006/007/008 已完成；009、010 |
+| UAV-002 | [下载任务暂停与继续](UAV-002-pause-resume.md) | P2，已确认需求 | IN_PROGRESS | 004～010 已完成；剩余全局控制、界面与逐阶段验收 |
 | UAV-003 | [清除已完成任务](UAV-003-clear-completed.md) | P2，已确认需求 | OPEN | 006、010 |
 | UAV-017 | [最终输出有效性与完成判定](UAV-017-output-validation.md) | P1 | OPEN | 004、007、008、010 |
 | UAV-018 | [多实例队列与共享配置所有权](UAV-018-state-ownership.md) | P1（多开） | OPEN | 无；与 010 协同 |

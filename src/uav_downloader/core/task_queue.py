@@ -2,6 +2,7 @@
 Legacy Browser imports re-export these types; new frontends use this module.
 """
 import csv
+import math
 import inspect
 import re
 import os
@@ -18,6 +19,14 @@ from uav_downloader.core import config
 from uav_downloader.core.storage import StorageWriteError
 from uav_downloader import sites as M3U8Sites
 from uav_downloader.core.queue_store import write_csv_snapshot
+from uav_downloader.core.task_outcome import (
+    TaskOutcome, is_completed_successfully, legacy_outcome, restore_outcome,
+    effective_outcome, persistent_problem, transition as outcome_transition,
+)
+from uav_downloader.core.download_storage import (
+    PublishedOutput, ResourceChangedError, published_receipt, task_identity,
+    verified_published_output,
+)
 from uav_downloader.core.video_identity import normalize_source_subtitle_evidence, trusted_chinese_subtitle_evidence
 from uav_downloader.sites.base import MirrorsBlockedError
 from uav_downloader.i18n.locales import T
@@ -61,6 +70,8 @@ class DownloadSnapshot:
     not_before: float = 0
     created_at: float = 0
     updated_at: float = 0
+    outcome: TaskOutcome | None = None
+    subtitle_mode: str = ''
 
 _STATE_PRIORITY = {
     '取消中': 0,
@@ -102,9 +113,11 @@ def _visible_window(items, cap):
     return [item for _, item in ordered[:cap]]
 
 def _select_persist(items, cap):
-    terminal = {'已下載', '未偵測到日語語音', '已取消', '網址錯誤'}
-    resumable = [i for i in items if i.state not in terminal]
-    terminal_items = [i for i in items if i.state in terminal]
+    def terminal(item):
+        return is_completed_successfully(item) or (
+            item.state in {'已取消', '網址錯誤'} and not item.error)
+    resumable = [i for i in items if not terminal(i)]
+    terminal_items = [i for i in items if terminal(i)]
     budget = max(0, cap - len(resumable))
     kept_terminal = terminal_items[-budget:] if budget > 0 else []
     keep_ids = {id(i) for i in resumable} | {id(i) for i in kept_terminal}
@@ -119,7 +132,7 @@ def _download_row_action(item):
     if item.state == '已暫停':
         return 'resume'
     if (item.state in {'未完成', '封鎖/解析失敗', '已取消'} or
-            (item.state == '已下載' and bool(item.error))):
+            (item.state in DONE_STATES and bool(item.error))):
         return 'retry'
     return ''
 
@@ -133,6 +146,13 @@ class _LocalSubtitleJob:
         self._cancel_job = False
     def _get_video_savename(self) -> str:
         return self._path
+
+
+class _PublishedSubtitleJob(_LocalSubtitleJob):
+    """A URL download whose original publication proof is checked by its worker."""
+    def __init__(self, destination, identity, receipt):
+        super().__init__(os.path.join(destination, receipt.filename))
+        self.destination, self.identity, self.receipt = destination, identity, receipt
 # ── Download Manager ────────────────────────────────────────────────
 class DownloadItem:
     __slots__ = (
@@ -143,7 +163,7 @@ class DownloadItem:
         'size_recorded', 'job_id', 'site', 'resolution',
         'filename_template', 'thumbnail', 'eta', 'error_code',
         'retry_count', 'next_retry_at', 'not_before', 'created_at',
-        'updated_at', '_stop_result',
+        'updated_at', '_stop_result', 'outcome', 'subtitle_mode', 'output_reference',
     )
     def __init__(
             self, url: str, name: str = '', state: str = '', dest: str = '',
@@ -158,6 +178,9 @@ class DownloadItem:
         self.progress = 0
         self.speed = ''
         self.error = ''
+        self.outcome = legacy_outcome(state)
+        self.subtitle_mode = ''  # Unknown in pre-schema queues, not a request to disable subtitles.
+        self.output_reference = None
         self.dest = dest or ''
         self.auto_requeues = 0
         candidate_job_id = str(job_id or '').strip()
@@ -206,18 +229,20 @@ class _DownloadTask:
         'slow_requeue_checked', 'prev_total', 'transfer_complete', 'transferred_bytes',
         'window_bytes', 'window_started', 'last_done', 'monitor_stop',
         'monitor_thread', 'monitor_unit', 'resolution', 'filename_template',
-        'retry_count', 'not_before', 'pause_requested', 'job_id', 'stop',
+        'retry_count', 'not_before', 'pause_requested', 'job_id', 'stop', 'output_reference',
     )
     def __init__(
             self, url: str, dest: str, epoch: int,
             source_subtitle_evidence=(), resolution: str = '',
             filename_template: str = '', retry_count: int = 0,
-            not_before: float = 0, job_id: str = ''):
+            not_before: float = 0, job_id: str = '', subtitle_mode=None,
+            output_reference=None):
         self.url = url
         self.dest = dest
         self.epoch = epoch
         self.job = None
-        self.subtitle_mode = 'none'
+        self.subtitle_mode = subtitle_mode
+        self.output_reference = output_reference
         self.source_subtitle_evidence = (
             normalize_source_subtitle_evidence(
                 source_subtitle_evidence))
@@ -345,7 +370,8 @@ class DownloadManager:
                 item.segments_done, item.segments_total, item.size_recorded,
                 item.job_id, item.site, item.resolution, item.filename_template,
                 item.thumbnail, item.eta, item.error_code, item.retry_count,
-                item.next_retry_at, item.not_before, item.created_at, item.updated_at)
+                item.next_retry_at, item.not_before, item.created_at, item.updated_at,
+                effective_outcome(item), item.subtitle_mode)
                 for item in self._items.values())
     def remove_item(self, url: str):
         with self._lock:
@@ -455,7 +481,17 @@ class DownloadManager:
             self._items[url] = DownloadItem(url, dest=dest)
             item = self._items[url]
         item.auto_requeues = 0  # a fresh enqueue starts a new session
-        item.reset_sizes()
+        outcome = effective_outcome(item)
+        resume_subtitle = outcome.video == 'succeeded' and outcome.phase == 'subtitle'
+        if not resume_subtitle:
+            item.reset_sizes()
+            item.output_reference = None
+        mode = item.subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter())
+        if resume_subtitle and mode == 'none':
+            raise ValueError(T('subtitle_local_need_mode'))
+        item.subtitle_mode = mode
+        if not resume_subtitle or item.output_reference is None:
+            item.outcome = TaskOutcome('pending', 'pending' if mode != 'none' else 'not_requested')
         item.retry_count = 0
         due = (
             item.not_before if not_before is None
@@ -465,11 +501,13 @@ class DownloadManager:
         item.not_before = due
         item.next_retry_at = 0.0
         task = _DownloadTask(
-            url, dest, self._cancel_epoch,
+            url, item.dest, self._cancel_epoch,
             item.source_subtitle_evidence,
             resolution=item.resolution,
             filename_template=item.filename_template,
-            not_before=due, job_id=item.job_id)
+            not_before=due, job_id=item.job_id, subtitle_mode=mode,
+            output_reference=item.output_reference if resume_subtitle else None)
+        self._set_state(url, '等待中', progress=0, error='')
         if due:
             self._pending.append(task)
             self._set_state(url, '已排程', progress=0, error='')
@@ -585,7 +623,13 @@ class DownloadManager:
                     url, dest, self._cancel_epoch if epoch is None else epoch,
                     (
                         item.source_subtitle_evidence
-                        if item is not None else ()), job_id=item.job_id if item is not None else '')
+                        if item is not None else ()), job_id=item.job_id if item is not None else '',
+                    resolution=item.resolution if item else '',
+                    filename_template=item.filename_template if item else '')
+                task.subtitle_mode = (item.subtitle_mode if item else '') or normalize_subtitle_mode(self._subtitle_mode_getter())
+                if item is not None:
+                    item.subtitle_mode = task.subtitle_mode
+                    item.outcome = TaskOutcome('pending', 'pending' if task.subtitle_mode != 'none' else 'not_requested')
                 self._active[url] = task
         self._run_download(task)
     def _run_download(self, task: _DownloadTask):
@@ -616,8 +660,29 @@ class DownloadManager:
 
     def _run_download_body(self, task: _DownloadTask):
         url = task.url
-        self._set_context_state(task, '準備中')
         try:
+            if task.subtitle_mode is None:
+                task.subtitle_mode = normalize_subtitle_mode(self._subtitle_mode_getter())
+            with self._lock:
+                if self._context_cancelled_locked(task):
+                    self._complete_download(task, '已取消')
+                    return
+                item = self._items.get(url)
+                if item is not None and not item.subtitle_mode:
+                    item.subtitle_mode = task.subtitle_mode
+                    if item.outcome.phase == 'video':
+                        item.outcome = TaskOutcome(item.outcome.video,
+                            'pending' if task.subtitle_mode != 'none' else 'not_requested')
+            if task.output_reference is not None and task.subtitle_mode != 'none':
+                adapter = M3U8Sites.VaildateUrl(url)
+                if adapter is not None:
+                    identity = task_identity(url, adapter.validate_url(url), task.resolution)
+                    task.job = _PublishedSubtitleJob(task.dest, identity, task.output_reference)
+                    if self._queue_subtitle(task, task.subtitle_mode):
+                        return
+                    self._complete_download(task, '已取消')
+                    return
+            self._set_context_state(task, '準備中')
             if not task.stop.acquire(self._prep_sem, cancel_check=lambda: self._context_cancelled(task)):
                 self._complete_download(task, '已取消')
                 return
@@ -699,7 +764,7 @@ class DownloadManager:
                 self._complete_download(task, '已取消')
                 return
             self._record_file_size(task)
-            mode = normalize_subtitle_mode(self._subtitle_mode_getter())
+            mode = task.subtitle_mode
             if mode != 'none':
                 if self._queue_subtitle(task, mode):
                     return
@@ -799,9 +864,28 @@ class DownloadManager:
     def _run_subtitle(self, task: _DownloadTask):
         try:
             with execution_scope(task.stop):
-                self._run_subtitle_body(task)
+                if isinstance(task.job, _PublishedSubtitleJob):
+                    job = task.job
+                    try:
+                        with verified_published_output(job.destination, job.identity, job.receipt,
+                                                       stop_context=task.stop):
+                            self._run_subtitle_body(task)
+                    except ResourceChangedError:
+                        with self._lock:
+                            if not self._context_cancelled_locked(task):
+                                item = self._items[task.url]
+                                item.output_reference = None
+                                item.outcome = TaskOutcome('failed', 'pending', 'video')
+                                item.error_code = 'subtitle_source_changed'
+                        self._complete_subtitle(task, '未完成', error=T('subtitle_source_changed'))
+                else:
+                    self._run_subtitle_body(task)
         except DownloadStopped:
             self._complete_subtitle(task, '已取消')
+        except Exception as exc:
+            if isinstance(exc, StorageWriteError):
+                self.cancel_all(cleanup=False, reason=StopReason.STORAGE_ERROR)
+            self._complete_subtitle(task, '未完成', error=str(exc))
         finally:
             self._drain_worker_completion(task)
 
@@ -841,6 +925,10 @@ class DownloadManager:
                     subtitle_result.satisfied_by_source
                     and not subtitle_result.files):
                 completion_state = '已下載'
+                with self._lock:
+                    if not self._context_cancelled_locked(task):
+                        self._items[task.url].outcome = TaskOutcome(
+                            'succeeded', 'source_satisfied', 'subtitle')
                 print(T('subtitle_source_chinese_skip'), flush=True)
             elif subtitle_result.no_speech:
                 completion_state = '未偵測到日語語音'
@@ -850,6 +938,9 @@ class DownloadManager:
                 completion_state = '未完成'
                 warning = T(
                     'subtitle_failed', error=T('subtitle_empty_result'))
+                with self._lock:
+                    if not self._context_cancelled_locked(task):
+                        self._items[task.url].error_code = 'subtitle_empty'
         except SubtitleCancelled:
             task.cancelled.set()
         except StorageWriteError as exc:
@@ -1045,7 +1136,8 @@ class DownloadManager:
 
                     item.source_subtitle_evidence,
                     resolution=item.resolution,
-                    filename_template=item.filename_template, job_id=item.job_id)
+                    filename_template=item.filename_template, job_id=item.job_id,
+                    subtitle_mode=task.subtitle_mode)
 
                 item.reset_sizes()
                 self._pending.insert(0, replacement)
@@ -1144,11 +1236,12 @@ class DownloadManager:
                     item.progress = progress
                 if error is not None:
                     item.error = error
-                    item.error_code = classify_download_problem(
-                        error, state).code
+                    if not (item.error_code in {'subtitle_empty', 'subtitle_source_changed'} and error):
+                        item.error_code = classify_download_problem(error, state).code
                 elif state not in ('未完成', '封鎖/解析失敗'):
                     item.error = ''
                     item.error_code = ''
+                item.outcome = outcome_transition(item.outcome, state, item.error)
                 if state != '下載中':
                     item.speed = ''
                     item.eta = ''
@@ -1242,6 +1335,7 @@ class DownloadManager:
             size = os.path.getsize(task.job._get_video_savename())
         except (AttributeError, OSError, TypeError, ValueError):
             return
+        receipt = published_receipt(getattr(task.job, '_storage', None))
         with self._lock:
             if self._context_cancelled_locked(task):
                 return
@@ -1249,6 +1343,8 @@ class DownloadManager:
             if item:
                 item.file_bytes = size
                 item.size_recorded = False
+                if receipt is not None:
+                    item.output_reference = receipt
     def snapshot_csv(self):
         """Copy all persisted values under the lock, without doing disk I/O."""
         with self._lock:
@@ -1258,12 +1354,16 @@ class DownloadManager:
                 '字幕來源證據',
                 '已保存位元組', '總位元組', '檔案位元組', '大小類型', '已完成片段', '總片段',
                 '工作 ID', '網站', '解析度', '檔名範本', '縮圖', '錯誤', '錯誤代碼', '重試次數', '排程時間', '建立時間', '更新時間',
+                '結果版本', '視頻結果', '字幕結果', '目前階段',
+                '字幕模式', '視頻憑證',
             )
             return (header,) + tuple(
                 (item.state, item.name, f'{item.progress}%', item.speed,
                  item.url, item.dest, '|'.join(item.source_subtitle_evidence),
                  item.downloaded_bytes, item.total_bytes, item.file_bytes, item.size_kind,
-                 item.segments_done, item.segments_total, item.job_id, item.site, item.resolution, item.filename_template, item.thumbnail, item.error, item.error_code, item.retry_count, item.not_before, item.created_at, item.updated_at)
+                 item.segments_done, item.segments_total, item.job_id, item.site, item.resolution, item.filename_template, item.thumbnail, *persistent_problem(item), item.retry_count, item.not_before, item.created_at, item.updated_at,
+                 '1', effective_outcome(item).video, effective_outcome(item).subtitle, effective_outcome(item).phase,
+                 item.subtitle_mode, item.output_reference.serialize() if item.output_reference else '')
                 for item in items)
     def save_csv(self, path: str):
 
@@ -1284,7 +1384,8 @@ class DownloadManager:
                         state = recovered_state(stored_state)
                         def _number(name, default=0.0):
                             try:
-                                return float(row.get(name, default) or default)
+                                value = float(row.get(name, default) or default)
+                                return value if math.isfinite(value) else float(default)
                             except (TypeError, ValueError):
                                 return float(default)
                         item = self.add_item(
@@ -1299,8 +1400,8 @@ class DownloadManager:
                             created_at=_number('建立時間'))
                         progress = (row.get('進度', '') or '').rstrip('%')
                         try:
-                            item.progress = int(float(progress))
-                        except (TypeError, ValueError):
+                            item.progress = min(100, max(0, int(float(progress))))
+                        except (TypeError, ValueError, OverflowError):
                             pass
                         item.speed = '' if stored_state in ACTIVE_STATES or stored_state in QUEUED_STATES else row.get('速度', '') or ''
 
@@ -1321,6 +1422,43 @@ class DownloadManager:
                             row.get('錯誤代碼', '') or
                             classify_download_problem(
                                 item.error, item.state).code)
+                        version = row.get('結果版本')
+                        mode = row.get('字幕模式', '')
+                        item.subtitle_mode = mode if mode in {'none', 'ja', 'en', 'zh', 'all'} else ''
+                        item.output_reference = PublishedOutput.parse(row.get('視頻憑證', ''))
+                        if version is None:
+                            item.outcome = legacy_outcome(stored_state, item.error)
+                            # Legacy active subtitles imply a finished video;
+                            # keep that fact while retiring the absent worker.
+                            if item.outcome.subtitle == 'running':
+                                item.outcome = TaskOutcome('succeeded', 'interrupted', 'subtitle')
+                            elif item.outcome.video in {'pending', 'running'}:
+                                item.outcome = TaskOutcome('interrupted', item.outcome.subtitle, 'video')
+                        else:
+                            restored = restore_outcome(version, row.get('視頻結果'),
+                                                       row.get('字幕結果'), row.get('目前階段'))
+                            if restored is None:
+                                item.state = '未完成'
+                                item.outcome = TaskOutcome('interrupted')
+                            else:
+                                item.outcome = restored
+                                if (item.state in DONE_STATES and
+                                        not is_completed_successfully(item)):
+                                    # A video can remain downloaded with a
+                                    # subtitle warning, but an inconsistent
+                                    # success without a warning must recover.
+                                    if (not item.error or restored.video != 'succeeded'
+                                            or restored.phase != 'subtitle'):
+                                        item.state = '未完成'
+                        if item.state not in _STATE_PRIORITY:
+                            item.state = '未完成'
+                        if mode not in {'', 'none', 'ja', 'en', 'zh', 'all'}:
+                            item.state = '未完成'
+                            if item.outcome.video == 'succeeded':
+                                item.outcome = TaskOutcome('succeeded', 'interrupted', 'subtitle')
+                            else:
+                                item.outcome = TaskOutcome('interrupted', 'interrupted', 'video')
+                        item.error, item.error_code = persistent_problem(item)
                         try:
                             item.retry_count = max(
                                 0, int(row.get('重試次數', 0) or 0))
@@ -1381,6 +1519,7 @@ class DownloadManager:
                 item.local = True
             task = _DownloadTask(abs_path, item.dest, self._cancel_epoch, job_id=item.job_id)
             task.subtitle_mode = mode
+            item.subtitle_mode = mode
             task.job = _LocalSubtitleJob(abs_path)
             self._subtitle_pending.append(task)
             self._set_state(abs_path, '字幕準備中', progress=0)
@@ -1496,6 +1635,7 @@ class DownloadManager:
                 resolution=item.resolution,
                 filename_template=item.filename_template,
                 retry_count=retry_count, not_before=due, job_id=item.job_id)
+            replacement.subtitle_mode = task.subtitle_mode
             self._pending.append(replacement)
             self._set_state(
                 task.url, '等待重試', progress=0, error=error)

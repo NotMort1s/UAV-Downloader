@@ -1913,3 +1913,19 @@ _QT_WORKFLOW_CJK = {
 for _key, _translations in _QT_WORKFLOW_CJK.items():
     for _language, _translation in zip(('zh', 'zh-Hans', 'ja'), _translations):
         STRINGS[_language][_key] = _translation
+
+_SUBTITLE_RECOVERY = {
+    'en': ('The subtitle stage failed. Retry to generate the requested subtitles.',
+           'The saved video is missing or changed. Retry to download it again; existing files will be preserved.'),
+    'zh': ('字幕階段失敗，請重試以補做所需字幕。',
+           '已保存的影片遺失或已變更。請重試以重新下載；既有檔案會保留。'),
+    'zh-Hans': ('字幕阶段失败，请重试以补做所需字幕。',
+                '已保存的视频丢失或已变更。请重试以重新下载；已有文件会保留。'),
+    'ja': ('字幕処理に失敗しました。再試行して必要な字幕を生成してください。',
+           '保存済み動画が見つからないか変更されています。再試行すると再ダウンロードします。既存ファイルは保持されます。'),
+    'th': ('ขั้นตอนคำบรรยายล้มเหลว ลองอีกครั้งเพื่อสร้างคำบรรยายที่ต้องการ',
+           'ไม่พบวิดีโอที่บันทึกไว้หรือไฟล์ถูกเปลี่ยน ลองอีกครั้งเพื่อดาวน์โหลดใหม่ โดยจะเก็บไฟล์เดิมไว้'),
+}
+for _language, (_error, _changed) in _SUBTITLE_RECOVERY.items():
+    STRINGS[_language]['subtitle_recovery_error'] = _error
+    STRINGS[_language]['subtitle_source_changed'] = _changed

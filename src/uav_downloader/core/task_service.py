@@ -286,8 +286,6 @@ class TaskService:
                 dest = item.dest or 'download'
                 self._prepare_destination(dest)
                 if not self.manager.restart(url, dest):
-                    with self.manager._lock:
-                        item.progress, item.speed, item.error = 0, '', ''
                     self.manager.enqueue(url, dest)
         elif action == 'remove':
             self.manager.remove_item(*args)

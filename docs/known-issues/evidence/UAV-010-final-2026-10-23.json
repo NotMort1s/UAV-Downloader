@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "issue": "UAV-010",
+  "date": "2026-10-23",
+  "baseline": "43eb376",
+  "branch": "codex/fix-uav-010",
+  "baseline_probes": {
+    "failed_subtitle_retained_at_zero_completed_cap": false,
+    "raw_exception_excluded": false
+  },
+  "fixed_probes": {
+    "failed_subtitle_retained_at_zero_completed_cap": true,
+    "raw_exception_excluded": true
+  },
+  "tests": {
+    "xml": "build/uav010-related-20261023-08.xml",
+    "tests": 289,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 16.18,
+    "outcome_cases": 48,
+    "notification_cases": 6
+  },
+  "source_sha256": {
+    "src/uav_downloader/core/task_outcome.py": "94810d564353d969abde94a1b5a12f08ed9aa5ec0eb8cb8455e2c5ac0ec32f53",
+    "src/uav_downloader/core/task_queue.py": "142a5a7998ac243b1121a28ce3634a1cf41419a99c1e9a85d550bdd5f79f7ca0",
+    "src/uav_downloader/core/download_storage.py": "bb5388e2f5fc722836bdc0fc33113d2482f2afc66832e3ff9184fce7ede31c2b",
+    "src/uav_downloader/core/task_service.py": "bb418ceaf2b356543155669b2ebc9d791fe2d1c49034bda528a83c18675d12df",
+    "src/uav_downloader/apps/browse.py": "ad1223131316d7ccfa0a4c3bda23bf2614630857a3bba9d9e85a0eabb75972c9",
+    "src/uav_downloader/apps/downloads.py": "6e3d699ec6e643995518904e4cbcfae786c4b514a5d0fca9149a92d12a1d0b8e",
+    "src/uav_downloader/i18n/locales.py": "4d875194f6cfda00fc087a3eb076c3be23585aa984cff5fb04a99fb91ecaf04f",
+    "src/uav_downloader/ui/qt/task_controller.py": "2bf0ef45c18cd2b3defec2b49cd016d441d22892dc171682b5fcc3fdcf8c6700",
+    "tests/test_task_outcome.py": "16656b1d3be84df320e2c0f7dae554af2ae5ff04f849aab1ca4ef89cfcd32242",
+    "tests/test_persistence.py": "32bd44896adf62354ea24ff0f6fa48ff9db475a4d8bf7160eb306981a8d77191",
+    "tests/test_qt_v330_integration.py": "a718b0c1af22c3e6360e27120dba9159d2bccee6e397b07204b86cabc4b4f0e4",
+    "tests/test_task_service.py": "a1a07cc6a31f4e63da702013ed3342323c863e5319adc8b42ef755df7e816662"
+  },
+  "limits": [
+    "No executable rebuild or remote release",
+    "No real-site download or model inference",
+    "Synthetic output bytes validate ownership, not media usability",
+    "Local subtitle tasks remain session-only",
+    "Queue multi-instance ownership and 5000-row cap unchanged"
+  ]
+}

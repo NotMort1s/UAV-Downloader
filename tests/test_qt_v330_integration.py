@@ -11,6 +11,7 @@ from PySide6.QtCore import QCoreApplication
 
 from uav_downloader.core import config, preferences
 from uav_downloader.core.task_queue import DownloadManager
+from uav_downloader.core.task_outcome import persistent_problem
 from uav_downloader.core.task_service import TaskService
 from uav_downloader.ui.qt.browse_controller import BrowseController
 from uav_downloader.ui.qt.task_controller import TaskController
@@ -47,7 +48,36 @@ def test_shared_snapshots_keep_transfer_sizes_and_new_job_fields(profile):
     restored.load_csv(path)
     actual = restored.snapshot_items()[0]
     assert (actual.job_id, actual.filename_template, actual.file_bytes, actual.error, actual.action) == (
-        item.job_id, '{code}', 12345, item.error, 'retry')
+        item.job_id, '{code}', 12345, persistent_problem(item)[0], 'retry')
+
+
+@pytest.mark.parametrize('subtitle,error,expected', [
+    ('pending', '', False), ('failed', 'subtitle failed', False),
+    ('succeeded', '', True), ('no_speech', '', True),
+    ('source_satisfied', '', True), ('not_requested', '', False),
+])
+def test_completion_notification_uses_requested_stage_results(profile, monkeypatch, subtitle, error, expected):
+    import queue
+    from concurrent.futures import Future
+    from uav_downloader.core.task_outcome import TaskOutcome
+    application = QCoreApplication.instance() or QCoreApplication([])
+    monkeypatch.setattr(config, 'get_notify_on_complete', lambda: True)
+    manager = DownloadManager()
+    item = manager.add_item('https://jable.tv/videos/notify-001/', state='等待中')
+    item.subtitle_mode = 'ja'
+    ready = Future()
+    ready.set_result(True)
+    service = SimpleNamespace(manager=manager, ready=ready, errors=queue.SimpleQueue())
+    controller = TaskController(str(profile / 'queue.csv'), service=service)
+    controller.timer.stop()
+    notifications = []
+    controller.batchCompleted.connect(notifications.append)
+    controller.poll()
+    manager._set_state(item.url, '已下載', error=error)
+    item.outcome = TaskOutcome('succeeded', subtitle, 'finished' if expected else 'subtitle')
+    controller.poll()
+    assert bool(notifications) is expected
+    controller.deleteLater()
 
 
 def test_qt_review_batch_summary_options_pause_and_filter(profile):

@@ -3627,11 +3627,6 @@ class ModernApp(ctk.CTk):
         restart = getattr(self._dlmgr, 'restart', None)
         if callable(restart) and restart(url, dest):
             return
-        item.progress = 0
-        item.speed = ''
-        item.error = ''
-        item.auto_requeues = 0
-        item.retry_count = 0
         self._dlmgr.enqueue(url, dest)
 
     def _handle_download_action(self, url: str):

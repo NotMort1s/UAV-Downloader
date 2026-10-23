@@ -63,12 +63,12 @@ def test_retry_failed_item_enqueues_and_clears_stale_error(tmp_path):
     item = manager.add_item('https://example.test/a', state='未完成', dest=str(tmp_path))
     item.error, item.progress = 'old failure', 42
     enqueued = []
-    manager.enqueue = lambda *args: enqueued.append(args)
+    manager._start_download_thread = enqueued.append
     service = TaskService(str(tmp_path / 'queue.csv'), manager)
     try:
         service.ready.result(2)
         assert service.submit('retry', item.url).result(3)
-        assert enqueued == [(item.url, str(tmp_path))]
+        assert [(task.url, task.dest) for task in enqueued] == [(item.url, str(tmp_path))]
         assert item.error == '' and item.progress == 0
         assert service.submit('clear_all').result(3)
         with (tmp_path / 'queue.csv').open(encoding='utf-8') as stream:

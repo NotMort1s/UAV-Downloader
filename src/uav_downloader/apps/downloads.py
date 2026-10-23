@@ -246,6 +246,7 @@ def next_schedule_epoch(value: object, *, now: float | None = None) -> float:
 
 def export_items(items, path: str) -> None:
     """Export a user-readable queue/history snapshot to CSV or JSON."""
+    from uav_downloader.core.task_outcome import persistent_problem
     fields = (
         'job_id', 'state', 'name', 'site', 'code', 'progress', 'speed',
         'eta', 'url', 'destination', 'resolution', 'filename_template',
@@ -253,6 +254,7 @@ def export_items(items, path: str) -> None:
     )
     records = []
     for item in items:
+        error, error_code = persistent_problem(item)
         record = {
             'job_id': getattr(item, 'job_id', ''),
             'state': getattr(item, 'state', ''),
@@ -266,8 +268,8 @@ def export_items(items, path: str) -> None:
             'destination': getattr(item, 'dest', ''),
             'resolution': getattr(item, 'resolution', ''),
             'filename_template': getattr(item, 'filename_template', ''),
-            'error_code': getattr(item, 'error_code', ''),
-            'error': getattr(item, 'error', ''),
+            'error_code': error_code,
+            'error': error,
             'created_at': getattr(item, 'created_at', 0),
             'updated_at': getattr(item, 'updated_at', 0),
         }

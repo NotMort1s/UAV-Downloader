@@ -8,10 +8,11 @@ from PySide6.QtGui import QDesktopServices
 
 from uav_downloader.core.task_service import TaskService
 from uav_downloader.core.stop import StopTimeoutError
+from uav_downloader.core.task_outcome import is_completed_successfully
 from uav_downloader.ui.qt.task_model import DownloadListModel
 from uav_downloader.i18n.locales import T
 from uav_downloader.i18n.qt_strings import translate as QT
-from uav_downloader.apps.downloads import filter_items, ACTIVE_STATES, QUEUED_STATES, DONE_STATES
+from uav_downloader.apps.downloads import filter_items, ACTIVE_STATES, QUEUED_STATES
 
 
 class TaskController(QObject):
@@ -311,7 +312,7 @@ class TaskController(QObject):
             if self._batch_busy and not busy:
                 from uav_downloader.core import config
                 batch = [row for row in rows if row.url in self._batch_urls]
-                successful = bool(batch) and len(batch) == len(self._batch_urls) and all(row.state in DONE_STATES and not row.error for row in batch)
+                successful = bool(batch) and len(batch) == len(self._batch_urls) and all(is_completed_successfully(row) for row in batch)
                 if successful and config.get_notify_on_complete():
                     self.batchCompleted.emit(T('batch_complete'))
                 self._batch_urls.clear()

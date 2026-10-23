@@ -273,7 +273,8 @@ def test_clear_then_save_writes_header_only(tmp_path):
         '字幕來源證據', '已保存位元組', '總位元組', '檔案位元組', '大小類型', '已完成片段', '總片段', '工作 ID', '網站', '解析度',
         '檔名範本', '縮圖', '錯誤', '錯誤代碼',
         '重試次數', '排程時間', '建立時間', '更新時間',
-
+        '結果版本', '視頻結果', '字幕結果', '目前階段',
+        '字幕模式', '視頻憑證',
     ]]
 
 
@@ -322,30 +323,25 @@ def test__visible_window_prioritizes_active():
 
 
 def test_row_retry_resets_transient_fields_and_requeues():
-    item = DownloadItem(
+    manager = DownloadManager(subtitle_mode_getter=lambda: 'none')
+    item = manager.add_item(
         'https://supjav.com/12345.html', state='未完成', dest=r'C:\Videos')
     item.progress = 44
     item.speed = '2 MB/s'
     item.error = 'reset by peer'
 
-    class FakeManager:
-        def __init__(self):
-            self.calls = []
-
-        def get_items(self):
-            return [item]
-
-        def enqueue(self, url, dest):
-            self.calls.append((url, dest))
-
+    started = []
+    manager._start_download_thread = started.append
     app = gui_modern.ModernApp.__new__(gui_modern.ModernApp)
-    app._dlmgr = FakeManager()
+    app._dlmgr = manager
     app._dest_var = types.SimpleNamespace(get=lambda: r'C:\Fallback')
 
     app._retry_download(item.url)
 
     assert (item.progress, item.speed, item.error) == (0, '', '')
-    assert app._dlmgr.calls == [(item.url, r'C:\Videos')]
+    assert [(task.url, task.dest) for task in started] == [(item.url, r'C:\Videos')]
+    manager.cancel_all(cleanup=False)
+    assert manager.wait_stopped(timeout=1)
 
 
 def test_restart_active_download_cancels_then_requeues_same_item_first(

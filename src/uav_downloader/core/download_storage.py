@@ -5,10 +5,12 @@ process lock a different inode. The OS releases ownership when a process dies.
 No signed URL, cookie, encryption key or authorization header is serialized.
 """
 from contextlib import contextmanager
+from dataclasses import asdict, dataclass
 import errno
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -109,6 +111,91 @@ class ResourceBusyError(RuntimeError):
 
 class ResourceChangedError(RuntimeError):
     """The selected media changed while a transfer was in progress."""
+
+
+@dataclass(frozen=True)
+class PublishedOutput:
+    """Bounded receipt for a published video; contains no request credentials."""
+    filename: str
+    task_key: str
+    media_key: str
+    bytes: int
+    sha256: str
+
+    def serialize(self):
+        return json.dumps(asdict(self), sort_keys=True, ensure_ascii=True)
+
+    @classmethod
+    def parse(cls, value):
+        try:
+            if not isinstance(value, str) or len(value) > 4096:
+                return None
+            data = json.loads(value)
+            if not isinstance(data, dict):
+                return None
+            result = cls(**data)
+            if (not isinstance(result.filename, str) or not result.filename
+                    or len(result.filename) > 255
+                    or any(c in result.filename for c in '/\\:*?"<>|')
+                    or any(ord(c) < 32 for c in result.filename)
+                    or result.filename in {'.', '..'}
+                    or type(result.bytes) is not int or not 0 < result.bytes <= 2**63 - 1
+                    or any(not isinstance(v, str) or not re.fullmatch(r'[0-9a-f]{64}', v)
+                           for v in (result.task_key, result.media_key, result.sha256))):
+                return None
+            return result
+        except (TypeError, ValueError):
+            return None
+
+
+def published_receipt(storage):
+    """Copy the publication proof already written by a successful downloader."""
+    if (not isinstance(storage, DownloadStorage) or storage.output is None
+            or storage.output_record is None):
+        return None
+    record = _read_json(storage.output_record)
+    if (record.get('schema') != SCHEMA or record.get('state') != 'published'
+            or record.get('owner') != identity_hash([storage.task_key, storage.media_key])):
+        return None
+    return PublishedOutput.parse(json.dumps(dict(
+        filename=storage.output.name, task_key=storage.task_key,
+        media_key=storage.media_key, bytes=record.get('bytes'), sha256=record.get('sha256'))))
+
+
+@contextmanager
+def verified_published_output(destination, identity, receipt, *, stop_context):
+    """Hold existing task/output ownership through verification and subtitle work.
+
+    Queue metadata alone never authorizes a file. Both the current publication
+    record and the bytes must match the recorded resource and selected quality.
+    """
+    store = DownloadStorage(destination, identity)
+    if receipt.task_key != store.task_key:
+        raise ResourceChangedError('Published video identity changed')
+    path = store.destination / receipt.filename
+    if path.resolve().parent != store.destination or path.is_symlink():
+        raise ResourceChangedError('Published video escaped its destination')
+    with store.session():
+        stop_context.check()
+        meta, key = store._output_meta(path)
+        lock = FileOwnership(store._managed(store.root / 'l' / ('out-' + key + '.lock')))
+        with lock:
+            record = _read_json(meta)
+            if (record.get('schema') != SCHEMA or record.get('state') != 'published'
+                    or record.get('owner') != identity_hash([receipt.task_key, receipt.media_key])
+                    or record.get('bytes') != receipt.bytes or record.get('sha256') != receipt.sha256):
+                raise ResourceChangedError('Published video ownership changed')
+            try:
+                valid = (path.stat().st_size == receipt.bytes
+                         and file_digest(path, stop_context=stop_context) == receipt.sha256)
+            except FileNotFoundError:
+                valid = False
+            except OSError as exc:
+                raise StorageWriteError(path, exc, operation='verify subtitle source') from exc
+            if not valid:
+                raise ResourceChangedError('Published video is missing or modified')
+            stop_context.check()
+            yield str(path)
 
 
 class FileOwnership:

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "issue": "UAV-009",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "branch": "codex/fix-uav-009",
+  "baseline": "ed63f99",
+  "baseline_tests": {
+    "tests": "11",
+    "failures": "10",
+    "errors": "0",
+    "skipped": "0",
+    "time": "1.198"
+  },
+  "fixed_related_tests": {
+    "tests": "124",
+    "failures": "0",
+    "errors": "0",
+    "skipped": "0",
+    "time": "3.037"
+  },
+  "command": ".venv/Scripts/python.exe -m pytest tests/test_direct_resume.py tests/test_supjav.py tests/test_hanime1.py tests/test_download_storage.py tests/test_storage_publication_stop.py tests/test_stop_cleanup_ownership.py -q --tb=short --timeout=25 --basetemp=build/uav009-owned-20261023-02 --junitxml=build/uav009-owned-20261023-02.xml",
+  "source_hash_normalization": "CRLF normalized to LF",
+  "source_sha256": {
+    "src/uav_downloader/sites/supjav.py": "0068d56bda480abb95429d1844967914bb68ff5fe547fe487316e56fef6cf805",
+    "tests/test_direct_resume.py": "b4344a130a8903dce50dfcdfe6e8f38c6992f4aa56f82822545a984f581e5ad6"
+  },
+  "completed": [
+    "Exact positive transferred/file/known-total lengths required before publication",
+    "Formal partial file is in the currently owned media cache",
+    "Pause no longer deletes the transfer partial"
+  ],
+  "remaining": [
+    "Startup still resets the partial",
+    "Versioned interval manifest and durable byte-range checkpoints",
+    "Validated cross-instance and cross-restart missing-range recovery",
+    "200/206/416, signatures, resource changes and no-Range behavior",
+    "HLS-to-direct fallback metadata and final acceptance"
+  ]
+}

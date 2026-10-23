@@ -545,7 +545,8 @@ class SiteSupJav(M3U8Crawler):
             print("檔案已存在!!", flush=True)
             return True
         out = self._get_video_savename()
-        part = out + '.part'
+        storage = getattr(self, '_storage', None)
+        part = str(storage._managed(storage.cache / 'direct.part')) if storage is not None else out + '.part'
         self._safe_remove(part)
         ref = self._direct_referer or self.direct_default_referer
         start = time.time()
@@ -559,11 +560,15 @@ class SiteSupJav(M3U8Crawler):
             self._safe_remove(part)
             raise
         if self._cancel_job:
-            self._safe_remove(part)
+            # Pause/shutdown retain the owned transfer. Explicit discard is
+            # performed by the existing storage cleanup after worker exit.
             return False
-        if total > 0 and done < int(total * 0.98):
-            self._safe_remove(part)
-            raise Exception("下載不完整（連線中斷？請重試）")
+        try:
+            actual_size = os.path.getsize(part)
+        except OSError as exc:
+            raise StorageWriteError(part, exc, operation='validate direct transfer') from exc
+        if done <= 0 or actual_size != done or (total > 0 and done != total):
+            raise ResourceChangedError('Direct download is incomplete; retry before publishing the video')
         self._progress_unit = 'postprocess'
         try:
             os.replace(part, out)

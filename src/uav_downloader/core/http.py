@@ -12,6 +12,7 @@ import time
 from types import MethodType
 
 import requests
+from requests.sessions import Session as RequestsSession
 
 from uav_downloader.core.stop import DownloadStopped, current_stop_context
 
@@ -94,6 +95,7 @@ class RequestBudget:
         self._connections = set()
         self._observed = False
         self._closed = False
+        self._cancelled = False
 
     def remaining(self):
         self.check()
@@ -105,7 +107,8 @@ class RequestBudget:
             return
         if self.context is not None:
             self.context.check()
-        if self.cancel_check is not None and self.cancel_check():
+        if self._cancelled or (self.cancel_check is not None and self.cancel_check()):
+            self._cancelled = True
             raise DownloadStopped('peer-stop')
         deadline = self.deadline if self.headers_received else self.header_deadline
         if time.monotonic() >= deadline:
@@ -253,12 +256,13 @@ def controlled_request(session, method, url, *, timeout=20, stream=False,
     that have not exposed a socket cannot be force-killed: their I/O owner stays
     alive, and the service's bounded stop wait reports that accurately.
     """
-    budget = RequestBudget(total_timeout if total_timeout is not None else timeout,
-                           context=context, cancel_check=cancel_check, header_seconds=timeout)
+    header_seconds = sum(timeout) if isinstance(timeout, tuple) else timeout
+    budget = RequestBudget(total_timeout if total_timeout is not None else header_seconds,
+                           context=context, cancel_check=cancel_check, header_seconds=header_seconds)
     response = None
     handed_off = False
     previous = getattr(_local, 'budget', None)
-    is_requests = isinstance(session, requests.Session)
+    is_requests = isinstance(session, RequestsSession)
     is_curl = any(cls.__module__.startswith('curl_cffi.') for cls in type(session).__mro__)
     try:
         budget.check()
@@ -268,7 +272,8 @@ def controlled_request(session, method, url, *, timeout=20, stream=False,
             budget.observe()
         _local.budget = budget
         getter = getattr(session, method.lower())
-        call_kwargs = dict(kwargs, timeout=budget.remaining())
+        remaining = budget.remaining()
+        call_kwargs = dict(kwargs, timeout=timeout if isinstance(timeout, tuple) else remaining)
         curl_chunks = []
         if is_requests:
             call_kwargs['stream'] = True

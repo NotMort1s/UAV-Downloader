@@ -1,0 +1,156 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T02:27:44.407233+00:00",
+  "base_commit": "22428b4",
+  "runs": [
+    {
+      "junit": "build/uav008-translation-retirement-final.xml",
+      "passed": 929,
+      "failures": 0,
+      "skipped": 0
+    },
+    {
+      "junit": "build/uav008-real-translation-retirement.xml",
+      "passed": 1,
+      "failures": 0,
+      "skipped": 0
+    }
+  ],
+  "unique_passed": 930,
+  "main_suite_seconds": 37.85,
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_proxy.py",
+    "tests/test_cf_override.py",
+    "tests/test_supjav.py",
+    "tests/test_hanime1.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_storage_failures.py",
+    "tests/test_download_storage.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_persistence.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_task_service.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_listing_pool.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_qt_entrypoints.py",
+    "tests/test_web_queue.py",
+    "tests/test_smalltool_categories.py",
+    "tests/test_smalltool_dates.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_smalltool_output.py",
+    "tests/test_smalltool_schedule.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_scan_limits.py",
+    "tests/test_qt_watcher_controller.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_qt_stop_presentation.py",
+    "tests/test_qt_task_controller.py",
+    "tests/test_qt_task_model.py",
+    "tests/test_qt_i18n.py",
+    "tests/test_qt_settings_controller.py",
+    "tests/test_qt_v321_integration.py",
+    "tests/test_qt_v330_integration.py",
+    "tests/test_download_workflow.py",
+    "tests/test_compat_stop_shutdown.py",
+    "tests/test_browser_shutdown.py",
+    "tests/test_queue_writer.py",
+    "tests/test_ui_theme.py",
+    "tests/test_subtitle_stop_lifecycle.py",
+    "tests/test_subtitle_engine.py",
+    "tests/test_reazonspeech_engine.py",
+    "tests/test_whisper_download_safety.py",
+    "tests/test_translation_pack.py",
+    "tests/test_local_subtitles.py",
+    "tests/test_subtitle_provider_integration.py",
+    "tests/test_subtitle_domain.py",
+    "tests/test_whisper_quality.py",
+    "tests/test_reazonspeech_supply_chain.py",
+    "tests/test_llm_translation.py",
+    "tests/test_translation_settings.py",
+    "tests/test_translation_settings_ui.py",
+    "tests/test_subtitle_provenance.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav008-translation-retirement-final",
+    "--junitxml=build/uav008-translation-retirement-final.xml"
+  ],
+  "additional_command": ".venv/Scripts/python.exe -m pytest tests/test_subtitle_stop_lifecycle.py::test_spawned_translation_worker_is_joined_before_handle_release -q --tb=short --timeout=15 --basetemp=build/uav008-real-translation-retirement --junitxml=build/uav008-real-translation-retirement.xml",
+  "baselines": [
+    {
+      "junit": "build/uav008-translation-owner-baseline.xml",
+      "failures": 1,
+      "reason": "Parent subtitle worker returned although translation child was still live; IPC remained but owner was released."
+    },
+    {
+      "junit": "build/uav008-llm-stop-baseline.xml",
+      "failures": 4,
+      "reason": "HTTP/HTTPS external translation trickles defeated cancellation and the whole-request timeout."
+    }
+  ],
+  "proven": [
+    "Local translation termination retains parent worker, process handle and IPC until join/is_alive confirms exit; failed observation/termination is not treated as completion. Controlled unkillable child later exits and IPC is removed only then.",
+    "A real Windows multiprocessing spawn child is terminated/joined before its handle closes. Model admission and post-inference result acceptance check cancellation.",
+    "External LLM POST uses the same socket observer and monotonic complete-response budget. Existing connect/read timeout tuple, proxy bypass for loopback, redirects-off, response size bound and retry policy remain. HTTP/HTTPS loopback trickles demonstrate cancellation and total deadline.",
+    "DownloadStopped is mapped to LlmTranslationCancelled without exposing provider request/cue/API-key text; cancelled retries do not admit another request.",
+    "RequestBudget latches an observed cancel predicate; repeated exception translation does not revoke stop. Requests session type check uses the actual class independent of injectable session factory."
+  ],
+  "fixture_notes": [
+    "A legacy model test now distinguishes pre-spawn cancellation from cancellation after a live process starts; its existing terminated/closed/IPC assertions remain.",
+    "The old LLM retry test counted calls to a cancellation predicate. It now cancels at the actual retry-backoff boundary, so adding valid earlier stop checks does not change the behavior being tested."
+  ],
+  "remaining": [
+    "Audit model preparation/install, native process admission and final subtitle publication boundaries under cancellation.",
+    "Complete cross-entry stopping/cleanup/persistence timing matrix and original UAV-008 acceptance checklist before closing."
+  ],
+  "limitations": [
+    "No real model inference, actual external provider/API keys, live-site downloads, new EXE or physical GUI acceptance. No main merge or remote publication.",
+    "Unkillable native child retains its parent worker and IPC until observed terminal. Service/UI timeout remains the honest user-facing boundary; no force-killed Python thread or orphan-success claim."
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/core/http.py",
+      "utf8_lf_sha256": "e182972f2f23564474d9812a26bb3ddf2fbd244daa38e8d03a3252596cfbef3d"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/engine.py",
+      "utf8_lf_sha256": "b66a0c41b2dbde42947dd8b83a5a4528f78a20a97ab7cd973bd19de9f395ba9d"
+    },
+    {
+      "path": "src/uav_downloader/subtitles/llm.py",
+      "utf8_lf_sha256": "b6b15a991041e7b1dfc930484d5f92794f73ee2349f8372c3743597540f61adb"
+    },
+    {
+      "path": "tests/test_http_stop_lifecycle.py",
+      "utf8_lf_sha256": "bb8529177a46ed22947d8239a1cdedfdad689a3c24c2ff289701e427f626b6ff"
+    },
+    {
+      "path": "tests/test_subtitle_engine.py",
+      "utf8_lf_sha256": "d2e38fc0e07ed1c8dfb3d2969f3b2f406dcc36d93956aae516ae2d55947d2d43"
+    },
+    {
+      "path": "tests/test_subtitle_stop_lifecycle.py",
+      "utf8_lf_sha256": "63911f5aa07e764ffd693daf7bf9844755d9e530516f76f76db07e1754dcc790"
+    },
+    {
+      "path": "tests/test_llm_translation.py",
+      "utf8_lf_sha256": "708b8e96d76fc372e284c2efb2ed5e07f13537b84413d17bad6e445fea913910"
+    }
+  ]
+}

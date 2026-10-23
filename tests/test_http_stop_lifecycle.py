@@ -59,6 +59,9 @@ def trickle_server(monkeypatch, request):
             self.connection.settimeout(1)
         def log_message(self, *args):
             pass
+        def do_POST(self):
+            self.rfile.read(int(self.headers.get('Content-Length', '0')))
+            self.do_GET()
         def do_GET(self):
             connections.append(self.connection)
             handlers.append(threading.current_thread())

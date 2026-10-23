@@ -3679,36 +3679,25 @@ def _translation_worker_progress(
 
 
 def _terminate_translation_worker(process) -> bool:
+    # Preserve the parent worker/handle/IPC ownership until death is observed.
+    # Service shutdown has its own bounded wait and reports still-stopping.
     try:
-        alive = process.is_alive()
-    except (AssertionError, OSError, ValueError):
-        return False
-    if alive:
-        try:
+        if process.is_alive():
             process.terminate()
-        except (AttributeError, OSError, ValueError):
-            pass
+    except (AttributeError, AssertionError, OSError, ValueError):
+        pass
+    while True:
         try:
-            process.join(5)
+            process.join(0.3)
+            if not process.is_alive():
+                return True
         except (AssertionError, OSError, ValueError):
             pass
-    try:
-        alive = process.is_alive()
-    except (AssertionError, OSError, ValueError):
-        return False
-    if alive:
         try:
             process.kill()
         except (AttributeError, OSError, ValueError):
             pass
-        try:
-            process.join(5)
-        except (AssertionError, OSError, ValueError):
-            pass
-    try:
-        return not process.is_alive()
-    except (AssertionError, OSError, ValueError):
-        return False
+        time.sleep(0.05)
 
 
 def _validate_translation_worker_result(
@@ -3799,8 +3788,11 @@ def _run_local_model(
                 target=_local_translation_worker_entry,
                 args=(request_path, result_path, progress_path),
             )
+            _check_cancel(cancel_check)
             process.start()
             started = True
+        except SubtitleCancelled:
+            raise
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
             started = bool(
                 process is not None
@@ -3840,11 +3832,13 @@ def _run_local_model(
             process.join(0.1)
 
         process.join()
+        _check_cancel(cancel_check)
         if process.exitcode != 0:
             raise SubtitleError(
                 'Local translation worker exited unexpectedly')
         translations = _validate_translation_worker_result(
             result_path, len(texts))
+        _check_cancel(cancel_check)
         if progress_callback:
             progress_callback(len(texts), len(texts))
         return translations

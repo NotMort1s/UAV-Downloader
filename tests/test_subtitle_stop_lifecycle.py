@@ -2,6 +2,8 @@
 import threading
 import subprocess
 import sys
+import multiprocessing
+import time
 
 import pytest
 
@@ -87,3 +89,35 @@ def test_real_subtitle_helper_is_reaped_before_cancel_returns(tmp_path,monkeypat
             if child.poll() is None:child.kill()
             child.wait(timeout=3)
         worker.join(3)
+
+
+@pytest.mark.parametrize('cancel', [True, False])
+def test_external_translation_trickle_obeys_stop_and_whole_request_budget(trickle_server,cancel):
+    from uav_downloader.subtitles import llm
+    cancelled=threading.Event();errors=[]
+    settings=llm.LlmTranslationSettings(enabled=True,provider='openai-compatible',model='controlled',
+        base_url=trickle_server.url+'/v1',timeout_seconds=1,connect_timeout_seconds=.5,max_retries=0)
+    def run():
+        try:llm.translate_cues(['controlled cue'],settings,session=trickle_server.session,cancel_check=cancelled.is_set)
+        except BaseException as error:errors.append(error)
+    worker=threading.Thread(target=run)
+    try:
+        worker.start();assert trickle_server.started.wait(2)
+        if cancel:cancelled.set()
+        worker.join(.8 if cancel else 1.8)
+        assert not worker.is_alive() and len(errors)==1
+        assert isinstance(errors[0],llm.LlmTranslationCancelled if cancel else llm.LlmTranslationError)
+        assert 'controlled cue' not in str(errors[0])
+    finally:
+        cancelled.set();trickle_server.release();worker.join(3)
+
+
+def test_spawned_translation_worker_is_joined_before_handle_release():
+    child=multiprocessing.get_context('spawn').Process(target=time.sleep,args=(30,))
+    child.start()
+    try:
+        assert engine._terminate_translation_worker(child) is True
+        assert not child.is_alive() and child.exitcode is not None
+    finally:
+        if child.is_alive():child.kill();child.join(3)
+        child.close()

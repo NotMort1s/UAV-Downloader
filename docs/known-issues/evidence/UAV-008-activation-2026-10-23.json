@@ -1,0 +1,173 @@
+{
+  "issue": "UAV-008",
+  "status": "IN_PROGRESS",
+  "date": "2026-10-23",
+  "recorded_utc": "2026-10-23T02:48:06.944376+00:00",
+  "base_commit": "b2a5d97a3328d040c6ff5a07dccd07fe5d8564b0",
+  "runs": [
+    {
+      "junit": "build/uav008-activation-baseline.xml",
+      "tests": 12,
+      "errors": 0,
+      "failures": 7,
+      "skipped": 0,
+      "seconds": 1.442,
+      "passed": 5
+    },
+    {
+      "junit": "build/uav008-activation-waits-baseline.xml",
+      "tests": 18,
+      "errors": 0,
+      "failures": 5,
+      "skipped": 0,
+      "seconds": 2.689,
+      "passed": 13
+    },
+    {
+      "junit": "build/uav008-model-lock-baseline.xml",
+      "tests": 4,
+      "errors": 0,
+      "failures": 4,
+      "skipped": 0,
+      "seconds": 3.05,
+      "passed": 0
+    },
+    {
+      "junit": "build/uav008-model-backup-baseline.xml",
+      "tests": 5,
+      "errors": 0,
+      "failures": 1,
+      "skipped": 0,
+      "seconds": 1.106,
+      "passed": 4
+    },
+    {
+      "junit": "build/uav008-activation-related.xml",
+      "tests": 956,
+      "errors": 0,
+      "failures": 0,
+      "skipped": 0,
+      "seconds": 39.154,
+      "passed": 956
+    }
+  ],
+  "unique_passed_latest": 956,
+  "command": [
+    "D:\\repository\\UAV-Downloader\\.venv\\Scripts\\python.exe",
+    "-m",
+    "pytest",
+    "tests/test_http_stop_lifecycle.py",
+    "tests/test_proxy.py",
+    "tests/test_cf_override.py",
+    "tests/test_supjav.py",
+    "tests/test_hanime1.py",
+    "tests/test_missav_parsing.py",
+    "tests/test_jable_extract.py",
+    "tests/test_crawler_naming.py",
+    "tests/test_storage_failures.py",
+    "tests/test_download_storage.py",
+    "tests/test_downloader_retirement.py",
+    "tests/test_console_stop_lifecycle.py",
+    "tests/test_stop_acknowledgement.py",
+    "tests/test_stop_lifecycle.py",
+    "tests/test_speed_limiter.py",
+    "tests/test_listing_cancellation.py",
+    "tests/test_persistence.py",
+    "tests/test_subtitle_integration.py",
+    "tests/test_task_service.py",
+    "tests/test_slow_requeue.py",
+    "tests/test_listing_pool.py",
+    "tests/test_nogui_cli.py",
+    "tests/test_qt_entrypoints.py",
+    "tests/test_web_queue.py",
+    "tests/test_smalltool_categories.py",
+    "tests/test_smalltool_dates.py",
+    "tests/test_smalltool_monitoring.py",
+    "tests/test_smalltool_output.py",
+    "tests/test_smalltool_schedule.py",
+    "tests/test_watcher_stop_lifecycle.py",
+    "tests/test_watcher_service.py",
+    "tests/test_watcher_storage_safety.py",
+    "tests/test_watcher_scan_limits.py",
+    "tests/test_qt_watcher_controller.py",
+    "tests/test_stop_presentation.py",
+    "tests/test_qt_stop_presentation.py",
+    "tests/test_qt_task_controller.py",
+    "tests/test_qt_task_model.py",
+    "tests/test_qt_i18n.py",
+    "tests/test_qt_settings_controller.py",
+    "tests/test_qt_v321_integration.py",
+    "tests/test_qt_v330_integration.py",
+    "tests/test_download_workflow.py",
+    "tests/test_compat_stop_shutdown.py",
+    "tests/test_browser_shutdown.py",
+    "tests/test_queue_writer.py",
+    "tests/test_ui_theme.py",
+    "tests/test_subtitle_stop_lifecycle.py",
+    "tests/test_subtitle_engine.py",
+    "tests/test_reazonspeech_engine.py",
+    "tests/test_whisper_download_safety.py",
+    "tests/test_translation_pack.py",
+    "tests/test_local_subtitles.py",
+    "tests/test_subtitle_provider_integration.py",
+    "tests/test_subtitle_domain.py",
+    "tests/test_whisper_quality.py",
+    "tests/test_reazonspeech_supply_chain.py",
+    "tests/test_llm_translation.py",
+    "tests/test_translation_settings.py",
+    "tests/test_translation_settings_ui.py",
+    "tests/test_subtitle_provenance.py",
+    "tests/test_subtitle_publication_stop.py",
+    "tests/test_subtitle_model_activation_stop.py",
+    "tests/test_stop_cleanup_ownership.py",
+    "-q",
+    "--tb=short",
+    "--timeout=20",
+    "--basetemp=build/uav008-activation-related",
+    "--junitxml=build/uav008-activation-related.xml"
+  ],
+  "sources": [
+    {
+      "path": "src/uav_downloader/subtitles/engine.py",
+      "utf8_lf_sha256": "33ed157e690b742cf7ab5b09861ad3b4f6760edabdbc38158b97bf4ac7703616"
+    },
+    {
+      "path": "src/uav_downloader/core/task_queue.py",
+      "utf8_lf_sha256": "034d231f691d049f390ca4d2ab01ff9bc5974f704a1da3558023ab18e4427ba4"
+    },
+    {
+      "path": "tests/test_subtitle_publication_stop.py",
+      "utf8_lf_sha256": "983ccdfc98b591da5df7bca2e3a07659bdf0cf9c0cf6631ee60db600a53fc8ba"
+    },
+    {
+      "path": "tests/test_subtitle_model_activation_stop.py",
+      "utf8_lf_sha256": "e3db9c07af39be3d99045e65e222cb06c3b4540fdbd5bd55183cfc5ae58fdde5"
+    },
+    {
+      "path": "tests/test_stop_cleanup_ownership.py",
+      "utf8_lf_sha256": "d26b9af781285da6e287343b4b602bd8757a4ee7f2f29a22ad092f8418beba23"
+    }
+  ],
+  "resolved": [
+    "Model activation retains previous trees until stop is checked after replacement; cancellation/failure restores them.",
+    "Rollback failure preserves backup for a later preparation; verified Whisper backup recovery avoids reinstalling.",
+    "Stop after backup verification cannot delete and replace the active tree.",
+    "Translation, Reazon, Whisper and fallback model lock waits observe stop without waiting for current installer.",
+    "Manager no longer repeats downloader-owned cache cleanup.",
+    "Legacy cancel signature is selected before invocation; internal TypeError does not trigger duplicate cancel or default destructive cleanup."
+  ],
+  "fixture_notes": [
+    "First lock-wait fixture signalled before entering the function, letting fallback stop before reaching the lock. Replaced with an observed acquire and confirmed four original failures; earlier run preserved separately."
+  ],
+  "limitations": [
+    "Controlled model installations and callback faults; no real model download or inference in the new activation tests.",
+    "Existing real HTTP/HTTPS and subprocess related tests included in the 956 combination; no unrelated full suite.",
+    "No physical GUI, real-site, long-run acceptance, EXE build or release.",
+    "UAV-008 remains IN_PROGRESS pending final cross-entrypoint lifecycle audit; no claim that other issues are complete."
+  ],
+  "remaining": [
+    "Reconcile every original lifecycle acceptance gate against current test/runtime evidence.",
+    "Finish final Browser/Watcher/CLI closure integration and failure-finalization audit."
+  ],
+  "contract": "docs/known-issues/stop-lifecycle-contract.zh-CN.md"
+}

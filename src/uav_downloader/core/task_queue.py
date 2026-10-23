@@ -2,6 +2,7 @@
 Legacy Browser imports re-export these types; new frontends use this module.
 """
 import csv
+import inspect
 import re
 import os
 import threading
@@ -1106,23 +1107,30 @@ class DownloadManager:
             effective_cleanup = cleanup and task.stop.reason != StopReason.STORAGE_ERROR
             if not job or not hasattr(job, 'cancel_download'):
                 continue
+            request_stop = getattr(job, 'request_stop', None)
             try:
-                request_stop = getattr(job, 'request_stop', None)
                 if callable(request_stop):
                     request_stop(task.stop.reason, cleanup=effective_cleanup)
-                job.cancel_download(cleanup=effective_cleanup)
-            except TypeError:
-                try:
-                    job.cancel_download()
-                except Exception:
-                    pass
             except Exception:
                 pass
-            if effective_cleanup and hasattr(job, 'cleanup_temp'):
-                try:
-                    job.cleanup_temp()
-                except Exception:
-                    pass
+            cancel = job.cancel_download
+            legacy_signature = False
+            try:
+                inspect.signature(cancel).bind(cleanup=effective_cleanup)
+            except TypeError:
+                legacy_signature = True
+            except (ValueError, AttributeError):
+                pass
+            try:
+                if legacy_signature:
+                    cancel()
+                else:
+                    cancel(cleanup=effective_cleanup)
+            except Exception:
+                pass
+            # cancel_download owns cleanup and defers it through its storage
+            # session while writers are alive. Repeating cleanup here can
+            # delete a legacy downloader's live cache without an exit ack.
     def _set_state(self, url: str, state: str, name: str = '', progress: int = -1, error=None):
         with self._lock:
             item = self._items.get(url)

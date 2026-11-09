@@ -1,0 +1,499 @@
+{
+  "date": "2026-11-09",
+  "base_commit": "91b77c1dc55a107ef98c048b12f380450447eab0",
+  "scope": [
+    "directory editing in settings only",
+    "shared open-directory action",
+    "compact browsing controls",
+    "feedback height prevents card overlap"
+  ],
+  "regressions": [
+    {
+      "report": "build/browse-space-regression-20261109-02.xml",
+      "passed": 40
+    },
+    {
+      "report": "build/browse-space-regression-20261109-03.xml",
+      "passed": 20
+    }
+  ],
+  "workflows": [
+    {
+      "report": "build/browse-space-zh-Hans-final.json",
+      "language": "zh-Hans",
+      "dpr": 2.0,
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "selection menu selects visible cards and the sole review entry opens selection review",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "layouts": [
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 16.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 500.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 500.0,
+          "feedback_height": 64.0
+        }
+      ]
+    },
+    {
+      "report": "build/browse-space-en-final.json",
+      "language": "en",
+      "dpr": 2.0,
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "selection menu selects visible cards and the sole review entry opens selection review",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "layouts": [
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 16.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        }
+      ]
+    },
+    {
+      "report": "build/browse-space-zh-final.json",
+      "language": "zh",
+      "dpr": 2.0,
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "selection menu selects visible cards and the sole review entry opens selection review",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "layouts": [
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 16.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        }
+      ]
+    },
+    {
+      "report": "build/browse-space-ja-final.json",
+      "language": "ja",
+      "dpr": 2.0,
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "selection menu selects visible cards and the sole review entry opens selection review",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "layouts": [
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 16.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        }
+      ]
+    },
+    {
+      "report": "build/browse-space-th-final.json",
+      "language": "th",
+      "dpr": 2.0,
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "selection menu selects visible cards and the sole review entry opens selection review",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "layouts": [
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 16.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 390.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 980,
+          "height": 640,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 320.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 64.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "dark",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": false,
+          "grid_height": 570.0,
+          "feedback_height": 48.0
+        },
+        {
+          "width": 1280,
+          "height": 820,
+          "theme": "light",
+          "summary": true,
+          "grid_height": 516.0,
+          "feedback_height": 48.0
+        }
+      ]
+    },
+    {
+      "report": "build/browse-space-dpr1-final.json",
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "selection menu selects visible cards and the sole review entry opens selection review",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ]
+    },
+    {
+      "report": "build/browse-space-settings-02.json",
+      "checks": [
+        "tab order and startup routing",
+        "wide two-column layout, controls within width",
+        "minimum-size single-column layout",
+        "real pointer/IME proxy editing, validation, save; other drafts preserved",
+        "failed save keeps proxy draft and previous applied value",
+        "download/output/subtitle/appearance save independently",
+        "system proxy status: detected",
+        "system proxy status: disabled",
+        "system proxy status: pac",
+        "system proxy status: invalid"
+      ]
+    },
+    {
+      "report": "build/browse-space-global-final.json",
+      "checks": [
+        "one shared directory entry; theme icon works on all four pages",
+        "global save syncs theme only; language/proxy drafts survive; appearance save keeps new theme",
+        "system mode tracks runtime palette; shortcut leaves system mode using effective appearance",
+        "failed theme save retains old appearance; retry persists selected appearance",
+        "18 action tooltips appear after real pointer hover and stay inside minimum window",
+        "keyboard Tab focus reveals action help",
+        "dark-theme tooltip retains readable foreground/background"
+      ]
+    }
+  ],
+  "frozen": [
+    {
+      "report": "build/browse-space-browser-frozen.json",
+      "artifact": "dist/ui-layout-20261109/UAV_Browser.exe",
+      "passed": 5,
+      "sha256": "51c8d2d575b517585c51ae815901e3d54124e3df644238c211aa19fe5baf07cc",
+      "bytes": 149124951,
+      "version": [
+        3,
+        4,
+        0,
+        0
+      ],
+      "qml_match": true
+    },
+    {
+      "report": "build/browse-space-watcher-frozen.json",
+      "artifact": "dist/ui-layout-20261109/UAV_Watcher.exe",
+      "passed": 5,
+      "sha256": "7941d4db1fc3ab3ea242e89b06a02b3ce34452b1eee945710d3b32a4a6a0d9e7",
+      "bytes": 149122016,
+      "version": [
+        3,
+        4,
+        0,
+        0
+      ],
+      "qml_match": true
+    }
+  ],
+  "source_sha256": {
+    "src/uav_downloader/i18n/qt_strings.py": "086e6c1b92925f98be09c4eb91549d6c48092b52dacb999a128ace2ddd4c6a9c",
+    "src/uav_downloader/ui/qt/BrowsePane.qml": "fa578df70f6f7cb4f18ebf28e42b14857b4b58b697fef129ab19d655a85848a1",
+    "src/uav_downloader/ui/qt/Tasks.qml": "5b3e511288588f1c0c38f85e6f9da1b47605b745523a17a7103d6857d18dde07",
+    "src/uav_downloader/ui/qt/SettingsPane.qml": "d831f8c110f7ed31aec372e8fe5ef6d7bc4bbad43fc28a85c5ed7a7a0bab5343",
+    "src/uav_downloader/ui/qt/DestinationBar.qml": "4f7179d245ca418895c60b62e51a11bf1f35d12ad7766725cd01f3c1563813de"
+  },
+  "unique_regressions": 56
+}

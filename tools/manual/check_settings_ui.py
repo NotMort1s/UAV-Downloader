@@ -138,10 +138,10 @@ def main():
                             assert self.obj('proxyModeChoice').property('currentText') == 'manual'
                             assert self.obj('proxyUrlInput').property('text') == 'http://127.0.0.1:9999'
                             assert self.obj('downloadWorkersInput').property('value') == 3
-                            assert self.obj('downloadSpeedInput').property('text') == '0'
+                            assert self.obj('downloadSpeedInput').property('text') == '1.25'
                             assert self.obj('resolutionChoice').property('currentText') == '480'
                             assert self.obj('subtitleModeChoice').property('currentText') == 'en'
-                            observed['checks'].append('fresh-process settings restored; session speed reset')
+                            observed['checks'].append('fresh-process settings and persisted speed limit restored')
                             phase[0] = 99
                             return
                         if not self.click('proxyModeChoice'): return

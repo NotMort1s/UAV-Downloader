@@ -172,7 +172,7 @@ TEXT.update({
     'qt_start_all': ('Start all', '開始全部', '开始全部', 'すべて開始'),
     'qt_clear_tasks': ('Clear task list', '清空任務列表', '清空任务列表', 'タスク一覧を消去'),
     'qt_tip_choose_directory': ('Choose and remember the folder for new tasks. Existing tasks keep their original folder.', '選擇並記住新任務的儲存資料夾；已有任務保留原位置。', '选择并记住新任务的保存文件夹；已有任务保留原位置。', '新しいタスクの保存先を選択して記憶します。既存タスクの保存先は変更しません。'),
-    'qt_tip_open_directory': ('Open the displayed save folder in the file manager. This is the default folder for new tasks.', '在檔案管理員開啟顯示的儲存資料夾；這是新任務的預設位置。', '在文件管理器中打开显示的保存文件夹；这是新任务的默认位置。', '表示中の保存先をファイル管理で開きます。新しいタスクの既定の保存先です。'),
+    'qt_tip_open_directory': ('Open the default download folder for new tasks. Change it in Settings.', '開啟新任務的預設下載資料夾，可在設定中修改。', '打开新任务的默认下载目录，可在设置中修改。', '新しいタスクの既定の保存先を開きます。保存先は設定で変更できます。'),
     'qt_tip_link_import': ('Expand or collapse link input. Paste supported video or listing-page links; use ? to see the supported scope.', '展開或收起連結輸入；貼上支援的影片或列表頁連結，點擊 ? 查看適用範圍。', '展开或收起链接输入；粘贴支持的视频或列表页链接，点击 ? 查看适用范围。', 'リンク入力を開閉します。対応する動画・一覧ページのリンクを貼り付け、? で対応範囲を確認できます。'),
     'qt_tip_queue_input': ('Add video links to the task list without starting. For listing pages, use Add and start.', '加入影片連結，暫不下載；列表頁請使用「新增並開始」。', '加入视频链接，暂不下载；列表页请使用“添加并开始”。', '動画リンクを一覧に追加し、まだ開始しません。一覧ページは「追加して開始」を使ってください。'),
     'qt_tip_start_input': ('Add links and start downloading. Supported listing pages are fetched first.', '加入連結並開始下載；支援的列表頁先抓取影片。', '加入链接并开始下载；支持的列表页先抓取视频。', 'リンクを追加してダウンロードを開始します。対応する一覧ページは先に動画を取得します。'),

@@ -225,7 +225,7 @@ def main():
                             opened = []
                             task_controller.QDesktopServices.openUrl = lambda url: opened.append(url.toLocalFile()) or True
                             self.opened = opened
-                            self.click('openDirectoryButton-destinationInput'); phase[0] = 9
+                            self.click('openDownloadDirectoryButton'); phase[0] = 9
                         elif phase[0] == 9:
                             if not self.opened: return
                             assert Path(self.opened[0]) == directory / 'media'

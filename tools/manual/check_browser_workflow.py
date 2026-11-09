@@ -12,13 +12,14 @@ import subprocess
 import sys
 import tempfile
 import threading
+import traceback
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja'], default='zh-Hans')
+    parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja', 'th'], default='zh-Hans')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--reload-profile', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--override', action='store_true', help=argparse.SUPPRESS)
@@ -63,6 +64,10 @@ def main():
         observed = dict(checks=[], errors=[], captures=[], loading_frames=[], language=args.language)
         phase, ticks, samples = [0], [0], [0]
         active_sizes = []
+        layout_cases = [(width, height, theme, summary) for width, height in [(980,640),(1280,820)]
+                        for theme in ['dark','light'] for summary in [False,True]]
+        layout_index = [0]
+        observed['layouts'] = []
 
         class Engine(QtQml.QQmlApplicationEngine):
             def __init__(self):
@@ -140,23 +145,77 @@ def main():
                         observed['checks'].append('search/category criteria stay synchronized; refresh and retry preserve context/results')
                         window.resize(980,640); phase[0] = 7
                     elif phase[0] == 7:
-                        for name in ['browseSearchInput','browseRefreshButton','destinationInput','browseLoadStatus']: self.bounds(name)
+                        for name in ['browseSiteChoice','browseCategoryChoice','browseSearchInput','browseRefreshButton','browseLoadStatus','browseSelectionMenuButton','reviewSelectionButton']: self.bounds(name)
                         assert self.obj('browseSearchInput').width() <= 280
                         assert self.obj('browseCards').height() >= 210
                         self.capture('narrow')
-                        observed['checks'].append('minimum window retains complete visible cards and separates search/destination')
+                        assert not self.obj('destinationInput').isVisible()
+                        assert not self.obj('chooseDirectoryButton-destinationInput').isVisible()
+                        assert self.obj('openDownloadDirectoryButton').isVisible()
+                        observed['checks'].append('minimum window keeps browsing space; directory editing appears only in settings')
                         settings.saveDownloadDirectory(QUrl.fromLocalFile(str(chosen))); phase[0] = 8
                     elif phase[0] == 8:
                         assert Path(config.get_download_directory()) == chosen, (config.get_download_directory(),str(chosen))
                         assert Path(self.obj('destinationInput').property('text')) == chosen, (self.obj('destinationInput').property('text'),str(chosen))
                         assert len(window.findChildren(QObject, 'destinationInput')) == 1
-                        self.click('openDirectoryButton-destinationInput'); phase[0] = 9
+                        self.click('openDownloadDirectoryButton'); phase[0] = 9
                     elif phase[0] == 9:
                         if not opened: return
                         assert Path(opened[-1]) == chosen
                         observed['checks'].append('picker result saves shared directory; browser opens validated directory')
-                        tabs.setProperty('currentIndex',window.property('tasksTabIndex')); phase[0] = 10
+                        tabs.setProperty('currentIndex',window.property('settingsTabIndex')); phase[0] = 9.1
+                    elif phase[0] == 9.1:
+                        assert self.obj('destinationInput').isVisible()
+                        assert self.obj('chooseDirectoryButton-destinationInput').isVisible()
+                        assert not self.obj('openDownloadDirectoryButton').isVisible()
+                        self.capture('directory-settings')
+                        self.click('chooseDirectoryButton-destinationInput')
+                        assert self.obj('downloadDirectoryDialog').property('visible')
+                        self.obj('downloadDirectoryDialog').reject()
+                        observed['checks'].append('settings has the only directory picker and opens the shared native dialog')
+                        tabs.setProperty('currentIndex',window.property('browseTabIndex')); phase[0] = 9.2
+                    elif phase[0] == 9.2:
+                        self.click('browseSelectionMenuButton'); phase[0] = 9.3
+                    elif phase[0] == 9.3:
+                        self.click('selectVisibleMenuItem'); phase[0] = 9.4
+                    elif phase[0] == 9.4:
+                        assert browser.selectedCount == 1
+                        self.click('reviewSelectionButton'); phase[0] = 9.5
+                    elif phase[0] == 9.5:
+                        assert self.obj('selectionReviewDialog').property('visible')
+                        self.obj('selectionReviewDialog').reject()
+                        observed['checks'].append('selection menu selects visible cards and the sole review entry opens selection review')
+                        phase[0] = 9.6
+                    elif phase[0] == 9.6:
+                        width,height,theme,summary = layout_cases[layout_index[0]]
+                        window.resize(width,height)
+                        settings._values['theme'] = theme; settings.valuesChanged.emit()
+                        tasks._summary = (context.contextProperty('i18n').strings['queue_summary'].replace('{added}','12').replace('{duplicates}','3').replace('{unsupported}','2')
+                                          + '\n' + 'Details / 详情 / 詳細 / รายละเอียด ' * 14) if summary else ''
+                        tasks.workflowChanged.emit()
+                        phase[0] = 9.7
+                    elif phase[0] == 9.7:
+                        width,height,theme,summary = layout_cases[layout_index[0]]
+                        cards = self.obj('browseCards'); feedback = self.obj('browseQueueSummary')
+                        top = cards.mapToScene(QPointF()).y()
+                        if summary:
+                            assert feedback.height() + 1 >= feedback.property('implicitHeight')
+                            assert top >= feedback.mapToScene(QPointF()).y() + feedback.height() - 1
+                        assert cards.height() >= (260 if not summary else 180), cards.height()
+                        footer = self.obj('browseActionsBar')
+                        assert footer.mapToScene(QPointF()).y() >= top + cards.height() - 1
+                        for name in ['browseFiltersBar','browseActionsBar','reviewSelectionButton','jumpPageButton']:
+                            self.bounds(name)
+                        observed['layouts'].append(dict(width=width,height=height,theme=theme,summary=summary,grid_height=cards.height(),feedback_height=feedback.height()))
+                        self.capture(f'layout-{width}-{theme}-{int(summary)}')
+                        layout_index[0] += 1
+                        if layout_index[0] < len(layout_cases): phase[0] = 9.6
+                        else:
+                            tasks._summary = ''; tasks.workflowChanged.emit()
+                            tabs.setProperty('currentIndex',window.property('tasksTabIndex')); phase[0] = 10
                     elif phase[0] == 10:
+                        assert self.obj('openDownloadDirectoryButton').isVisible()
+                        assert not self.obj('destinationInput').isVisible()
                         self.click('linkImportToggle')
                         self.obj('urlInput').setProperty('text','https://jable.tv/videos/load-MP4/\nhttps://jable.tv/videos/load-HLS/\nhttps://jable.tv/videos/load-UNKNOWN/')
                         phase[0] = 10.5
@@ -164,13 +223,16 @@ def main():
                         self.click('downloadInputButton'); phase[0] = 11
                     elif phase[0] == 11:
                         rows = tasks.service.manager.snapshot_items()
-                        active_sizes.extend(dict(kind=row.size_kind, done=row.downloaded_bytes,total=row.total_bytes) for row in rows if row.state=='下載中' and row.downloaded_bytes>=0)
+                        active_sizes.extend(dict(url=row.url,kind=row.size_kind, done=row.downloaded_bytes,total=row.total_bytes) for row in rows if row.state=='下載中' and row.downloaded_bytes>=0)
                         if len(rows)!=3 or any(row.state!='已下載' for row in rows): return
                         for job,hls in media.jobs:
                             row = next(row for row in rows if row.url==job._url)
                             assert row.file_bytes == Path(job._get_video_savename()).stat().st_size > 0
-                            if 'UNKNOWN' in row.url: assert row.total_bytes == -1
-                            elif hls: assert row.total_bytes == -1 and row.segments_done==row.segments_total
+                            if 'UNKNOWN' in row.url:
+                                # Finalization now records the exact received length at EOF.
+                                assert row.total_bytes in (-1, row.file_bytes), (row.url,row.total_bytes)
+                                assert any('UNKNOWN' in sample['url'] and sample['total'] == -1 for sample in active_sizes)
+                            elif hls: assert row.total_bytes == -1 and row.segments_done==row.segments_total, (row.url,row.total_bytes,row.segments_done,row.segments_total)
                             else: assert row.downloaded_bytes==row.total_bytes==row.file_bytes
                         assert not self.obj('urlInput').isVisible()
                         assert self.obj('taskList').height()>=118
@@ -181,7 +243,7 @@ def main():
                     elif phase[0] == 99:
                         observed['dpr'] = window.devicePixelRatio(); self.timer.stop(); tasks.requestClose()
                 except Exception as error:
-                    hold.set(); observed['failure_rows'] = [dict(state=row.state,error=row.error) for row in tasks.service.manager.snapshot_items()]; observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})'); self.timer.stop(); tasks.discardAndClose()
+                    observed['traceback'] = traceback.format_exc(); self.capture('failure-debug'); hold.set(); observed['failure_rows'] = [dict(state=row.state,error=row.error) for row in tasks.service.manager.snapshot_items()]; observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})'); self.timer.stop(); tasks.discardAndClose()
 
         QtQml.QQmlApplicationEngine = Engine
         argv = ['--workspace','browser','--queue',str(directory/'queue.csv'),'--watch-state',str(directory/'watcher')]

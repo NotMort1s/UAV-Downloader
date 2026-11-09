@@ -19,7 +19,7 @@ ColumnLayout {
         target: browser
         function onChanged() { pane.syncFilters() }
     }
-    spacing: 10
+    spacing: 6
     SelectionReview { id: selectionReview; destination: pane.destination }
     Dialog {
         id: filtersDialog; objectName: "hanimeFiltersDialog"
@@ -66,65 +66,71 @@ ColumnLayout {
             }
         }
     }
-    Frame {
-        Layout.fillWidth: true; padding: 10
-        contentItem: Flow {
-            spacing: 8
-            Row {
-                spacing: 6
-                Label { text: i18n.strings.qt_browse_site; height: site.height; verticalAlignment: Text.AlignVCenter }
-                ComboBox { id: site; objectName: "browseSiteChoice"; width: 110; palette.dark: palette.buttonText; model: browser.siteNames; onActivated: browser.loadSite(currentText) }
-            }
-            Row {
-                spacing: 6
-                Label { text: i18n.strings.qt_browse_category; height: category.height; verticalAlignment: Text.AlignVCenter }
-                ComboBox { id: category; objectName: "browseCategoryChoice"; width: 155; palette.dark: palette.buttonText; model: browser.categories; textRole: "name"; displayText: currentIndex >= 0 ? currentText : browser.query ? i18n.strings.qt_browse_site_search : count > 0 ? i18n.strings.qt_browse_all_categories : i18n.strings.qt_browse_no_categories; enabled: !browser.loading && count > 0; onActivated: browser.chooseCategory(currentIndex) }
-            }
-            TextField { id: query; objectName: "browseSearchInput"; width: pane.width >= 1120 ? 280 : 230; placeholderText: i18n.strings.search_placeholder; enabled: !browser.loading; onAccepted: browser.search(text) }
-            Button { objectName: "browseSearchButton"; implicitWidth: Math.max(70, contentItem.implicitWidth + leftPadding + rightPadding); text: i18n.strings.search_btn; enabled: !browser.loading; onClicked: browser.search(query.text) }
-            Button { objectName: "browseRefreshButton"; implicitWidth: Math.max(70, contentItem.implicitWidth + leftPadding + rightPadding); text: i18n.strings.qt_refresh; enabled: !browser.loading; onClicked: browser.refresh() }
-            Button { text: i18n.strings.sidebar_title; visible: site.currentText === "JableTV"; onClicked: tagsDialog.open() }
-            Button { text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; visible: site.currentText === "Hanime1"; onClicked: filtersDialog.open() }
+    RowLayout {
+        objectName: "browseFiltersBar"
+        Layout.fillWidth: true; spacing: 8
+        ComboBox {
+            id: site; objectName: "browseSiteChoice"; Layout.preferredWidth: 110
+            palette.dark: palette.buttonText; model: browser.siteNames
+            Accessible.name: i18n.strings.qt_browse_site
+            ToolTip.visible: hovered; ToolTip.text: i18n.strings.qt_browse_site
+            onActivated: browser.loadSite(currentText)
         }
+        ComboBox {
+            id: category; objectName: "browseCategoryChoice"; Layout.preferredWidth: 155
+            palette.dark: palette.buttonText; model: browser.categories; textRole: "name"
+            Accessible.name: i18n.strings.qt_browse_category
+            ToolTip.visible: hovered; ToolTip.text: i18n.strings.qt_browse_category + ": " + displayText
+            displayText: currentIndex >= 0 ? currentText : browser.query ? i18n.strings.qt_browse_site_search : count > 0 ? i18n.strings.qt_browse_all_categories : i18n.strings.qt_browse_no_categories
+            enabled: !browser.loading && count > 0
+            onActivated: browser.chooseCategory(currentIndex)
+        }
+        TextField {
+            id: query; objectName: "browseSearchInput"
+            Layout.fillWidth: true; Layout.minimumWidth: 100; Layout.maximumWidth: 280
+            placeholderText: i18n.strings.search_placeholder
+            enabled: !browser.loading; onAccepted: browser.search(text)
+        }
+        ActionButton { objectName: "browseSearchButton"; text: i18n.strings.search_btn; helpText: text; enabled: !browser.loading; onClicked: browser.search(query.text) }
+        ActionButton { objectName: "browseRefreshButton"; text: i18n.strings.qt_refresh; helpText: text; enabled: !browser.loading; onClicked: browser.refresh() }
+        ActionButton { text: i18n.strings.sidebar_title; helpText: text; visible: site.currentText === "JableTV"; onClicked: tagsDialog.open() }
+        ActionButton { text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; helpText: text; visible: site.currentText === "Hanime1"; onClicked: filtersDialog.open() }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
     }
     RowLayout {
         Layout.fillWidth: true
         BusyIndicator { objectName: "browseLoadingIndicator"; running: browser.loading; visible: running; padding: 2; palette.dark: palette.highlight; Layout.preferredWidth: 32; Layout.preferredHeight: 32 }
         Label {
-            objectName: "browseLoadStatus"; Layout.fillWidth: true; wrapMode: Text.Wrap
+            objectName: "browseLoadStatus"; Layout.fillWidth: true; Layout.minimumWidth: 0
+            elide: Text.ElideRight; textFormat: Text.PlainText
             text: browser.loading ? i18n.strings.qt_browse_loading.replace("{site}", browser.site).replace("{page}", browser.requestedPage).replace("{seconds}", browser.elapsedSeconds)
                   : browser.status === "error" ? i18n.strings.qt_browse_failed.replace("{error}", browser.loadError)
                   : browser.status === "empty" ? i18n.strings.qt_browse_empty
                   : browser.status === "end" ? i18n.strings.qt_browse_end
                   : browser.status === "success" ? i18n.strings.qt_browse_loaded.replace("{n}", cards.count) : i18n.strings.qt_browse_idle
+            HoverHandler { id: statusHover }
+            ToolTip.visible: statusHover.hovered; ToolTip.text: text
         }
         Button { objectName: "browseRetryButton"; visible: browser.status === "error"; text: i18n.strings.retry_short; onClicked: browser.retryLoad() }
-        Button { text: i18n.strings.select_all_btn; enabled: !browser.loading; onClicked: browser.selectAll(true) }
-        Button { text: i18n.strings.qt_deselect_visible; enabled: !browser.loading; onClicked: browser.selectAll(false) }
-        Button { text: i18n.strings.review_selected_btn; enabled: controller.ready && !controller.closing && !browser.scanning && browser.selectedCount > 0; onClicked: selectionReview.open() }
     }
-    RowLayout {
-        Button { text: i18n.strings.prev_page; enabled: browser.page > 1 && !browser.loading; onClicked: browser.turnPage(-1) }
-        Label { text: i18n.strings.page_n.replace("{n}", browser.page); color: pane.dark ? "white" : "#202430" }
-        Button { objectName: "nextPageButton"; text: i18n.strings.next_page; enabled: !browser.loading && browser.hasNext; onClicked: browser.turnPage(1) }
-        TextField { id: jump; objectName: "jumpPageInput"; Layout.preferredWidth: 70; validator: IntValidator { bottom: 1; top: 1000000 } onAccepted: if (acceptableInput) { browser.jumpPage(Number(text)); clear() } }
-        Button { objectName: "jumpPageButton"; text: i18n.strings.qt_go_page; enabled: jump.acceptableInput && !browser.loading; onClicked: { browser.jumpPage(Number(jump.text)); jump.clear() } }
-        Item { Layout.fillWidth: true }
-        Button { text: i18n.strings.download_selected; enabled: controller.ready && !controller.closing && !browser.loading && !browser.scanning && browser.selectedCount > 0; onClicked: selectionReview.open() }
+    ColumnLayout {
+        objectName: "browseFeedback"
+        visible: browser.selectionMessage.length > 0 || controller.summary.length > 0
+        Layout.fillWidth: true; Layout.minimumHeight: implicitHeight; spacing: 4
+        Label {
+            objectName: "browseSelectionMessage"; visible: browser.selectionMessage.length > 0
+            text: browser.selectionMessage; textFormat: Text.PlainText; wrapMode: Text.Wrap
+            Layout.fillWidth: true; Layout.minimumHeight: implicitHeight
+        }
+        Label {
+            objectName: "browseQueueSummary"; visible: controller.summary.length > 0
+            text: controller.summary; textFormat: Text.PlainText; wrapMode: Text.Wrap
+            Layout.fillWidth: true; Layout.minimumHeight: implicitHeight
+        }
     }
-    Flow {
-        Layout.fillWidth: true; Layout.preferredHeight: childrenRect.height; spacing: 6
-        Button { text: i18n.strings.select_all_results_btn; enabled: !browser.loading && !browser.scanning; onClicked: browser.selectAllResults() }
-        Button { text: i18n.strings.selection_preview_cancel; visible: browser.scanning; onClicked: browser.cancelSelectionScan() }
-        Button { text: i18n.strings.clear_selection_btn; enabled: !browser.scanning && browser.selectedCount > 0; onClicked: browser.clearSelection() }
-        Label { text: i18n.strings.qt_selected_tasks.replace("{n}", browser.selectedCount); height: 36; verticalAlignment: Text.AlignVCenter }
-        BusyIndicator { running: browser.scanning; visible: running; width: 32; height: 32 }
-    }
-    Label { visible: browser.selectionMessage.length > 0; text: browser.selectionMessage; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    Label { visible: controller.summary.length > 0; text: controller.summary; wrapMode: Text.Wrap; Layout.fillWidth: true }
     GridView {
         id: cards; objectName: "browseCards"
-        Layout.fillWidth: true; Layout.fillHeight: true
+        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 0
         clip: true; model: videos; reuseItems: true
         cellWidth: width / (width >= 1450 ? 4 : width >= 1050 ? 3 : 2)
         cellHeight: Math.min(285, Math.max(210, height))
@@ -167,4 +173,33 @@ ColumnLayout {
             }
         }
     }
+    RowLayout {
+        objectName: "browseActionsBar"
+        Layout.fillWidth: true; spacing: 8
+        ActionButton { objectName: "previousPageButton"; text: "‹"; Layout.preferredWidth: 40; Accessible.name: i18n.strings.prev_page; helpText: i18n.strings.prev_page; enabled: browser.page > 1 && !browser.loading; onClicked: browser.turnPage(-1) }
+        Label { text: i18n.strings.page_n.replace("{n}", browser.page) }
+        ActionButton { objectName: "nextPageButton"; text: "›"; Layout.preferredWidth: 40; Accessible.name: i18n.strings.next_page; helpText: i18n.strings.next_page; enabled: !browser.loading && browser.hasNext; onClicked: browser.turnPage(1) }
+        TextField { id: jump; objectName: "jumpPageInput"; Layout.preferredWidth: 64; Accessible.name: i18n.strings.qt_go_page; validator: IntValidator { bottom: 1; top: 1000000 } onAccepted: if (acceptableInput) { browser.jumpPage(Number(text)); clear() } }
+        Button { objectName: "jumpPageButton"; text: i18n.strings.qt_go_page; enabled: jump.acceptableInput && !browser.loading; onClicked: { browser.jumpPage(Number(jump.text)); jump.clear() } }
+        Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+        BusyIndicator { running: browser.scanning; visible: running; Layout.preferredWidth: 24; Layout.preferredHeight: 24 }
+        Button { objectName: "cancelSelectionScanButton"; text: i18n.strings.selection_preview_cancel; visible: browser.scanning; onClicked: browser.cancelSelectionScan() }
+        Label { objectName: "browseSelectedCount"; text: i18n.strings.qt_selected_tasks.replace("{n}", browser.selectedCount) }
+        Button {
+            id: selectionButton; objectName: "browseSelectionMenuButton"
+            text: i18n.strings.select + " ▾"
+            onClicked: selectionMenu.popup()
+            Menu {
+                id: selectionMenu; objectName: "browseSelectionMenu"
+                y: -height
+                MenuItem { objectName: "selectVisibleMenuItem"; text: i18n.strings.select_all_btn; enabled: !browser.loading && !browser.scanning; onTriggered: browser.selectAll(true) }
+                MenuItem { objectName: "deselectVisibleMenuItem"; text: i18n.strings.qt_deselect_visible; enabled: !browser.loading && !browser.scanning; onTriggered: browser.selectAll(false) }
+                MenuSeparator {}
+                MenuItem { objectName: "selectAllResultsMenuItem"; text: i18n.strings.select_all_results_btn; enabled: !browser.loading && !browser.scanning; onTriggered: browser.selectAllResults() }
+                MenuItem { objectName: "clearSelectionMenuItem"; text: i18n.strings.clear_selection_btn; enabled: !browser.scanning && browser.selectedCount > 0; onTriggered: browser.clearSelection() }
+            }
+        }
+        Button { objectName: "reviewSelectionButton"; text: i18n.strings.review_selected_btn; highlighted: true; enabled: controller.ready && !controller.closing && !browser.scanning && browser.selectedCount > 0; onClicked: selectionReview.open() }
+    }
+
 }

@@ -190,6 +190,14 @@ ApplicationWindow {
         RowLayout {
             Layout.fillWidth: true
             Label { text: root.applicationTitle; font.pixelSize: 22; color: root.dark ? "white" : "#202430"; Layout.fillWidth: true }
+            ActionButton {
+                objectName: "openDownloadDirectoryButton"
+                visible: tabs.currentIndex === root.browseTabIndex || tabs.currentIndex === root.tasksTabIndex
+                text: i18n.strings.qt_open_destination
+                helpText: i18n.strings.qt_tip_open_directory + "\n" + root.downloadDestination
+                enabled: controller.ready && !controller.closing
+                onClicked: controller.openFolder(root.downloadDestination)
+            }
             ThemeButton { dark: root.dark }
         }
         TabBar {
@@ -202,12 +210,6 @@ ApplicationWindow {
             TabButton { objectName: "tasksTabButton"; text: i18n.strings.qt_tasks; visible: root.workspaceMode !== "watcher"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
             TabButton { objectName: "settingsTabButton"; text: i18n.strings.tab_settings; width: tabs.width / root.tabCount }
             TabButton { objectName: "monitorTabButton"; text: i18n.strings.qt_monitor; visible: root.workspaceMode !== "browser"; enabled: visible; width: visible ? tabs.width / root.tabCount : 0 }
-        }
-        DestinationBar {
-            visible: tabs.currentIndex === root.browseTabIndex || tabs.currentIndex === root.tasksTabIndex
-            directory: root.downloadDestination
-            onChooseRequested: downloadFolder.open()
-            onOpenRequested: controller.openFolder(root.downloadDestination)
         }
         RowLayout {
             visible: tabs.currentIndex === root.tasksTabIndex; Layout.fillWidth: true
@@ -386,7 +388,7 @@ ApplicationWindow {
             TextArea { id: messages; objectName: "downloadMessages"; textFormat: TextEdit.PlainText; readOnly: true; wrapMode: TextEdit.Wrap }
         }
         BrowsePane { visible: tabs.currentIndex === root.browseTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; dark: root.dark; destination: root.downloadDestination; enabled: !controller.closing }
-        SettingsPane { visible: tabs.currentIndex === root.settingsTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; watcherOnly: root.workspaceMode === "watcher"; onClearQueueRequested: clearDialog.open() }
+        SettingsPane { destination: root.downloadDestination; onChooseDirectoryRequested: downloadFolder.open(); visible: tabs.currentIndex === root.settingsTabIndex; Layout.fillWidth: true; Layout.fillHeight: true; watcherOnly: root.workspaceMode === "watcher"; onClearQueueRequested: clearDialog.open() }
         Loader {
             id: watchPane
             active: root.workspaceMode !== "browser"; visible: tabs.currentIndex === root.monitorTabIndex

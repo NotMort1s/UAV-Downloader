@@ -6,6 +6,8 @@ ScrollView {
     id: pane
     objectName: "settingsScroll"
     signal clearQueueRequested()
+    signal chooseDirectoryRequested()
+    property string destination: "download"
     property bool watcherOnly: false
     property bool syncing: false
     property bool initialized: false
@@ -140,6 +142,18 @@ ScrollView {
             columnSpacing: 16; rowSpacing: 16
             Layout.fillWidth: true
 
+            SettingsCard {
+                objectName: "directorySettingsCard"
+                visible: !pane.watcherOnly
+                Layout.columnSpan: cards.columns
+                heading: i18n.strings.qt_save_to
+                description: i18n.strings.qt_directory_scope
+                DestinationBar {
+                    directory: pane.destination
+                    onChooseRequested: pane.chooseDirectoryRequested()
+                    onOpenRequested: controller.openFolder(pane.destination)
+                }
+            }
             SettingsCard {
                 objectName: "downloadSettingsCard"
                 heading: i18n.strings.qt_settings_performance

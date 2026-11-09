@@ -48,7 +48,7 @@ def main():
         phase, ticks, page_index, tip_index = [0], [0], [0], [0]
         hovered_at = [0.0]
         video = 'https://jable.tv/videos/help-test/'
-        tips = ['chooseDirectoryButton-destinationInput', 'openDirectoryButton-destinationInput', 'linkImportToggle', 'queueInputButton', 'downloadInputButton', 'linkHelpButton', 'cancelAllButton', 'downloadAllButton', 'clearAllButton', 'saveQueueButton', 'importUrlsButton', 'localSubtitleButton', 'selectTasksButton', 'deselectTasksButton', 'removeSelectedButton', 'retryTaskButton-' + video, 'removeTaskButton-' + video, 'clearMessagesButton', 'themeToggleButton']
+        tips = ['openDownloadDirectoryButton', 'linkImportToggle', 'queueInputButton', 'downloadInputButton', 'linkHelpButton', 'cancelAllButton', 'downloadAllButton', 'clearAllButton', 'saveQueueButton', 'importUrlsButton', 'localSubtitleButton', 'selectTasksButton', 'deselectTasksButton', 'removeSelectedButton', 'retryTaskButton-' + video, 'removeTaskButton-' + video, 'clearMessagesButton', 'themeToggleButton']
 
         class Engine(QtQml.QQmlApplicationEngine):
             def __init__(self):
@@ -116,7 +116,7 @@ def main():
                     elif phase[0] == 1:
                         tabs.setProperty('currentIndex', page_index[0]); phase[0] = 2
                     elif phase[0] == 2:
-                        assert self.obj('downloadDestinationBar').isVisible() == (page_index[0] in (0,1))
+                        assert self.obj('downloadDestinationBar').isVisible() == (page_index[0] == 2)
                         button = self.obj('themeToggleButton'); point = self.point('themeToggleButton')
                         assert 0 <= point.x() < window.width() and 0 <= point.y() < window.height()
                         assert button.width() == 40
@@ -207,7 +207,7 @@ def main():
                         tip_index[0] += 1
                         if tip_index[0] < len(tips): phase[0] = 12
                         else:
-                            observed['checks'].append('19 action tooltips appear after real pointer hover and stay inside minimum window')
+                            observed['checks'].append('18 action tooltips appear after real pointer hover and stay inside minimum window')
                             QTest.mouseMove(window, QPointF(10,10).toPoint())
                             self.obj('selectTasksButton').forceActiveFocus(Qt.TabFocusReason)
                             QTest.keyClick(window, Qt.Key_Tab); hovered_at[0] = time.monotonic(); phase[0] = 14

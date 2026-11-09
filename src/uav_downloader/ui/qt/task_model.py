@@ -4,7 +4,7 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
 class DownloadListModel(QAbstractListModel):
     selectionChanged = Signal()
     FIELDS = ('url', 'name', 'state', 'progress', 'speed', 'error', 'dest', 'action', 'selected', 'local', 'auto_requeues',
-              'downloaded_bytes', 'total_bytes', 'file_bytes', 'size_kind', 'segments_done', 'segments_total', 'size_recorded', 'job_id', 'site', 'resolution', 'filename_template', 'thumbnail', 'eta', 'error_code', 'retry_count', 'next_retry_at', 'not_before', 'created_at', 'updated_at', 'source_kind', 'source_fallback', 'resume_hint', 'resume_requested', 'can_cancel')
+              'downloaded_bytes', 'total_bytes', 'file_bytes', 'size_kind', 'segments_done', 'segments_total', 'size_recorded', 'job_id', 'site', 'resolution', 'filename_template', 'thumbnail', 'eta', 'error_code', 'retry_count', 'next_retry_at', 'not_before', 'created_at', 'updated_at', 'source_kind', 'source_fallback', 'resume_hint', 'resume_requested', 'can_cancel', 'source_height', 'video_width', 'video_height')
     ROLES = {Qt.UserRole + index + 1: field.encode() for index, field in enumerate(FIELDS)}
     ROLE_FIELDS = tuple((role, field.decode()) for role, field in ROLES.items() if field != b'selected')
 
@@ -40,26 +40,40 @@ class DownloadListModel(QAbstractListModel):
             self.selected = selected
             self.selectionChanged.emit()
         old = self._rows
+        old_urls = {row.url for row in old}
         new_urls = {row.url for row in snapshots}
-        # Removing or adding a task must not reset the whole view/scroll position.
-        for index in range(len(old) - 1, -1, -1):
-            if old[index].url not in new_urls:
-                self.beginRemoveRows(QModelIndex(), index, index)
-                old = old[:index] + old[index + 1:]
-                self._rows = old
-                self.endRemoveRows()
-        if tuple(row.url for row in snapshots[:len(old)]) == tuple(row.url for row in old):
-            if len(snapshots) > len(old):
-                self.beginInsertRows(QModelIndex(), len(old), len(snapshots) - 1)
-                old += snapshots[len(old):]
-                self._rows = old
-                self.endInsertRows()
-        elif tuple(row.url for row in old) != tuple(row.url for row in snapshots):
-            # Explicit order changes are rare; progress polling never comes here.
+        common = [row.url for row in snapshots if row.url in old_urls]
+        if common != [row.url for row in old if row.url in new_urls]:
             self.beginResetModel()
             self._rows = snapshots
             self.endResetModel()
             return
+        # Apply contiguous edits without resetting surviving rows or scroll position.
+        end = len(old)
+        while end:
+            end -= 1
+            if old[end].url in new_urls:
+                continue
+            start = end
+            while start and old[start - 1].url not in new_urls:
+                start -= 1
+            self.beginRemoveRows(QModelIndex(), start, end)
+            old = old[:start] + old[end + 1:]
+            self._rows = old
+            self.endRemoveRows()
+            end = start
+        index = 0
+        while index < len(snapshots):
+            if snapshots[index].url in old_urls:
+                index += 1
+                continue
+            start = index
+            while index < len(snapshots) and snapshots[index].url not in old_urls:
+                index += 1
+            self.beginInsertRows(QModelIndex(), start, index - 1)
+            old = old[:start] + snapshots[start:index] + old[start:]
+            self._rows = old
+            self.endInsertRows()
         self._rows = snapshots
         pending_start, pending_end, pending_roles = None, None, None
         for row, (before, after) in enumerate(zip(old, snapshots)):

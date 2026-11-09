@@ -29,7 +29,7 @@ def main():
         from uav_downloader.core.task_queue import DownloadManager
         from uav_downloader.ui.qt import browse_controller
         from PySide6 import QtQml
-        from PySide6.QtCore import QObject, QTimer, QUrl, Signal
+        from PySide6.QtCore import QPointF, QObject, QTimer, QUrl, Signal
         from PySide6.QtGui import QGuiApplication
         from uav_downloader.apps.qt_tasks import main as desktop_main
 
@@ -137,8 +137,9 @@ def main():
                         if next(row for row in manager.get_items() if row.url == pending_url[0]).state != '已暫停':
                             return
                         chooser = self.item('taskFilterChoice')
-                        chooser.setProperty('currentIndex', 5)
-                        chooser.activated.emit(5)
+                        paused_index = chooser.property('model').index('paused')
+                        chooser.setProperty('currentIndex', paused_index)
+                        chooser.activated.emit(paused_index)
                         phase[0] = 7
                     elif phase[0] == 7:
                         if len(tasks.model._rows) != 1:
@@ -189,6 +190,19 @@ def main():
                         assert len(watcher.config['selected_targets']) == 2
                         assert {target['site'] for target in watcher.config['selected_targets']} == {'Huangguo'}
                         report['checks'].append('rendered Watcher exposes Huangguo categories and saves independent folder/date and selections')
+                        target_list = self.item('watchTargetList')
+                        self.target_list_height = target_list.height()
+                        self.watch_button_y = self.item('watchSaveButton').mapToScene(QPointF()).y()
+                        watcher.timer.stop()
+                        watcher._state = dict(watcher.state, title='Fixture media', progress=48, total=1, done=0, speed=32)
+                        watcher.changed.emit()
+                        phase[0] = 12
+                    elif phase[0] == 12:
+                        assert self.item('watchActivityTitle').property('text') == 'Fixture media'
+                        assert self.item('watchTargetList').height() == self.target_list_height
+                        assert self.item('watchSaveButton').mapToScene(QPointF()).y() == self.watch_button_y
+                        report['checks'].append('Watcher activity reserves its space and does not move target controls')
+                        context.contextProperty('watcher').timer.start(100)
                         phase[0] = 99
                     elif phase[0] == 99:
                         self.timer.stop()

@@ -30,11 +30,12 @@ def main():
         directory = args.reload_profile or Path(name)
         os.environ['APPDATA'] = str(directory / 'profile')
         from PySide6 import QtQml
-        from PySide6.QtCore import QObject, QPointF, QTimer, QUrl, Signal, Qt
-        from PySide6.QtGui import QGuiApplication, QDesktopServices
+        from PySide6.QtCore import QCoreApplication, QObject, QPointF, QTimer, QUrl, Signal, Qt
+        from PySide6.QtGui import QGuiApplication, QDesktopServices, QInputMethodEvent
         from PySide6.QtTest import QTest
         from uav_downloader.core import config, paths, task_queue
         from uav_downloader.core.update_service import UpdateService
+        from uav_downloader.ui import preview
         from uav_downloader.ui.qt import browse_controller, update_controller
         from uav_downloader.apps.qt_tasks import main as desktop_main
         paths.select_portable_state_dir = lambda unused: directory / 'portable'
@@ -43,16 +44,24 @@ def main():
             def text(self): return ''
         clipboard = Clipboard(); QGuiApplication.clipboard = lambda self: clipboard
         opened = []; QDesktopServices.openUrl = lambda url: opened.append(url.toLocalFile()) or True
+        preview.webbrowser.open = lambda url, **kwargs: opened.append(url) or True
         chosen = directory / 'chosen'; chosen.mkdir(exist_ok=True)
         override = directory / 'override'; override.mkdir(exist_ok=True)
-        if not args.reload_profile: config._save_prefs(dict(lang=args.language, theme='dark', subtitle_mode='none'))
-        hold = threading.Event(); failed = [False]; calls = []
+        if not args.reload_profile: config._save_prefs(dict(lang=args.language, theme='dark', subtitle_mode='none',
+                                                        resolution='1080', notify_on_complete=False))
+        hold = threading.Event(); cover_ready = threading.Event(); failed = [False]; calls = []
+        video_url = 'https://jable.tv/videos/load-MP4/'
         if args.reload_profile: hold.set()
         def listing(site, base, query, page, language):
             calls.append((site, base, query, page))
             assert hold.wait(20)
             if failed[0]: raise OSError('Offline timeout fixture')
-            return dict(base=base, categories=[dict(name='Latest', url=''), dict(name='Category A', url='https://example.test/category/a/')], videos=[dict(url='https://jable.tv/videos/load-MP4/', title='Fixture video', duration='00:04')])
+            return dict(base=base, categories=[dict(name='Latest', url=''), dict(name='Category A', url='https://example.test/category/a/')], videos=[dict(url=video_url, title='Fixture video', duration='00:04', thumbnail='https://example.test/cover.jpg')])
+        def delayed_cover(*args):
+            from PIL import Image
+            cover_ready.wait(10)
+            return Image.new('RGB', (320,180), '#496888')
+        browse_controller._fetch_thumbnail = delayed_cover
         real_browser = browse_controller.BrowseController
         browse_controller.BrowseController = lambda controller: real_browser(controller, fetcher=listing)
         update_controller.UpdateService = lambda channel=None: UpdateService(channel, checker=lambda: dict(version='3.2.1', html_url='https://example.test', notes='', assets={}))
@@ -85,6 +94,13 @@ def main():
                 point = item.mapToScene(QPointF(item.width()/2, item.height()/2)).toPoint()
                 assert 0 <= point.y() <= self.rootObjects()[0].height(), name
                 QTest.mouseClick(self.rootObjects()[0], Qt.LeftButton, Qt.NoModifier, point)
+            def card_geometry(self, card):
+                geometry = {}
+                for name in ('browseCoverSlot', 'browseCardTitle', 'browseOpenCardButton'):
+                    item = card.findChild(QObject, name)
+                    position = item.mapToScene(QPointF())
+                    geometry[name] = (position.x(),position.y(),item.width(),item.height())
+                return geometry
             def capture(self, label):
                 path = args.output.with_name(args.output.stem + '-' + label + '.png')
                 assert self.rootObjects()[0].grabWindow().save(str(path))
@@ -107,7 +123,8 @@ def main():
                             expected = override if args.override else chosen
                             assert Path(window.property('downloadDestination')) == expected
                             assert Path(config.get_download_directory()) == chosen, (config.get_download_directory(),str(chosen))
-                            assert all(row.file_bytes > 0 and row.size_recorded for row in tasks.service.manager.snapshot_items())
+                            assert all(row.file_bytes > 0 and row.size_recorded and (row.video_width, row.video_height) == (640,360)
+                                       for row in tasks.service.manager.snapshot_items())
                             observed['checks'].append('fresh process: explicit directory wins; saved directory and size records restored')
                             phase[0] = 99; return
                         window.resize(1280,820); phase[0] = 1
@@ -124,7 +141,22 @@ def main():
                             self.capture('loading'); hold.set(); phase[0] = 2
                     elif phase[0] == 2:
                         if browser.loading: return
-                        assert browser.status == 'success'; self.capture('wide')
+                        assert browser.status == 'success'
+                        card = self.obj('browseCard-' + video_url)
+                        loading = card.findChildren(QObject)
+                        if not any(obj.property('text') == context.contextProperty('i18n').strings['qt_cover_loading']
+                                   and obj.property('visible') for obj in loading):
+                            return
+                        self.cover_layout = self.card_geometry(card)
+                        cover_ready.set(); phase[0] = 2.1
+                    elif phase[0] == 2.1:
+                        card = self.obj('browseCard-' + video_url)
+                        if any(obj.property('text') == context.contextProperty('i18n').strings['qt_cover_loading']
+                               and obj.property('visible') for obj in card.findChildren(QObject)):
+                            return
+                        assert self.card_geometry(card) == self.cover_layout
+                        observed['checks'].append('delayed cover completes without moving cover, title or action')
+                        self.capture('wide')
                         self.obj('browseSearchInput').setProperty('text','keyword'); self.click('browseSearchButton'); phase[0] = 3
                     elif phase[0] == 3:
                         if browser.loading: return
@@ -175,16 +207,41 @@ def main():
                         observed['checks'].append('settings has the only directory picker and opens the shared native dialog')
                         tabs.setProperty('currentIndex',window.property('browseTabIndex')); phase[0] = 9.2
                     elif phase[0] == 9.2:
-                        self.click('browseSelectionMenuButton'); phase[0] = 9.3
-                    elif phase[0] == 9.3:
-                        self.click('selectVisibleMenuItem'); phase[0] = 9.4
-                    elif phase[0] == 9.4:
+                        self.click('browseCard-' + video_url); phase[0] = 20
+                    elif phase[0] == 20:
+                        if browser.selectedCount != 1: return
+                        card = self.obj('browseCard-' + video_url)
+                        center = card.mapToScene(QPointF(card.width()/2,card.height()/2)).toPoint()
+                        QTest.mouseDClick(window, Qt.LeftButton, Qt.NoModifier, center)
+                        phase[0] = 21
+                    elif phase[0] == 21:
+                        if not opened or opened[-1] != video_url: return
+                        assert browser.selectedCount == 1 and opened.count(video_url) == 1
+                        self.click('browseOpenCardButton'); phase[0] = 22
+                    elif phase[0] == 22:
+                        assert browser.selectedCount == 1 and opened.count(video_url) == 2
+                        self.click('browseCard-' + video_url); phase[0] = 23
+                    elif phase[0] == 23:
+                        if browser.selectedCount: return
+                        button = self.obj('browseSelectionMenuButton')
+                        center = button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
+                        QTest.mouseMove(window, center); phase[0] = 24
+                    elif phase[0] == 24:
+                        if not self.obj('browseSelectionMenu').property('visible'): return
+                        choice = self.obj('selectVisibleMenuItem')
+                        center = choice.mapToScene(QPointF(choice.width()/2,choice.height()/2)).toPoint()
+                        QTest.mouseMove(window, center); self.hover_ticks = ticks[0]; phase[0] = 25
+                    elif phase[0] == 25:
+                        if ticks[0] - self.hover_ticks < 3: return
+                        assert self.obj('browseSelectionMenu').property('visible')
+                        self.click('selectVisibleMenuItem'); phase[0] = 26
+                    elif phase[0] == 26:
                         assert browser.selectedCount == 1
-                        self.click('reviewSelectionButton'); phase[0] = 9.5
-                    elif phase[0] == 9.5:
+                        self.click('reviewSelectionButton'); phase[0] = 27
+                    elif phase[0] == 27:
                         assert self.obj('selectionReviewDialog').property('visible')
                         self.obj('selectionReviewDialog').reject()
-                        observed['checks'].append('selection menu selects visible cards and the sole review entry opens selection review')
+                        observed['checks'].append('card single/double clicks, explicit page link, hover menu and review work')
                         phase[0] = 9.6
                     elif phase[0] == 9.6:
                         width,height,theme,summary = layout_cases[layout_index[0]]
@@ -212,12 +269,34 @@ def main():
                         if layout_index[0] < len(layout_cases): phase[0] = 9.6
                         else:
                             tasks._summary = ''; tasks.workflowChanged.emit()
-                            tabs.setProperty('currentIndex',window.property('tasksTabIndex')); phase[0] = 10
+                            phase[0] = 28
+                    elif phase[0] == 28:
+                        self.click('quickDownloadButton'); phase[0] = 29
+                    elif phase[0] == 29:
+                        if tasks.submittingBatch or browser.selectedCount or not tasks.summary: return
+                        row, = tasks.service.manager.snapshot_items()
+                        assert row.url == video_url and row.dest == str(chosen) and row.resolution == '1080'
+                        assert not self.obj('selectionReviewDialog').property('visible')
+                        self.click('browseCard-' + video_url); phase[0] = 30
+                    elif phase[0] == 30:
+                        if not browser.selectedCount: return
+                        self.click('quickDownloadButton'); phase[0] = 31
+                    elif phase[0] == 31:
+                        if tasks.submittingBatch or not tasks.duplicateUrl: return
+                        assert len(tasks.service.manager.snapshot_items()) == 1
+                        self.click('browseViewDuplicateButton'); phase[0] = 32
+                    elif phase[0] == 32:
+                        assert tabs.property('currentIndex') == window.property('tasksTabIndex')
+                        assert tasks.taskGroup == 'all' and tasks.taskSearch == video_url
+                        assert [row.url for row in tasks.model._rows] == [video_url]
+                        observed['checks'].append('direct download uses saved quality and destination, duplicate link locates the existing record')
+                        tasks.setTaskSearch('')
+                        self.click('taskGroup-pending'); phase[0] = 10
                     elif phase[0] == 10:
                         assert self.obj('openDownloadDirectoryButton').isVisible()
                         assert not self.obj('destinationInput').isVisible()
                         self.click('linkImportToggle')
-                        self.obj('urlInput').setProperty('text','https://jable.tv/videos/load-MP4/\nhttps://jable.tv/videos/load-HLS/\nhttps://jable.tv/videos/load-UNKNOWN/')
+                        self.obj('urlInput').setProperty('text','https://jable.tv/videos/load-HLS/\nhttps://jable.tv/videos/load-UNKNOWN/')
                         phase[0] = 10.5
                     elif phase[0] == 10.5:
                         self.click('downloadInputButton'); phase[0] = 11
@@ -235,7 +314,24 @@ def main():
                             elif hls: assert row.total_bytes == -1 and row.segments_done==row.segments_total, (row.url,row.total_bytes,row.segments_done,row.segments_total)
                             else: assert row.downloaded_bytes==row.total_bytes==row.file_bytes
                         assert not self.obj('urlInput').isVisible()
-                        assert self.obj('taskList').height()>=118
+                        assert self.obj('taskList').height()>=94
+                        assert all((row.video_width, row.video_height) == (640,360) for row in rows), rows
+                        if tasks.taskGroupCounts['done'] != 3: return
+                        assert tasks.taskGroup == 'pending' and not tasks.model._rows
+                        self.click('taskGroup-done'); phase[0] = 12
+                    elif phase[0] == 12:
+                        rows = tasks.service.manager.snapshot_items()
+                        assert len(tasks.model._rows) == 3
+                        assert tasks.taskGroupCounts == {'pending':0,'done':3,'all':3}
+                        self.click('taskSearchInput')
+                        event = QInputMethodEvent(); event.setCommitString('load-HLS')
+                        QCoreApplication.sendEvent(window.activeFocusItem(), event)
+                        phase[0] = 13
+                    elif phase[0] == 13:
+                        assert len(tasks.model._rows) == 1 and tasks.model._rows[0].url.endswith('load-HLS/')
+                        rows = tasks.service.manager.snapshot_items()
+                        assert len(rows) == 3
+                        observed['checks'].append('completed tasks stay recorded, appear in Completed and can be searched')
                         observed['checks'].append('real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses')
                         observed['sizes'] = [dict(url=row.url.rsplit('/',2)[-2], downloaded_bytes=row.downloaded_bytes,total_bytes=row.total_bytes,file_bytes=row.file_bytes,kind=row.size_kind) for row in rows]
                         observed['media'] = media.verify(); observed['active_size_samples']=active_sizes
@@ -243,14 +339,14 @@ def main():
                     elif phase[0] == 99:
                         observed['dpr'] = window.devicePixelRatio(); self.timer.stop(); tasks.requestClose()
                 except Exception as error:
-                    observed['traceback'] = traceback.format_exc(); self.capture('failure-debug'); hold.set(); observed['failure_rows'] = [dict(state=row.state,error=row.error) for row in tasks.service.manager.snapshot_items()]; observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})'); self.timer.stop(); tasks.discardAndClose()
+                    observed['traceback'] = traceback.format_exc(); self.capture('failure-debug'); hold.set(); cover_ready.set(); observed['failure_rows'] = [dict(state=row.state,error=row.error) for row in tasks.service.manager.snapshot_items()]; observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})'); self.timer.stop(); tasks.discardAndClose()
 
         QtQml.QQmlApplicationEngine = Engine
         argv = ['--workspace','browser','--queue',str(directory/'queue.csv'),'--watch-state',str(directory/'watcher')]
         if args.override: argv += ['--dest',str(override)]
         try: result = desktop_main(argv)
         finally:
-            hold.set()
+            hold.set(); cover_ready.set()
             if media: media.close()
         observed.update(exit_code=result,final_phase=phase[0])
         args.output.write_text(json.dumps(observed,indent=2)+'\n',encoding='utf-8'); print(json.dumps({key: observed[key] for key in ('checks','errors','language','exit_code','final_phase')}),flush=True)

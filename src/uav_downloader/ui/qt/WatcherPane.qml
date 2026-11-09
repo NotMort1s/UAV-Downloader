@@ -202,8 +202,22 @@ ColumnLayout {
         Button { text: i18n.strings.st_stop; enabled: watcher.state.running && !watcher.state.stopping; onClicked: watcher.stop() }
         Label { text: watcher.state.status; Layout.fillWidth: true; elide: Text.ElideRight }
     }
-    Label { visible: (watcher.state.title || watcher.state.scan || "").length > 0; text: watcher.state.title || watcher.state.scan; Layout.fillWidth: true; elide: Text.ElideRight; textFormat: Text.PlainText }
-    ProgressBar { visible: (watcher.state.title || watcher.state.scan || "").length > 0; Layout.fillWidth: true; value: watcher.state.progress / 100; indeterminate: watcher.state.progress < 0 }
+    Label {
+        id: activityTitle
+        objectName: "watchActivityTitle"
+        text: watcher.state.title || watcher.state.scan || ""
+        Layout.fillWidth: true
+        Layout.preferredHeight: watchTitleMetrics.height
+        elide: Text.ElideRight; textFormat: Text.PlainText
+        FontMetrics { id: watchTitleMetrics; font: activityTitle.font }
+    }
+    ProgressBar {
+        objectName: "watchActivityProgress"
+        opacity: activityTitle.text.length > 0 ? 1 : 0
+        Layout.fillWidth: true
+        value: watcher.state.progress / 100
+        indeterminate: opacity > 0 && watcher.state.progress < 0
+    }
     RowLayout {
         Layout.fillWidth: true
         Label {

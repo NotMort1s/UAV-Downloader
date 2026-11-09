@@ -26,6 +26,8 @@ def test_transfer_context_round_trips_and_snapshot_is_immutable(tmp_path):
     manager = DownloadManager()
     item = manager.add_item('https://supjav.com/123.html', state='未完成', dest=str(tmp_path), resolution='720')
     item.transfer_info = TransferInfo('direct', True, 'resuming')
+    item.source_height = 720
+    item.video_width, item.video_height = 1280, 720
     before, = manager.snapshot_items()
     path = tmp_path / 'queue.csv'
     manager.save_csv(str(path))
@@ -35,6 +37,7 @@ def test_transfer_context_round_trips_and_snapshot_is_immutable(tmp_path):
     assert after.transfer_info == before.transfer_info
     assert after.source_kind == 'direct' and after.source_fallback
     assert after.resume_hint == 'resuming' and after.resolution == '720'
+    assert (after.source_height, after.video_width, after.video_height) == (720, 1280, 720)
     item.transfer_info = TransferInfo('direct', False, 'restart_required')
     assert before.resume_hint == 'resuming'
 
@@ -43,10 +46,12 @@ def test_progress_captures_actual_source_context_from_owned_job():
     manager = DownloadManager()
     item = manager.add_item('https://supjav.com/123.html', state='下載中')
     task = _DownloadTask(item.url, 'download', manager.cancellation_epoch, job_id=item.job_id)
-    task.job = SimpleNamespace(_progress_unit='bytes', transfer_info=TransferInfo('direct', True, 'full_response'))
+    task.job = SimpleNamespace(_progress_unit='bytes', transfer_info=TransferInfo('direct', True, 'full_response'),
+                               _direct_source_height=480, _media_descriptor={'kind': 'hls', 'variant': {'height': 1080}})
     manager._active[item.url] = task
     manager._on_context_progress(task, 4, 16, 10)
-    assert manager.snapshot_items()[0].transfer_info == task.job.transfer_info
+    row, = manager.snapshot_items()
+    assert row.transfer_info == task.job.transfer_info and row.source_height == 480
     manager.cancel_all(cleanup=False)
     assert manager.wait_stopped(timeout=1)
 

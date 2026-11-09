@@ -4,7 +4,11 @@ import QtQuick.Layouts
 
 ColumnLayout {
     id: pane
+    signal tasksRequested(string url)
     property bool dark: true
+    readonly property bool canSubmit: controller.ready && !controller.closing
+                                      && !browser.loading && !browser.scanning
+                                      && !controller.submittingBatch && browser.selectedCount > 0
     property string destination: "download"
     property bool syncing: false
     function syncFilters() {
@@ -99,6 +103,8 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
+        Layout.minimumHeight: 32
+        Layout.preferredHeight: 32
         BusyIndicator { objectName: "browseLoadingIndicator"; running: browser.loading; visible: running; padding: 2; palette.dark: palette.highlight; Layout.preferredWidth: 32; Layout.preferredHeight: 32 }
         Label {
             objectName: "browseLoadStatus"; Layout.fillWidth: true; Layout.minimumWidth: 0
@@ -111,7 +117,7 @@ ColumnLayout {
             HoverHandler { id: statusHover }
             ToolTip.visible: statusHover.hovered; ToolTip.text: text
         }
-        Button { objectName: "browseRetryButton"; visible: browser.status === "error"; text: i18n.strings.retry_short; onClicked: browser.retryLoad() }
+        Button { objectName: "browseRetryButton"; Layout.preferredHeight: 32; visible: browser.status === "error"; text: i18n.strings.retry_short; onClicked: browser.retryLoad() }
     }
     ColumnLayout {
         objectName: "browseFeedback"
@@ -122,10 +128,26 @@ ColumnLayout {
             text: browser.selectionMessage; textFormat: Text.PlainText; wrapMode: Text.Wrap
             Layout.fillWidth: true; Layout.minimumHeight: implicitHeight
         }
-        Label {
-            objectName: "browseQueueSummary"; visible: controller.summary.length > 0
-            text: controller.summary; textFormat: Text.PlainText; wrapMode: Text.Wrap
-            Layout.fillWidth: true; Layout.minimumHeight: implicitHeight
+        RowLayout {
+            visible: controller.summary.length > 0
+            Layout.fillWidth: true
+            Label {
+                objectName: "browseQueueSummary"
+                text: controller.summary; textFormat: Text.PlainText; wrapMode: Text.Wrap
+                Layout.fillWidth: true; Layout.minimumHeight: implicitHeight
+            }
+            ActionButton {
+                objectName: "browseViewTasksButton"
+                text: i18n.strings.qt_view_tasks
+                onClicked: pane.tasksRequested("")
+            }
+            ActionButton {
+                objectName: "browseViewDuplicateButton"
+                visible: controller.duplicateUrl.length > 0
+                text: i18n.strings.qt_view_duplicate
+                helpText: controller.duplicateUrl
+                onClicked: pane.tasksRequested(controller.duplicateUrl)
+            }
         }
     }
     GridView {
@@ -151,23 +173,84 @@ ColumnLayout {
             required property string versionBadge
             width: cards.cellWidth; height: cards.cellHeight
             Rectangle {
+                id: card
+                objectName: "browseCard-" + url
                 anchors.fill: parent; anchors.margins: 8; radius: 8
                 color: pane.dark ? "#252b39" : "white"
-                border.color: selected ? "#4da6ff" : "transparent"; border.width: 2
+                border.color: selected || activeFocus ? "#4da6ff" : "transparent"
+                border.width: selected ? 3 : 2
+                activeFocusOnTab: true
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: title
+                Accessible.description: i18n.strings.qt_browse_card_help
+                Accessible.checked: selected
+                Accessible.onPressAction: browser.select(index, !selected)
+                Keys.onSpacePressed: browser.select(index, !selected)
+                Keys.onReturnPressed: browser.preview(url)
+                TapHandler {
+                    gesturePolicy: TapHandler.DragThreshold
+                    exclusiveSignals: TapHandler.SingleTap | TapHandler.DoubleTap
+                    onSingleTapped: function(point) {
+                        if (openLink.contains(openLink.mapFromItem(card, point.position))) return
+                        card.forceActiveFocus(Qt.MouseFocusReason)
+                        browser.select(index, !selected)
+                    }
+                    onDoubleTapped: function(point) {
+                        if (!openLink.contains(openLink.mapFromItem(card, point.position)))
+                            browser.preview(url)
+                    }
+                }
                 ColumnLayout {
                     anchors.fill: parent; anchors.margins: 12
-                    Image { id: cover; source: imageSource; asynchronous: true; fillMode: Image.PreserveAspectFit; Layout.fillWidth: true; Layout.preferredHeight: Math.max(70, cards.cellHeight - 120) }
-                    Label { visible: cover.status === Image.Loading; text: i18n.strings.qt_cover_loading; font.pixelSize: 12; Layout.fillWidth: true }
-                    Label { text: title; textFormat: Text.PlainText; color: pane.dark ? "white" : "#202430"; Layout.fillWidth: true; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight }
+                    spacing: 4
+                    Rectangle {
+                        objectName: "browseCoverSlot"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 52
+                        color: pane.dark ? "#1c2130" : "#e0e4ed"
+                        clip: true; radius: 4
+                        Image {
+                            id: cover; objectName: "browseCardCover"
+                            anchors.fill: parent
+                            source: imageSource; asynchronous: true; fillMode: Image.PreserveAspectFit
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            visible: cover.status === Image.Loading || cover.status === Image.Error
+                            text: cover.status === Image.Loading ? i18n.strings.qt_cover_loading : i18n.strings.qt_cover_unavailable
+                            font.pixelSize: 12
+                        }
+                    }
+                    Label {
+                        id: cardTitle
+                        objectName: "browseCardTitle"
+                        text: title; textFormat: Text.PlainText
+                        Layout.fillWidth: true
+                        Layout.minimumHeight: titleMetrics.height * 2
+                        Layout.preferredHeight: Layout.minimumHeight
+                        Layout.maximumHeight: Layout.minimumHeight
+                        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                        FontMetrics { id: titleMetrics; font: cardTitle.font }
+                    }
                     RowLayout {
+                        Layout.fillWidth: true
                         Label {
                             visible: versionBadge !== ""
                             text: versionBadge === "uncensored" ? i18n.strings.qt_badge_uncensored : i18n.strings.qt_badge_chinese
                             color: versionBadge === "uncensored" ? "#ed916c" : "#4da6ff"
                         }
-                        Label { text: duration; textFormat: Text.PlainText; color: "#8490a5"; Layout.fillWidth: true }
-                        CheckBox { text: i18n.strings.select; checked: selected; onClicked: browser.select(index, checked) }
-                        Button { text: i18n.strings.preview_browser; onClicked: browser.preview(url); ToolTip.visible: hovered; ToolTip.text: i18n.strings.preview_opened }
+                        Label { text: duration; textFormat: Text.PlainText; color: palette.placeholderText; Layout.fillWidth: true }
+                        Label {
+                            visible: selected
+                            text: "✓ " + i18n.strings.qt_browse_selected_badge
+                            color: pane.dark ? "#8fc9ff" : "#2167a3"
+                        }
+                        ActionButton {
+                            id: openLink; objectName: "browseOpenCardButton"
+                            text: i18n.strings.qt_open_card
+                            helpText: i18n.strings.qt_browse_card_help
+                            Layout.preferredHeight: 32
+                            onClicked: browser.preview(url)
+                        }
                     }
                 }
             }
@@ -187,11 +270,39 @@ ColumnLayout {
         Label { objectName: "browseSelectedCount"; text: i18n.strings.qt_selected_tasks.replace("{n}", browser.selectedCount) }
         Button {
             id: selectionButton; objectName: "browseSelectionMenuButton"
+            property bool openedByHover: false
             text: i18n.strings.select + " ▾"
-            onClicked: selectionMenu.popup()
+            onHoveredChanged: {
+                if (hovered && !selectionMenu.visible) openSelectionMenu.restart()
+                else openSelectionMenu.stop()
+            }
+            onClicked: {
+                openSelectionMenu.stop()
+                openedByHover = false
+                if (!selectionMenu.visible) selectionMenu.open()
+                else selectionMenu.contentItem.forceActiveFocus()
+            }
+            Timer {
+                id: openSelectionMenu
+                interval: 250
+                onTriggered: {
+                    if (!selectionButton.hovered || selectionMenu.visible) return
+                    selectionButton.openedByHover = true
+                    selectionMenu.open()
+                }
+            }
+            Timer {
+                interval: 300
+                running: selectionMenu.visible && selectionButton.openedByHover
+                         && !selectionButton.hovered && !menuHover.hovered
+                onTriggered: selectionMenu.close()
+            }
             Menu {
                 id: selectionMenu; objectName: "browseSelectionMenu"
                 y: -height
+                focus: !selectionButton.openedByHover
+                modal: false
+                HoverHandler { id: menuHover; parent: selectionMenu.contentItem }
                 MenuItem { objectName: "selectVisibleMenuItem"; text: i18n.strings.select_all_btn; enabled: !browser.loading && !browser.scanning; onTriggered: browser.selectAll(true) }
                 MenuItem { objectName: "deselectVisibleMenuItem"; text: i18n.strings.qt_deselect_visible; enabled: !browser.loading && !browser.scanning; onTriggered: browser.selectAll(false) }
                 MenuSeparator {}
@@ -199,7 +310,31 @@ ColumnLayout {
                 MenuItem { objectName: "clearSelectionMenuItem"; text: i18n.strings.clear_selection_btn; enabled: !browser.scanning && browser.selectedCount > 0; onTriggered: browser.clearSelection() }
             }
         }
-        Button { objectName: "reviewSelectionButton"; text: i18n.strings.review_selected_btn; highlighted: true; enabled: controller.ready && !controller.closing && !browser.scanning && browser.selectedCount > 0; onClicked: selectionReview.open() }
+        Button {
+            objectName: "reviewSelectionButton"
+            text: i18n.strings.review_selected_btn
+            enabled: pane.canSubmit
+            onClicked: selectionReview.open()
+        }
+        ActionButton {
+            objectName: "quickDownloadButton"
+            text: controller.submittingBatch ? i18n.strings.qt_browse_submitting
+                  : i18n.strings.qt_download_selection.replace("{n}", browser.selectedCount)
+            helpText: i18n.strings.qt_download_selection_help
+            highlighted: true; enabled: pane.canSubmit && !settings.busy
+            palette.dark: enabled ? "#276393" : pane.dark ? "#303848" : "#e0e4ed"
+            palette.brightText: enabled ? "white" : palette.placeholderText
+            onClicked: browser.submitSelection(pane.destination, true, {
+                resolution: settings.values.resolution,
+                filename_template: settings.values.filename_template
+            })
+        }
+    }
+    Label {
+        Layout.fillWidth: true
+        text: i18n.strings.qt_browse_card_help
+        color: palette.placeholderText
+        font.pixelSize: 12
     }
 
 }

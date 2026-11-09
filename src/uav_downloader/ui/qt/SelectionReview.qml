@@ -34,8 +34,8 @@ Dialog {
         }
     }
     footer: DialogButtonBox {
-        Button { objectName: "reviewQueueButton"; text: i18n.strings.selection_preview_add; enabled: browser.selectedCount > 0; onClicked: { browser.submitSelection(review.destination, false, {resolution: resolution.currentText, filename_template: template.text}); review.close() } }
-        Button { objectName: "reviewDownloadButton"; text: i18n.strings.selection_preview_download; enabled: browser.selectedCount > 0; onClicked: { browser.submitSelection(review.destination, true, {resolution: resolution.currentText, filename_template: template.text}); review.close() } }
+        Button { objectName: "reviewQueueButton"; text: i18n.strings.selection_preview_add; enabled: browser.selectedCount > 0 && !controller.submittingBatch; onClicked: { browser.submitSelection(review.destination, false, {resolution: resolution.currentText, filename_template: template.text}); review.close() } }
+        Button { objectName: "reviewDownloadButton"; text: i18n.strings.selection_preview_download; enabled: browser.selectedCount > 0 && !controller.submittingBatch; onClicked: { browser.submitSelection(review.destination, true, {resolution: resolution.currentText, filename_template: template.text}); review.close() } }
         Button { text: i18n.strings.selection_preview_cancel; onClicked: review.close() }
     }
 }

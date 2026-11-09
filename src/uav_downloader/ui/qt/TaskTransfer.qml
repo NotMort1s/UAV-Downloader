@@ -42,10 +42,23 @@ ColumnLayout {
         value: info.row ? info.row.progress / 100 : 0
         indeterminate: !!info.row && info.row.state === "下載中" && info.row.size_kind !== "segments" && info.row.total_bytes < 0 && info.row.file_bytes < 0
     }
-    Label { objectName: "taskSizeLabel"; text: info.description(); wrapMode: Text.Wrap; Layout.fillWidth: true; font.pixelSize: 12 }
+    Label {
+        id: sizeLabel
+        objectName: "taskSizeLabel"
+        text: info.description()
+        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+        Layout.fillWidth: true; Layout.preferredHeight: metricFont.height * 2
+        font.pixelSize: 12
+        FontMetrics { id: metricFont; font: sizeLabel.font }
+        HoverHandler { id: sizeHover }
+        ToolTip.visible: sizeHover.hovered && truncated; ToolTip.text: text
+    }
     Label {
         text: info.progressText()
-        visible: text.length > 0
-        wrapMode: Text.Wrap; Layout.fillWidth: true; color: palette.placeholderText; font.pixelSize: 12
+        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+        Layout.fillWidth: true; Layout.preferredHeight: metricFont.height * 2
+        color: palette.placeholderText; font.pixelSize: 12
+        HoverHandler { id: progressHover }
+        ToolTip.visible: progressHover.hovered && truncated; ToolTip.text: text
     }
 }

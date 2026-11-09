@@ -14,37 +14,36 @@ queue individual videos from JableTV, MissAV, SupJav, Hanime1, and Huangguo.
    Huangguo offers AI short-drama and animated-drama categories; listing cards
    expand into the actual episode links provided by the site. Pasting a video
    URL queues only that episode (the series root is episode 1).
-3. Select the current page, select cards across pages, or select every unique
-   result from the current search/listing.
-4. Review the selection, remove unwanted cards, and choose a resolution and
-   filename template for the batch.
-5. Add the selection to the persistent queue or download it immediately. The
-   result summary reports new, duplicate, and unsupported URLs separately.
-6. Follow progress on the Download tab while continuing to browse.
+3. Click a card to select or deselect it. The **Select** menu opens on hover
+   or click and offers actions for the current page or the full result set.
+   Selections carry across pages.
+4. Click **Download (N)** to start with the saved quality, naming rule, and
+   download folder. Open **Review selection** to inspect the list, change
+   options for this batch, or add it to the queue for later.
+5. The result summary lists new, duplicate, and unsupported URLs. Use
+   **View tasks** to check progress or open the first duplicate's existing task.
 
 URLs can also be pasted explicitly or imported from UTF-8 text, CSV, and JSON
 files. Copying a URL only fills the input; it no longer changes the persistent
 queue without a user action. Queue/history snapshots can be exported as CSV or
 JSON.
 
-The Download tab can filter All, Active, Queued, Failed, History, and Paused
-items. Each row shows its source, video code, resolution, optional thumbnail,
-progress, speed, and ETA. Clicking the detail line copies structured diagnostic
-data. Active and queued jobs can be paused without deleting validated temporary
-chunks, then resumed later. Cancel and Clear remain destructive and require
-confirmation.
+The Tasks tab opens on **To do**. Successful tasks appear under
+**Completed**, ordered by most recent completion, and remain in **All tasks**.
+Search by title, video code, or URL. The task row shows a measured file
+resolution when available, or the quality advertised by the source. Hover
+over the quality line to see the preference, source label, and file dimensions.
+Click the detail line to copy structured diagnostic data. Active and queued
+jobs can be paused and resumed. Stop leaves a record in the task list.
 
 ## Controls
 
 ### Source-player preview
 
-Each video card has **Preview ↗** beside Select. It opens the original source
-page and its full player in the default system browser, without starting a
-download or changing the queue/selection. It uses that browser's own session
-and proxy settings, not the app's proxy or clearance settings. Site access,
-availability and playback controls remain the provider's responsibility.
-This is not a Tk-embedded video player or a short trailer. The separate request
-for playback embedded inside UAV Browser remains tracked in issue #55.
+Double-click a card or choose **Open page ↗** to open the original source
+page and its full player in the default system browser. The card keeps its
+selection. With keyboard focus on a card, press Space to toggle selection or
+Enter to open the page. Playback uses the browser's session and proxy settings.
 
 ### Download settings
 

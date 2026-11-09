@@ -12,7 +12,7 @@ from uav_downloader.core.task_outcome import is_completed_successfully
 from uav_downloader.ui.qt.task_model import DownloadListModel
 from uav_downloader.i18n.locales import T
 from uav_downloader.i18n.qt_strings import translate as QT
-from uav_downloader.apps.downloads import filter_items, ACTIVE_STATES, QUEUED_STATES
+from uav_downloader.apps.downloads import filter_items, video_code, ACTIVE_STATES, QUEUED_STATES
 
 
 class TaskController(QObject):
@@ -32,6 +32,7 @@ class TaskController(QObject):
     batchCompleted = Signal(str)
     batchAdded = Signal('QVariantList')
     controlChanged = Signal()
+    taskViewChanged = Signal()
 
     def __init__(self, path, parent=None, service=None):
         super().__init__(parent)
@@ -52,6 +53,10 @@ class TaskController(QObject):
         self._folders = {}
         self._batch_futures = {}
         self._filter = 'all'
+        self._group = 'pending'
+        self._search = ''
+        self._duplicate_url = ''
+        self._group_counts = dict(pending=0, done=0, all=0)
         self._summary = ''
         self._batch_busy = False
         self._batch_urls = set()
@@ -100,17 +105,72 @@ class TaskController(QObject):
     @Property(str, notify=workflowChanged)
     def summary(self): return self._summary
 
+    @Property(str, notify=workflowChanged)
+    def duplicateUrl(self): return self._duplicate_url
+
+    @Property(bool, notify=workflowChanged)
+    def submittingBatch(self): return bool(self._batch_futures)
+
+    @Property(str, notify=taskViewChanged)
+    def taskGroup(self): return self._group
+
+    @Property(str, notify=taskViewChanged)
+    def taskSearch(self): return self._search
+
+    @Property('QVariantMap', notify=taskViewChanged)
+    def taskGroupCounts(self): return self._group_counts
+
+    @Slot(str)
+    def setTaskGroup(self, value):
+        if value not in {'pending', 'done', 'all'} or value == self._group:
+            return
+        self._group = value
+        self._filter = 'all'
+        self.taskViewChanged.emit()
+        self.poll()
+
+    @Slot(str)
+    def setTaskSearch(self, value):
+        if value != self._search:
+            self._search = value
+            self.taskViewChanged.emit()
+            self.poll()
+
     @Slot(str)
     def setFilter(self, value):
         if value in {'all', 'active', 'queued', 'failed', 'done', 'paused'}:
             self._filter = value
             self.poll()
 
+    def _refresh_task_view(self, rows):
+        completed = [row for row in rows if is_completed_successfully(row)]
+        counts = dict(pending=len(rows) - len(completed), done=len(completed), all=len(rows))
+        if counts != self._group_counts:
+            self._group_counts = counts
+            self.taskViewChanged.emit()
+        if self._group == 'done' or self._filter == 'done':
+            visible = sorted(completed, key=lambda row: row.updated_at, reverse=True)
+        elif self._group == 'pending':
+            completed_urls = {row.url for row in completed}
+            visible = [row for row in rows if row.url not in completed_urls]
+        else:
+            visible = rows
+        if self._filter != 'done':
+            visible = filter_items(visible, self._filter)
+        query = self._search.strip().casefold()
+        if query:
+            visible = [row for row in visible if query in row.name.casefold()
+                       or query in row.url.casefold() or query in video_code(row.url, row.name).casefold()]
+        self.model.refresh(visible)
+
     @Slot('QVariantList', str, bool, 'QVariantMap')
     def addBatch(self, videos, dest, start, options):
+        if self._batch_futures:
+            return
         future = self._command('add_batch', videos, dest, start, options)
         if future is not None:
             self._batch_futures[future] = [video.get('url', '') for video in videos]
+            self.workflowChanged.emit()
 
     @Slot(QUrl)
     def exportQueue(self, url):
@@ -255,6 +315,8 @@ class TaskController(QObject):
     @Slot(bool)
     def setTaskViewActive(self, active):
         self._view_active = active
+        if active and self._ready:
+            self.poll()
 
     def addCloseService(self, service):
         self._close_services.append(service)
@@ -310,6 +372,7 @@ class TaskController(QObject):
                     if future in self._batch_futures:
                         submitted_urls = self._batch_futures.pop(future)
                         self._summary = T('queue_summary', **result)
+                        self._duplicate_url = next(iter(result.get('duplicate_urls', ())), '')
                         self.workflowChanged.emit()
                         self.batchAdded.emit(submitted_urls)
                     if folder and not QDesktopServices.openUrl(QUrl.fromLocalFile(result)):
@@ -322,7 +385,8 @@ class TaskController(QObject):
                         self._ready = True
                         self.readyChanged.emit()
                 except Exception as exc:
-                    self._batch_futures.pop(future, None)
+                    if self._batch_futures.pop(future, None) is not None:
+                        self.workflowChanged.emit()
                     self.errorOccurred.emit(str(exc))
                     self.logsAppended.emit(str(exc))
         for console in (self.console, self.stderr_console):
@@ -335,10 +399,10 @@ class TaskController(QObject):
                 self.errorOccurred.emit(self.service.errors.get_nowait())
             except queue.Empty:
                 break
+        rows = self.service.manager.snapshot_items() if self._view_active or not self._closing else ()
         if self._view_active:
-            self.model.refresh(filter_items(self.service.manager.snapshot_items(), self._filter))
+            self._refresh_task_view(rows)
         if not self._closing:
-            rows = self.service.manager.snapshot_items()
             busy = any(row.state in ACTIVE_STATES or row.state in QUEUED_STATES for row in rows)
             self._batch_urls.update(row.url for row in rows if row.state in ACTIVE_STATES or row.state in QUEUED_STATES)
             if self._batch_busy and not busy:

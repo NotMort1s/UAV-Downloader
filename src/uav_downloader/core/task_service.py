@@ -188,7 +188,8 @@ class TaskService:
                 raise ValueError('Invalid batch options')
             if start:
                 self._prepare_destination(dest)
-            added = duplicates = unsupported = started = 0
+            added = unsupported = started = 0
+            duplicate_urls = []
             from uav_downloader import sites
             for video in videos:
                 url = video.get('url', '')
@@ -196,7 +197,7 @@ class TaskService:
                     unsupported += 1
                     continue
                 if self.manager.contains(url):
-                    duplicates += 1
+                    duplicate_urls.append(url)
                     continue
                 self.manager.add_item(url, name=video.get('title', ''), state='等待中', dest=dest,
                     source_subtitle_evidence=trusted_chinese_subtitle_evidence(video),
@@ -205,7 +206,8 @@ class TaskService:
                 added += 1
                 if start:
                     started += bool(self.manager.enqueue(url, dest))
-            return asdict(QueueAddSummary(len(videos), added, duplicates, unsupported, started))
+            summary = QueueAddSummary(len(videos), added, len(duplicate_urls), unsupported, started)
+            return dict(asdict(summary), duplicate_urls=duplicate_urls)
         elif action == 'pause':
             return self.manager.pause(*args)
         elif action == 'resume':

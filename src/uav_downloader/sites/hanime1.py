@@ -416,6 +416,7 @@ class SiteHanime1(SiteSupJav):
         self._targetName = title
         self._imageUrl = _extract_image(soup)
         self._direct_url = selected['url']
+        self._direct_source_height = selected.get('height')
         self._direct_referer = self._url
         self._extra_headers = {'Referer': self._url}
 

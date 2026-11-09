@@ -20,6 +20,7 @@ from uav_downloader.core.storage import StorageWriteError
 from uav_downloader import sites as M3U8Sites
 from uav_downloader.core.queue_store import write_csv_snapshot
 from uav_downloader.core.transfer_info import TransferInfo
+from uav_downloader.core.video_dimensions import read_video_dimensions
 from uav_downloader.core.task_outcome import (
     TaskOutcome, is_completed_successfully, legacy_outcome, restore_outcome,
     effective_outcome, persistent_problem, transition as outcome_transition,
@@ -75,6 +76,9 @@ class DownloadSnapshot:
     subtitle_mode: str = ''
     transfer_info: TransferInfo = TransferInfo()
     resume_requested: bool = False
+    source_height: int = 0
+    video_width: int = 0
+    video_height: int = 0
 
     @property
     def source_kind(self): return self.transfer_info.kind
@@ -179,6 +183,7 @@ class DownloadItem:
         'filename_template', 'thumbnail', 'eta', 'error_code',
         'retry_count', 'next_retry_at', 'not_before', 'created_at',
         'updated_at', '_stop_result', 'outcome', 'subtitle_mode', 'output_reference', 'transfer_info',
+        'source_height', 'video_width', 'video_height',
     )
     def __init__(
             self, url: str, name: str = '', state: str = '', dest: str = '',
@@ -197,6 +202,7 @@ class DownloadItem:
         self.subtitle_mode = ''  # Unknown in pre-schema queues, not a request to disable subtitles.
         self.output_reference = None
         self.transfer_info = TransferInfo()
+        self.source_height = self.video_width = self.video_height = 0
         self.dest = dest or ''
         self.auto_requeues = 0
         candidate_job_id = str(job_id or '').strip()
@@ -390,7 +396,8 @@ class DownloadManager:
                 item.job_id, item.site, item.resolution, item.filename_template,
                 item.thumbnail, item.eta, item.error_code, item.retry_count,
                 item.next_retry_at, item.not_before, item.created_at, item.updated_at,
-                effective_outcome(item), item.subtitle_mode, item.transfer_info, item.url in self._resume_requests)
+                effective_outcome(item), item.subtitle_mode, item.transfer_info, item.url in self._resume_requests,
+                item.source_height, item.video_width, item.video_height)
                 for item in self._items.values())
     def remove_item(self, url: str):
         with self._lock:
@@ -516,6 +523,7 @@ class DownloadManager:
             item.reset_sizes()
             item.output_reference = None
             item.transfer_info = TransferInfo()
+            item.source_height = item.video_width = item.video_height = 0
         mode = item.subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter())
         if resume_subtitle and mode == 'none':
             raise ValueError(T('subtitle_local_need_mode'))
@@ -828,7 +836,7 @@ class DownloadManager:
             if job._cancel_job or self._context_cancelled(task):
                 self._complete_download(task, '已取消')
                 return
-            self._record_file_size(task)
+            self._record_file_size(task, probe_dimensions=True)
             mode = task.subtitle_mode
             if mode != 'none':
                 if self._queue_subtitle(task, mode):
@@ -1407,10 +1415,11 @@ class DownloadManager:
             self._spawn_worker(self._restart_slow_download, (task,))
 
 
-    def _record_file_size(self, task):
+    def _record_file_size(self, task, *, probe_dimensions=False):
         # Completed output only; range downloads preallocate their .part file.
         try:
-            size = os.path.getsize(task.job._get_video_savename())
+            path = task.job._get_video_savename()
+            size = os.path.getsize(path)
         except (AttributeError, OSError, TypeError, ValueError):
             return
         receipt = published_receipt(getattr(task.job, '_storage', None))
@@ -1424,13 +1433,31 @@ class DownloadManager:
                 item.size_recorded = False
                 if receipt is not None:
                     item.output_reference = receipt
+        if probe_dimensions and receipt is not None and size > 0:
+            dimensions = read_video_dimensions(path, task.stop)
+            with self._lock:
+                if not self._context_cancelled_locked(task):
+                    item = self._items[task.url]
+                    item.video_width, item.video_height = dimensions
 
     def _capture_transfer_info_locked(self, task):
-        if not self._task_owns_item_locked(task):
+        if (not self._task_owns_item_locked(task) or task.job is None
+                or isinstance(task.job, _LocalSubtitleJob)):
             return
+        item = self._items[task.url]
+        descriptor = getattr(task.job, '_media_descriptor', None) or {}
         info = getattr(task.job, 'transfer_info', None)
         if isinstance(info, TransferInfo):
-            self._items[task.url].transfer_info = TransferInfo.from_fields(info.kind, info.fallback, info.resume)
+            item.transfer_info = TransferInfo.from_fields(info.kind, info.fallback, info.resume)
+        if isinstance(info, TransferInfo) and info.kind == 'direct':
+            height = getattr(task.job, '_direct_source_height', 0)
+        elif descriptor.get('kind') == 'hls':
+            item.transfer_info = TransferInfo()
+            height = (descriptor.get('variant') or {}).get('height', 0)
+        else:
+            return
+        item.source_height = height if type(height) is int and 0 < height <= 65535 else 0
+
     def snapshot_csv(self):
         """Copy all persisted values under the lock, without doing disk I/O."""
         with self._lock:
@@ -1443,7 +1470,7 @@ class DownloadManager:
                 '結果版本', '視頻結果', '字幕結果', '目前階段',
                 '字幕模式', '視頻憑證',
                 '實際來源類型', '來源降級', '續傳提示',
-                '佇列記錄版本', '全局暫停',
+                '佇列記錄版本', '全局暫停', '來源標示高度', '成品寬度', '成品高度',
             )
             gate = (tuple('1' if column in {'佇列記錄版本', '全局暫停'} else '' for column in header),) if self.dispatch_paused else ()
             return (header,) + gate + tuple(
@@ -1453,7 +1480,8 @@ class DownloadManager:
                  item.segments_done, item.segments_total, item.job_id, item.site, item.resolution, item.filename_template, item.thumbnail, *persistent_problem(item), item.retry_count, item.not_before, item.created_at, item.updated_at,
                  '1', effective_outcome(item).video, effective_outcome(item).subtitle, effective_outcome(item).phase,
                  item.subtitle_mode, item.output_reference.serialize() if item.output_reference else '',
-                 item.transfer_info.kind, '1' if item.transfer_info.fallback else '0', item.transfer_info.resume, '', '')
+                 item.transfer_info.kind, '1' if item.transfer_info.fallback else '0', item.transfer_info.resume, '', '',
+                 item.source_height, item.video_width, item.video_height)
                 for item in items)
     def save_csv(self, path: str):
 
@@ -1526,6 +1554,13 @@ class DownloadManager:
                         item.output_reference = PublishedOutput.parse(row.get('視頻憑證', ''))
                         item.transfer_info = TransferInfo.from_fields(row.get('實際來源類型', ''),
                             row.get('來源降級', ''), 'needs_check' if row.get('續傳提示') == 'checking' else row.get('續傳提示', ''))
+                        for field, column in (('source_height', '來源標示高度'),
+                                              ('video_width', '成品寬度'), ('video_height', '成品高度')):
+                            value = _number(column)
+                            if 0 < value <= 65535 and value.is_integer():
+                                setattr(item, field, int(value))
+                        if not item.video_width or not item.video_height:
+                            item.video_width = item.video_height = 0
                         if version is None:
                             item.outcome = legacy_outcome(stored_state, item.error)
                             # Legacy active subtitles imply a finished video;

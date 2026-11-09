@@ -237,6 +237,33 @@ TEXT.update({
 })
 
 
+TEXT.update({
+    'qt_task_group_pending': ('To do', '待處理', '待处理', '未完了', 'รอดำเนินการ'),
+    'qt_task_group_done': ('Completed', '已完成', '已完成', '完了', 'เสร็จแล้ว'),
+    'qt_task_group_all': ('All tasks', '全部任務', '全部任务', '全タスク', 'งานทั้งหมด'),
+    'qt_task_status_all': ('All statuses', '所有狀態', '所有状态', 'すべての状態', 'ทุกสถานะ'),
+    'qt_task_search': ('Title, code or URL', '標題、編號或網址', '标题、编号或网址', 'タイトル・品番・URL', 'ชื่อ รหัส หรือ URL'),
+    'qt_clear_search': ('Clear search', '清除搜尋', '清除搜索', '検索をクリア', 'ล้างการค้นหา'),
+    'qt_task_search_empty': ('No tasks match this search.', '沒有符合搜尋的任務。', '没有符合搜索的任务。', '検索に一致するタスクはありません。', 'ไม่พบงานที่ตรงกับการค้นหา'),
+    'qt_task_group_empty': ('No tasks in this view.', '此檢視沒有任務。', '当前视图没有任务。', 'この表示にタスクはありません。', 'ไม่มีงานในมุมมองนี้'),
+    'qt_task_select_filtered': ('Select all tasks matching the current group, filter and search.', '選取符合目前群組、篩選及搜尋的任務。', '选择符合当前分组、筛选和搜索的任务。', '現在のグループ・絞り込み・検索に一致するタスクをすべて選択します。', 'เลือกงานทั้งหมดที่ตรงกับกลุ่ม ตัวกรอง และการค้นหา'),
+    'qt_browse_card_help': ('Click to select or deselect · Double-click to open the page', '單擊選取或取消 · 雙擊開啟網頁', '单击选择或取消 · 双击打开网页', 'クリックで選択・解除 · ダブルクリックでページを開く', 'คลิกเพื่อเลือกหรือยกเลิก · ดับเบิลคลิกเพื่อเปิดหน้าเว็บ'),
+    'qt_open_card': ('Open page ↗', '開啟網頁 ↗', '打开网页 ↗', 'ページを開く ↗', 'เปิดหน้าเว็บ ↗'),
+    'qt_browse_selected_badge': ('Selected', '已選取', '已选择', '選択済み', 'เลือกแล้ว'),
+    'qt_cover_unavailable': ('Cover unavailable', '無法載入封面', '封面暂不可用', 'サムネイルを表示できません', 'ไม่สามารถแสดงภาพปก'),
+    'qt_download_selection': ('Download ({n})', '下載已選（{n}）', '下载已选（{n}）', '選択分をダウンロード（{n}）', 'ดาวน์โหลด ({n})'),
+    'qt_download_selection_help': ('Start with the saved quality, naming and download folder. Use Review selection to adjust this batch.', '依已儲存的畫質、命名規則及下載資料夾開始。可用「檢查已選項目」調整本批次。', '按已保存的清晰度、命名规则和下载目录开始。可用“检查已选项目”调整本批次。', '保存済みの画質・ファイル名・保存先で開始します。この回の設定を変えるには選択内容を確認してください。', 'เริ่มด้วยคุณภาพ ชื่อไฟล์ และโฟลเดอร์ที่บันทึกไว้ ใช้ตรวจรายการที่เลือกเพื่อปรับชุดนี้'),
+    'qt_browse_submitting': ('Submitting…', '正在提交…', '正在提交…', '追加中…', 'กำลังส่ง…'),
+    'qt_view_tasks': ('View tasks', '查看任務', '查看任务', 'タスクを表示', 'ดูงาน'),
+    'qt_view_duplicate': ('View first duplicate', '查看首個重複任務', '查看首个重复任务', '最初の重複を表示', 'ดูงานซ้ำรายการแรก'),
+    'qt_quality_preference': ('Preference {quality}', '偏好 {quality}', '偏好 {quality}', '希望 {quality}', 'คุณภาพที่ต้องการ {quality}'),
+    'qt_quality_source': ('Source label {quality}', '來源標示 {quality}', '来源标注 {quality}', '配信元の表示 {quality}', 'แหล่งที่มาระบุ {quality}'),
+    'qt_quality_unlabelled': ('Source unlabelled', '來源未標示', '来源未标注', '配信元の画質表示なし', 'แหล่งที่มาไม่ระบุคุณภาพ'),
+    'qt_quality_output': ('File {size}', '成品 {size}', '成品 {size}', 'ファイル {size}', 'ไฟล์ {size}'),
+    'qt_quality_output_unknown': ('File dimensions unavailable', '無法確認成品尺寸', '成品尺寸未确认', 'ファイルの解像度は未確認', 'ยังไม่ทราบขนาดวิดีโอในไฟล์'),
+})
+
+
 def localized_text(key, language):
     columns = ('en', 'zh', 'zh-Hans', 'ja', 'th')
     column = columns.index(language) if language in columns else 0

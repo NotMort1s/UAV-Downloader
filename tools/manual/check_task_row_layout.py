@@ -31,7 +31,7 @@ def main():
         from concurrent.futures import Future
         from uav_downloader.core.stop import StopTimeoutError
         from uav_downloader.core import config, paths
-        from uav_downloader.core.transfer_info import TransferInfo, transfer_summary
+        from uav_downloader.core.transfer_info import TransferInfo
         from uav_downloader.core.update_service import UpdateService
         from uav_downloader.ui.qt import browse_controller, update_controller
         from uav_downloader.apps.qt_tasks import main as desktop_main
@@ -78,18 +78,22 @@ def main():
                 assert stop.property('text') == texts['stop_task_short'] and stop.property('helpText') == texts['stop_task_help']
                 stop_position = stop.mapToScene(QPointF())
                 row_position = row.mapToScene(QPointF())
+                assert abs(stop_position.y() - remove.mapToScene(QPointF()).y()) <= 0.5, 'Stop and Remove are not aligned'
+                assert abs(stop.height() - remove.height()) <= 0.5
+                assert row.height() <= 96
                 assert stop_position.y() >= row_position.y() and stop_position.y()+stop.height() <= row_position.y()+row.height()+1
                 source=row.findChild(QObject, 'taskSourceLabel')
                 if snapshot.source_kind == 'direct':
                     assert source.property('visible'), 'direct source notice is hidden'
-                    assert source.property('text') == transfer_summary(snapshot.transfer_info, snapshot.resolution)
-                    assert source.width() > 0 and source.height() <= row.height()-24+1
+                    assert texts['qt_quality_unlabelled'] in source.property('text')
+                    assert texts['qt_quality_preference'].replace('{quality}', snapshot.resolution + 'p') in source.property('details')
+                    assert source.width() > 0 and source.height() <= row.height()-16+1
                     assert source.mapToScene(QPointF()).x()+source.width() <= position.x()+1, 'source detail overlaps the progress column'
                 else:
-                    assert not source.property('visible'), 'unrelated tasks show a direct-source notice'
+                    assert not source.property('sourceType'), 'unrelated tasks show a direct-source notice'
                 status=row.findChild(QObject,'taskStatusLabel')
                 assert status.property('text')==self.rootContext().contextProperty('i18n').states[state]
-                assert status.height()<=row.height()-24+1, 'localized status clips vertically'
+                assert status.height()<=row.height()-16+1, 'localized status clips vertically'
                 assert retry.property('visible') == bool(expected_action), f'{row.property("url")}: retry visibility does not follow task action {expected_action!r}'
                 if expected_action:
                     label_key = {'pause': 'pause_short', 'resume': 'resume_short', 'requeue': 'requeue_short'}.get(expected_action, 'retry_short')
@@ -99,7 +103,7 @@ def main():
                 bounds = info.mapToScene(QPointF())
                 origin = row.mapToScene(QPointF())
                 assert bounds.x() >= origin.x() and bounds.x()+info.width() <= origin.x()+row.width()+1
-                assert info.height() <= row.height()-24+1, 'transfer text clips vertically'
+                assert info.height() <= row.height()-16+1, 'transfer text clips vertically'
                 return dict(left=round(position.x(),2), right=round(position.x()+bar.width(),2), width=round(bar.width(),2), remove_left=round(remove.mapToScene(QPointF()).x(),2), action=expected_action, indeterminate=bar.property('indeterminate'), source_notice=source.property('text') if snapshot.source_kind == 'direct' else '')
             def capture(self, name):
                 if args.no_capture: return
@@ -129,12 +133,14 @@ def main():
                                     'restart_required' if i == 6 else 'full_response' if i == 2 else 'resuming')
                             if state in ('已下載','未偵測到日語語音'): item.file_bytes=1024**3
                         manager.enqueue = lambda url, dest: dispatched.append(url)
+                        tasks.setTaskGroup('all')
                         window.findChild(QObject,'workspaceTabs').setProperty('currentIndex',1)
                         phase[0]=1
                     elif phase[0] == 1:
                         width, variant = scenarios[scenario[0]]
                         window.resize(width,640 if width==980 else 820)
-                        settings.saveGroup('theme',dict(theme='light' if variant else 'dark'))
+                        settings._values = dict(settings.values, theme='light' if variant else 'dark')
+                        settings.valuesChanged.emit()
                         with tasks.service.manager._lock:
                             for i, item in enumerate(tasks.service.manager.get_items()):
                                 item.name = ('A very long video title ' * 30) if variant else 'Layout '+str(i)
@@ -159,7 +165,14 @@ def main():
                             samples[url] = self.measure(row, rows[url].action, texts)
                         scans[0] += 1
                         if len(samples) == len(urls):
-                            expected=240 if window.width()==980 else 270
+                            assert abs(view.width() - (window.width() - 32)) <= 1, (view.width(), window.width())
+                            for name in ('taskGroup-pending','taskGroup-done','taskGroup-all','taskSearchInput','taskFilterChoice'):
+                                node = window.findChild(QObject, name)
+                                if node is None:
+                                    node = next(child for child in self.walk(window.contentItem())
+                                                if child.objectName() == name)
+                                assert node.mapToScene(QPointF()).x() + node.width() <= window.width()
+                            expected=204 if window.width()==980 else 240
                             for value in samples.values(): assert abs(value['width']-expected)<=1, f"expected {expected}, measured {value['width']}"
                             assert samples[urls[1]]['indeterminate'] == bool(scenarios[scenario[0]][1])
                             assert not samples[urls[10]]['indeterminate'], 'known HLS segment progress must remain determinate'
@@ -170,13 +183,13 @@ def main():
                             view.setProperty('contentY',0); phase[0]=30
                         else:
                             assert scans[0] < 30, f'missing rows: {set(urls)-samples.keys()}'
-                            view.setProperty('contentY',min(scans[0]*126, max(0,view.property('contentHeight')-view.height())))
+                            view.setProperty('contentY',min(scans[0]*100, max(0,view.property('contentHeight')-view.height())))
                     elif phase[0] == 30:
                         source_row = self.delegates(view).get(urls[1])
                         if source_row is None: return
                         source = source_row.findChild(QObject, 'taskSourceLabel')
                         self.source_popup = source.findChild(QObject, 'taskSourceTooltip')
-                        self.source_expected = source.property('text')
+                        self.source_expected = source.property('details')
                         point = source.mapToScene(QPointF(source.width()/2, source.height()/2))
                         top=view.mapToScene(QPointF()).y()
                         if point.y()<top+8 or point.y()>top+view.height()-8:
@@ -226,7 +239,7 @@ def main():
                         observed['checks'].append('11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry')
                         # A real pointer click on a remaining retry action must dispatch once.
                         index = next(i for i,row in enumerate(tasks.model._rows) if row.url==urls[6])
-                        view.setProperty('contentY',index*126); phase[0]=5
+                        view.setProperty('contentY',index*100); phase[0]=5
                     elif phase[0] == 5:
                         item=self.delegates(view).get(urls[6])
                         if item is None: return
@@ -274,6 +287,7 @@ def main():
                 except Exception as error:
                     observed['errors'].append(f'{type(error).__name__}: {error} (phase {phase[0]})')
                     observed['traceback'] = traceback.format_exc()
+                    self.capture("failure")
                     self.timer.stop(); tasks.discardAndClose()
         QtQml.QQmlApplicationEngine=Engine
         result=desktop_main(['--workspace','browser','--queue',str(directory/'queue.csv'),'--watch-state',str(directory/'watcher')])

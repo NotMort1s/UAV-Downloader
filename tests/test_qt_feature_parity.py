@@ -142,6 +142,7 @@ def test_bulk_remove_leaves_unselected_task_and_downloaded_file(tmp_path):
     try:
         service.ready.result(2)
         controller.poll()
+        controller.setTaskGroup('all')
         controller.selectTask(VIDEO, True)
         controller.removeSelected()
         controller._pending[-1].result(2)
@@ -150,6 +151,41 @@ def test_bulk_remove_leaves_unselected_task_and_downloaded_file(tmp_path):
         assert video.read_bytes() == b'fixture'
     finally:
         service.close().result(2)
+        service.abandon()
+
+
+def test_completed_group_keeps_history_and_filters_without_resetting_surviving_rows(tmp_path):
+    from uav_downloader.core.task_outcome import TaskOutcome
+
+    manager = DownloadManager()
+    service = TaskService(str(tmp_path / 'queue.csv'), manager)
+    controller = TaskController(str(tmp_path / 'queue.csv'), service=service)
+    controller.timer.stop()
+    try:
+        service.ready.result(2)
+        for index in range(300):
+            manager.add_item(f'https://jable.tv/videos/history-{index}/', state='已下載')
+        a = manager.add_item(VIDEO, name='CODE-123 title', state='等待中')
+        b = manager.add_item(OTHER, state='未完成')
+        b.outcome = TaskOutcome('succeeded', 'failed', 'subtitle')
+        b.subtitle_mode = 'ja'
+        controller.poll()
+        assert controller.taskGroup == 'pending'
+        assert controller.taskGroupCounts == {'pending': 2, 'done': 300, 'all': 302}
+        assert [row.url for row in controller.model._rows] == [VIDEO, OTHER]
+        resets = []
+        controller.model.modelReset.connect(lambda: resets.append(True))
+        manager._set_state(a.url, '已下載')
+        controller.poll()
+        assert [row.url for row in controller.model._rows] == [OTHER]
+        assert manager.contains(VIDEO) and not resets
+        controller.setTaskGroup('done')
+        assert controller.model._rows[0].url == VIDEO
+        controller.setTaskSearch('code-123')
+        assert [row.url for row in controller.model._rows] == [VIDEO]
+        assert len(manager.snapshot_items()) == 302
+    finally:
+        service.close().result(3)
         service.abandon()
 
 

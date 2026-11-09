@@ -101,6 +101,9 @@ class WatcherController(QObject):
     @Property('QVariantMap', notify=configChanged)
     def config(self): return self._config
 
+    @Property('QStringList', constant=True)
+    def siteNames(self): return list(SITES)
+
     @Property('QVariantMap', notify=changed)
     def state(self): return self._state
 

@@ -73,7 +73,7 @@ ColumnLayout {
             Row {
                 spacing: 6
                 Label { text: i18n.strings.qt_browse_site; height: site.height; verticalAlignment: Text.AlignVCenter }
-                ComboBox { id: site; objectName: "browseSiteChoice"; width: 110; palette.dark: palette.buttonText; model: ["JableTV", "MissAV", "SupJav", "Hanime1"]; onActivated: browser.loadSite(currentText) }
+                ComboBox { id: site; objectName: "browseSiteChoice"; width: 110; palette.dark: palette.buttonText; model: browser.siteNames; onActivated: browser.loadSite(currentText) }
             }
             Row {
                 spacing: 6

@@ -1,0 +1,326 @@
+{
+  "schema": 1,
+  "issue": "UAV-029",
+  "status": "DONE",
+  "date": "2026-11-09",
+  "upstream": "9c09ab5838276939c3782beab2c180becbb66ecb",
+  "local_parent": "e054ca7",
+  "snapshots": {
+    "original_main": "2193d59",
+    "wip": "9c04558",
+    "completed_022": "e054ca7"
+  },
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "1803",
+    "time": "69.645",
+    "timestamp": "2026-11-09T22:44:23.245798+08:00",
+    "hostname": "AGhost"
+  },
+  "test_xml": "build/v340-delivery-final-20261109-22.xml",
+  "native": [
+    {
+      "path": "build\\v340-all-zh-Hans-0.5-20261109-19.json",
+      "sha256": "d4e3f4d66d0bd063e14b37382c879e91e4d8776e862d043762da4b317c7e4ec7",
+      "language": "zh-Hans",
+      "expected_dpr": 1,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-en-0.5-20261109-19.json",
+      "sha256": "b6297a0c59e950dfeb9dbfdf6a5f629c74a685d1ffaa6286b622feb1f8969717",
+      "language": "en",
+      "expected_dpr": 1,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-zh-0.5-20261109-19.json",
+      "sha256": "19ecb7750369b186caf41d53427b5636589785e1f83a0c652f8940a42b0b56e5",
+      "language": "zh",
+      "expected_dpr": 1,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-ja-0.5-20261109-19.json",
+      "sha256": "3675fb6c9eeacffa658e01d24f2ef90949c685fbdc496506c67edda945c4b108",
+      "language": "ja",
+      "expected_dpr": 1,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-th-0.5-20261109-19.json",
+      "sha256": "9f59cc3ec86979912accfa35db4040af09ad238e4845e1d97aff0dd14bc35af2",
+      "language": "th",
+      "expected_dpr": 1,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-zh-Hans-1-20261109-19.json",
+      "sha256": "e30680e97212643d61636076bd9fd429428377860ffa02033107e4d183911fe0",
+      "language": "zh-Hans",
+      "expected_dpr": 2,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-en-1-20261109-19.json",
+      "sha256": "f22a3b5bfc9080e1ba5df21e3e7bc1d0b4c148a1df1b9ea39f5771ee655d9347",
+      "language": "en",
+      "expected_dpr": 2,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-zh-1-20261109-19.json",
+      "sha256": "278a36cdff9a485f66bf190b2e5e18a73e34a367f5f65b511f1ce295ef3cc3fd",
+      "language": "zh",
+      "expected_dpr": 2,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-ja-1-20261109-19.json",
+      "sha256": "1a67f1e3ea365279bb388c9dfbd681e1321e3f572333447cc6f8c3d1175bcd71",
+      "language": "ja",
+      "expected_dpr": 2,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    },
+    {
+      "path": "build\\v340-all-th-1-20261109-19.json",
+      "sha256": "0dd70844c98febabcc6e2c681a8882605c4558f7b983052717275eb05f9a8756",
+      "language": "th",
+      "expected_dpr": 2,
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections"
+      ]
+    }
+  ],
+  "frozen": [
+    {
+      "artifact": "UAV_Browser.exe",
+      "sha256": "e8e443e6790ea76ff69a0aeae8e33e949a5209130ce95dbc8a137145d9316075",
+      "bytes": 149124338,
+      "version": [
+        3,
+        4,
+        0,
+        0
+      ],
+      "report": "build/v340-browser-frozen-20261109-20.json",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true
+        }
+      ]
+    },
+    {
+      "artifact": "UAV_Watcher.exe",
+      "sha256": "f9d3d114f9a348607d18dae1cbfdc91d444906045e64f8ce8d150e3d97600a67",
+      "bytes": 149122621,
+      "version": [
+        3,
+        4,
+        0,
+        0
+      ],
+      "report": "build/v340-watcher-frozen-20261109-21.json",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true
+        }
+      ]
+    },
+    {
+      "artifact": "UAV_Watcher_portable/UAV_Watcher.exe",
+      "sha256": "679e9aebee2fd6fc61c5637bfbc73de0ffa2309298dec83a7d8d42afdf54ed7f",
+      "bytes": 8813565,
+      "version": [
+        3,
+        4,
+        0,
+        0
+      ],
+      "report": "build/v340-portable-frozen-20261109-23.json",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true
+        }
+      ]
+    }
+  ],
+  "source_normalization": "CRLF to LF",
+  "source_sha256": {
+    "packaging/windows/UAV_Browser.version": "1cb5bf19b4ab65310dabc206d665a7f1efbb322e46d1b4619447514bfe49b7e5",
+    "packaging/windows/UAV_Watcher.version": "fa818c4c9eb620b388507bb0083c73a5edd7da71a8bd8af291ef4fa821d7e5e2",
+    "packaging/windows/gen_version.py": "6421cd0fcba45f34e45ffbbf3936fc04d3f1159309c74888377f6419a236e150",
+    "src/uav_downloader/apps/browse.py": "3de5ea562173d2f591821f67bf14fbedf3b680e6b7ffd82ef516f41e50e043a5",
+    "src/uav_downloader/apps/downloads.py": "f9be12283f3eb595e52fa0cc4435d16968931121fb3ac9541fc900d623e9aeef",
+    "src/uav_downloader/apps/watch.py": "ee8df8c3c71540613b7941057650e68bf4826165a9e8d2a8254981d8c2a73297",
+    "src/uav_downloader/apps/watch_categories.py": "82e56a3a72286bad2383e9921f3adbbc2b8d4900adefa10e50f0e983f6541461",
+    "src/uav_downloader/cli/args.py": "4487bc9f75d5d0fbe60d2265f2dab1f29242ab302e21f42151ab60def908ad7e",
+    "src/uav_downloader/core/browse_service.py": "43774ce3e15b1518365407dc9a381faa1b71b495268a41f854149501bafd5451",
+    "src/uav_downloader/core/video_identity.py": "620dc1eb96d06893404e0a763aed63cc96895ed548479a45bfe5faa0813e05e9",
+    "src/uav_downloader/core/watcher.py": "82ff0e5f47e47ef1d576b03a71b6e188e95eea5cfcec09bd34c108cfc8dbb358",
+    "src/uav_downloader/i18n/locales.py": "672c7793ebb910893cf38a281db617514c36b8bb6f3be9693eefe8ad694b69f4",
+    "src/uav_downloader/i18n/sites.py": "1d074d3f27533875655e2bda3b8624d5ee3a588720fba45f601e5abc2ff8e919",
+    "src/uav_downloader/metadata.py": "42e1e6ef253e32b17913db647e3adf8dc97f58231213b6f13d7229d4a46e7870",
+    "src/uav_downloader/sites/__init__.py": "f8868a16bbaa404728d67fe0ada1f9a86c93e961b4c8971a217426ec17b97cc2",
+    "src/uav_downloader/sites/base.py": "ba997a723aff47b0fcb0d569063660038dc08733d7527c7d4f562cbdd1b5fcf8",
+    "src/uav_downloader/sites/huangguo.py": "9338123579efe7d899b3b39bbe5076837e93034e71258b2fe96124f6e0c85ad5",
+    "src/uav_downloader/sites/supjav.py": "35603d2bdaf13f7e51eee2d88fb7b890cbd92211b6854b4aa0757c3814ad22db",
+    "src/uav_downloader/ui/qt/BrowsePane.qml": "0ea17f4538705feaf715fab4eda63aa03cb82dd0c033a5faec2ce106259b4fa6",
+    "src/uav_downloader/ui/qt/WatcherPane.qml": "5a31fd84d43ba6bed98f1dd35e70f0aa938db30d137645e197fd7fbb25d1bcaf",
+    "src/uav_downloader/ui/qt/browse_controller.py": "aa2206122a8338734c1c42a7a861793290e609aa0f0e36d5bd487ee23e3b10b3",
+    "src/uav_downloader/ui/qt/watcher_controller.py": "530e564a446f483edd318f9d6ae888108999694a8914f63f2b3a01c11acbc783",
+    "src/uav_downloader/web/queue.py": "7f5c78e1bd23bae33e8087bbb07a647d6a35cad14bee2221b2000815a3621a7c",
+    "tests/test_download_storage.py": "fb813378c3cd767b6461c561d49dcd87e5eb95501d620200a63956357bf97bf4",
+    "tests/test_hls_url_resolution.py": "ec3b1e850194f8feba7f4399a458d0bb3a658a26b8986470513cdeaa09d6928b",
+    "tests/test_huangguo.py": "8a017e5dd7b7d8e3d62cdffc0d4175ba0585e71ede45cfe84498c2d31427d24b",
+    "tests/test_huangguo_apps.py": "82da9ce2a188eb355f82d2a428165912077dd6f5c5e20292645fcc571c8deeaf",
+    "tests/test_huangguo_integration.py": "1a1d13806dea415d1d9cb62e2f78285045395a44394db8bf0860c7a2e2b09341",
+    "tests/test_huangguo_local_protocol.py": "4784c76f059a33e39f63d4759c23f93e6e81c240935c35cacc5673ad5196d1c1",
+    "tests/test_media_request_hook.py": "6bdac212f32f4ffae8e972869628a00c9b5da983e61eeedec1217c5423b6366c",
+    "tests/test_qt_v340_integration.py": "bd11858302a5f893f80f9c0790669c466215dce0f5405bca3656f302d12bd0e1",
+    "tests/test_supjav_browser_errors.py": "f16af6783f2f1ec9bd1ea84eaa0e567d1cddd78430c0bb3f8e0bcb0746f7c5d0",
+    "tests/test_supjav_fst.py": "aeb1d56e64853d0d4393509e6022bf0826e12416983e8f4b09bdc4d795a47aaa",
+    "tests/test_uav_brand_contract.py": "04aa829df75bc2406b091bbf5f6b5a6ee0e49a80f1404102adb0c7d330d2b490",
+    "tests/test_ui_theme.py": "08fa9d64643f398e7797d39c7bd001c282c3c6046374abd8b31f3aa7cfe8569b",
+    "tests/test_watcher_listing_errors.py": "6ba8b92d3738764fedaab1f0456469ac984c5eda490c679aa1312eadeb72dd2a",
+    "tools/manual/check_v330_features.py": "79a6d1111d7d77f8f3c70eb3e8f3c949ac9ed58b8b3a8bf1adc58d6613ec2902"
+  },
+  "boundaries": [
+    "Local Windows builds only; no push, release, CI attestation, Docker or clean-machine acceptance.",
+    "No real-site media or model downloads; controlled protocol fixtures and rendered Qt verified.",
+    "UAV-020 item parsing seen classification, UAV-021 custom update channel and physical UAV-001 acceptance remain open.",
+    "Preserve original four-site behavior and local ownership/pause/direct/subtitle protocols; full regression includes those suites."
+  ],
+  "history": [
+    "First full: 1796 passed/2 failed. Lock fixture derived rival from current actual resolution; curl short-timeout isolated recheck passed without production change.",
+    "Final full: 1803 passed/0 failed/0 skipped after all product changes.",
+    "Native workflow clipboard isolated to prevent importing unrelated desktop clipboard links; real QML/services/actions retained."
+  ]
+}

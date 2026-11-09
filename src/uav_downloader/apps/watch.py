@@ -2,7 +2,7 @@
 # coding: utf-8
 """UAV Watcher — unattended downloader with site/category/date selection.
 
-Supports JableTV, MissAV, SupJav, and Hanime1. The user picks sites and categories
+Supports JableTV, MissAV, SupJav, Hanime1, and Huangguo. The user picks sites and categories
 (multi-select), and a baseline date. The worker scans selected categories
 daily and downloads any new video it hasn't seen before.
 

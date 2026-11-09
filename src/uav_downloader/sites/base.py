@@ -109,7 +109,11 @@ def _apply_filename_template(value, dirname, url, template):
     first = title.split(maxsplit=1)[0] if title else ''
     code = first if re.search(r'\d', first) else str(dirname or first)
     host = (urlsplit(str(url or '')).hostname or '').lower()
+    is_huangguo = host in {'huangguoai.com', 'www.huangguoai.com'}
+    if is_huangguo:
+        code = str(dirname or first)
     site = (
+        'Huangguo' if is_huangguo else
         'MissAV' if 'missav' in host else
         'JableTV' if host in {'jable.tv', 'www.jable.tv', 'fs1.app'} else
         'SupJav' if 'supjav' in host else
@@ -179,7 +183,8 @@ def fetch_with_mirrors(scraper, url, site_key, validate, timeout=15, headers_fac
     Order: original host (if allowlisted) -> sticky active host -> remaining mirrors (dedup, order-preserving).
     Per host: 1 retry on transport error; skip CF interstitials; reject redirects that land off the allowlist.
     HTTP 429 on a site listed in config.RATE_LIMIT_WAITS is waited out and retried on the same host.
-    validate(resp)->bool gates content success. headers_factory(host)->dict gives per-host headers (e.g. Referer).
+    validate(resp)->bool gates each trial (including the override/plain fallback),
+    not just the final response for a host. headers_factory(host)->dict gives per-host headers (e.g. Referer).
     Returns (resp, host, reason): 'ok' (validated) | 'empty' (a real non-interstitial page was seen but none validated)
     | 'blocked' (every attempt was interstitial / transport failure)."""
     mirrors = config.MIRRORS.get(site_key) or [urlsplit(url).netloc]
@@ -208,7 +213,6 @@ def fetch_with_mirrors(scraper, url, site_key, validate, timeout=15, headers_fac
             ck = {'cf_clearance': ov['cookie']} if ov.get('cookie') else None
             trials.append((h2, ck))
         trials.append((base_hdrs, None))
-        resp = None
         rate_limit_waits = list(config.RATE_LIMIT_WAITS.get(site_key, ()))
         for hdrs, cookies in trials:
             r = None
@@ -239,29 +243,22 @@ def fetch_with_mirrors(scraper, url, site_key, validate, timeout=15, headers_fac
             if r is None:
                 continue
             if _is_cf_interstitial(r):
-                resp = r
                 continue
-            resp = r
-            break
-        if resp is None:
-            continue
-        if _is_cf_interstitial(resp):
-            continue
-        try:
-            final_host = urlsplit(str(resp.url)).netloc
-        except Exception:
-            final_host = host
-        if final_host and final_host not in mirrors:  # redirected off the allowlist -> distrust
-            continue
-        saw_real = True
-        try:
-            ok = validate(resp)
-        except Exception:
-            ok = False
-        if ok:
-            with _active_host_lock:
-                _active_host[site_key] = host
-            return resp, host, 'ok'
+            try:
+                final_host = urlsplit(str(r.url)).netloc
+            except Exception:
+                final_host = host
+            if final_host and final_host not in mirrors:  # redirected off the allowlist -> distrust
+                continue
+            saw_real = True
+            try:
+                ok = validate(r)
+            except Exception:
+                ok = False
+            if ok:
+                with _active_host_lock:
+                    _active_host[site_key] = host
+                return r, host, 'ok'
     return None, None, ('empty' if saw_real else 'blocked')
 
 # ── Global speed limiter (token bucket) ──────────────────────────
@@ -899,7 +896,7 @@ class M3U8Crawler:
             strong = isinstance(etag, str) and etag.startswith('"') and etag.endswith('"')
             if strong and previous.get('validation') == _TS_VALIDATION:
                 request_headers['If-None-Match'] = etag
-            response = _http_get(url, request_headers, timeout=25)
+            response = self._media_get(url, timeout=25, request_headers=request_headers)
             try:
                 if self._cancel_job:
                     return
@@ -941,8 +938,12 @@ class M3U8Crawler:
         """Merged headers for m3u8 and segment requests."""
         return {**headers, **self._extra_headers}
 
+    def _media_get(self, url, timeout=20, request_headers=None):
+        """Transport hook for sites needing per-resource/redirect header scope."""
+        return _http_get(url, request_headers if request_headers is not None else self._m3u8_headers(), timeout=timeout)
+
     def _load_m3u8(self, url):
-        with response_scope(_http_get(url, self._m3u8_headers(), timeout=20)) as resp:
+        with response_scope(self._media_get(url, timeout=20)) as resp:
             status = getattr(resp, 'status_code', 0)
             if status != 200:
                 if _is_cf_block_resp(resp):
@@ -959,18 +960,13 @@ class M3U8Crawler:
                 raise Exception(f"m3u8 內容無效（可能被阻擋或改版）: {url}")
             return m3u8.loads(text, uri=str(getattr(resp, 'url', url)))
 
-    def _getm3u8PlayList(self, uri):
-        if uri.startswith(('http://', 'https://', '//')):
-            playListUrl = urljoin(self._m3u8url, uri)
-        else:
-            m3u8urlPath = self._m3u8url.split('/')
-            if uri.startswith('/'): m3u8urlPath = m3u8urlPath[:3]
-            else: m3u8urlPath.pop(-1)
-            baseurl = '/'.join(m3u8urlPath)
-            playListUrl = baseurl + '/' + uri.lstrip('/')
+    def _getm3u8PlayList(self, uri, base_url=None):
+        playListUrl = urljoin(base_url or self._m3u8url, uri)
         self._selected_playlist_url = playListUrl
         m3u8obj = self._load_m3u8(playListUrl)
-        variantBase = playListUrl.rsplit('/', 1)[0] + '/'
+        # _load_m3u8 gives the parser the final response URL, so base_uri
+        # follows CDN redirects instead of the original requested location.
+        variantBase = getattr(m3u8obj, 'base_uri', None) or urljoin(playListUrl, '.')
         return m3u8obj, variantBase
 
     def _create_m3u8(self):
@@ -981,6 +977,7 @@ class M3U8Crawler:
         downloadurl = '/'.join(m3u8urlList) + '/'
 
         m3u8obj = self._load_m3u8(self._m3u8url)
+        downloadurl = getattr(m3u8obj, 'base_uri', None) or urljoin(self._m3u8url, '.')
         if len(m3u8obj.playlists) > 0:
             # Pick variant based on resolution preference
             best = select_variant(m3u8obj.playlists, self._resolution_pref)
@@ -991,7 +988,7 @@ class M3U8Crawler:
                     codecs=getattr(stream, 'codecs', None), audio=getattr(stream, 'audio', None),
                     video=getattr(stream, 'video', None), resolution=getattr(stream, 'resolution', None))
                 m3u8obj, downloadurl = self._getm3u8PlayList(
-                    getattr(best, 'absolute_uri', None) or best.uri)
+                    getattr(best, 'absolute_uri', None) or best.uri, downloadurl)
         downloadurl = getattr(m3u8obj, 'base_uri', None) or downloadurl
 
         # Extract key info (store bytes + IV, not a cipher - cipher is NOT thread-safe)
@@ -1032,7 +1029,7 @@ class M3U8Crawler:
                     raise ValueError('HLS AES-128 key URI is missing')
                 key_url = urljoin(downloadurl, key.uri)
                 if key_url not in key_cache:
-                    with response_scope(_http_get(key_url, self._m3u8_headers(), timeout=15)) as resp:
+                    with response_scope(self._media_get(key_url, timeout=15)) as resp:
                         if _is_cf_block_resp(resp):
                             raise MirrorsBlockedError(_CDN_BLOCKED_MSG)
                         if resp.status_code != 200 or len(resp.content) != 16:
@@ -1372,7 +1369,7 @@ class M3U8Crawler:
                                and self._segment_format_confirmed(seq_num)) if storage is not None else False
             if conditional:
                 request_headers['If-None-Match'] = record['etag']
-            response = _http_get(url, request_headers, timeout=25)
+            response = self._media_get(url, timeout=25, request_headers=request_headers)
             if self._cancel_job:
                 return False
             if response.status_code == 304 and conditional:
@@ -1537,7 +1534,7 @@ class M3U8Crawler:
             self._create_dest_folder()
             part = None
             try:
-                with response_scope(_http_get(self._imageUrl, self._m3u8_headers(), timeout=15)) as response:
+                with response_scope(self._media_get(self._imageUrl, timeout=15)) as response:
                     if response.status_code != 200:
                         return None
                     content = response.content

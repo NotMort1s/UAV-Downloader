@@ -127,9 +127,10 @@ ColumnLayout {
             anchors.fill: parent
             CheckBox { id: advanced; objectName: "watchSiteOverrides"; text: i18n.strings.st_site_settings_button }
             Repeater {
-                id: siteOverrides; model: ["JableTV", "MissAV", "SupJav", "Hanime1"]
+                id: siteOverrides; model: watcher.siteNames
                 delegate: RowLayout {
                     required property string modelData
+                    objectName: "watchSiteOverride-" + modelData
                     property string siteName: modelData
                     property alias folder: folderInput.text
                     property alias dateValue: dateInput.text
@@ -153,7 +154,7 @@ ColumnLayout {
     }
     RowLayout {
         enabled: !controller.closing
-        ComboBox { id: site; model: ["JableTV", "MissAV", "SupJav", "Hanime1"]; onActivated: watcher.setFilter(currentText, filter.text) }
+        ComboBox { id: site; objectName: "watchSiteChoice"; model: watcher.siteNames; onActivated: watcher.setFilter(currentText, filter.text) }
         TextField { id: filter; placeholderText: i18n.strings.st_filter_categories; Layout.fillWidth: true; onTextChanged: watcher.setFilter(site.currentText, text) }
         Button { text: i18n.strings.qt_select_visible; onClicked: watcher.selectVisible(true) }
         Button { text: i18n.strings.qt_deselect_visible; onClicked: watcher.selectVisible(false) }

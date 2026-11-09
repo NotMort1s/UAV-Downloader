@@ -316,7 +316,9 @@ def test_real_hls_cancel_defers_cleanup_until_worker_exit(tmp_path, hls_runtime,
         cache = Path(first._temp_folder)
         first.cancel_download(cleanup=True)
         assert cache.exists()
-        rival = storage(tmp_path, resolution='highest')
+        # Exercise the same task identity even if an earlier CLI/settings
+        # test selected a different process-wide default resolution.
+        rival = storage(tmp_path, resolution=first._resolution_pref)
         with pytest.raises(ResourceBusyError):
             with rival.session():
                 pass

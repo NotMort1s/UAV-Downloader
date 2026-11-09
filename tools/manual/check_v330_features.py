@@ -13,6 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja', 'th'], default='zh-Hans')
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--site', choices=['JableTV', 'Huangguo'], default='JableTV')
     args = parser.parse_args()
     args.output = args.output.resolve()
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -28,11 +29,22 @@ def main():
         from uav_downloader.core.task_queue import DownloadManager
         from uav_downloader.ui.qt import browse_controller
         from PySide6 import QtQml
-        from PySide6.QtCore import QObject, QTimer, QUrl
+        from PySide6.QtCore import QObject, QTimer, QUrl, Signal
         from PySide6.QtGui import QGuiApplication
         from uav_downloader.apps.qt_tasks import main as desktop_main
 
+        class Clipboard(QObject):
+            dataChanged = Signal()
+            _text = ''
+            def text(self): return self._text
+            def setText(self, text): self._text = text
+        clipboard = Clipboard()
+        QGuiApplication.clipboard = lambda self=None: clipboard
+
         videos = [dict(url=f'https://jable.tv/videos/audit-{index:03d}/', title=f'AUDIT-{index:03d} rendered workflow') for index in (1, 2)]
+        if args.site == 'Huangguo':
+            videos = [dict(url='https://huangguoai.com/video/123/' + (f'ep-{episode}/' if episode > 1 else ''),
+                           title=f'Public drama - EP {episode}') for episode in (1, 3)]
         manager = DownloadManager(max_concurrent=1)
         dispatched = []
         manager._start_download_thread = lambda task: dispatched.append(task)
@@ -83,11 +95,18 @@ def main():
                     tabs = self.item('workspaceTabs')
                     if phase[0] == 0:
                         window.resize(980, 720)
-                        browser.loadSite('JableTV')
+                        if args.site == 'Huangguo':
+                            chooser = self.item('browseSiteChoice')
+                            assert chooser.property('count') == 5
+                            chooser.setProperty('currentIndex', 4)
+                            chooser.activated.emit(4)
+                        else:
+                            browser.loadSite(args.site)
                         phase[0] = 1
                     elif phase[0] == 1:
                         if browser.loading:
                             return
+                        assert browser.site == args.site
                         browser.selectAll(True)
                         assert browser.selectedCount == 2
                         self.item('selectionReviewDialog').open()
@@ -145,6 +164,31 @@ def main():
                         assert settings.values['lang'] == args.language
                         assert context.contextProperty('i18n').language == args.language
                         report['checks'].append('language, shared destination and original formal Qt entry retained')
+                        phase[0] = 10 if args.site == 'Huangguo' else 99
+                    elif phase[0] == 10:
+                        watcher = context.contextProperty('watcher')
+                        if watcher.busy: return
+                        tabs.setProperty('currentIndex', window.property('monitorTabIndex'))
+                        chooser = self.item('watchSiteChoice')
+                        assert chooser.property('count') == 5
+                        chooser.setProperty('currentIndex', 4)
+                        chooser.activated.emit(4)
+                        assert watcher.targets.rowCount() == 2
+                        self.item('watchSiteOverrides').setProperty('checked', True)
+                        row = self.item('watchSiteOverride-Huangguo')
+                        row.setProperty('folder', str(directory/'drama'))
+                        row.setProperty('dateValue', '2026-10-01')
+                        watcher.selectVisible(True)
+                        self.click('watchSaveButton')
+                        phase[0] = 11
+                    elif phase[0] == 11:
+                        watcher = context.contextProperty('watcher')
+                        if watcher.busy: return
+                        override = watcher.config['site_settings'].get('Huangguo', {})
+                        assert override == dict(output_folder=str(directory/'drama'), baseline_date='2026-10-01')
+                        assert len(watcher.config['selected_targets']) == 2
+                        assert {target['site'] for target in watcher.config['selected_targets']} == {'Huangguo'}
+                        report['checks'].append('rendered Watcher exposes Huangguo categories and saves independent folder/date and selections')
                         phase[0] = 99
                     elif phase[0] == 99:
                         self.timer.stop()
@@ -161,7 +205,7 @@ def main():
         previous = Path.cwd()
         os.chdir(directory)
         try:
-            result = desktop_main(['--workspace', 'browser', '--queue', str(directory / 'queue.csv'),
+            result = desktop_main(['--workspace', 'all' if args.site == 'Huangguo' else 'browser', '--queue', str(directory / 'queue.csv'),
                 '--watch-state', str(directory / 'watcher'), '--dest', str(directory / 'media')])
         finally:
             os.chdir(previous)

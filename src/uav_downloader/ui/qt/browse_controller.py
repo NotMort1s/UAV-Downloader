@@ -265,6 +265,9 @@ class BrowseController(QObject):
     @Property(str, notify=changed)
     def site(self): return self._site
 
+    @Property('QStringList', constant=True)
+    def siteNames(self): return list(BROWSERS)
+
     @Property('QVariantMap', notify=changed)
     def filters(self): return dict(self._filters)
 

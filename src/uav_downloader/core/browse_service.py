@@ -6,9 +6,10 @@ from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
 from uav_downloader.sites.supjav import SupJavBrowser
 from uav_downloader.sites.hanime1 import Hanime1Browser
+from uav_downloader.sites.huangguo import HuangguoBrowser
 
 BROWSERS = dict(JableTV=JableTVBrowser, MissAV=MissAVBrowser,
-                SupJav=SupJavBrowser, Hanime1=Hanime1Browser)
+                SupJav=SupJavBrowser, Hanime1=Hanime1Browser, Huangguo=HuangguoBrowser)
 
 
 def video_badge(url, title):
@@ -95,6 +96,8 @@ def listing_site(url):
         return None if re.fullmatch(r'/(?:(?:zh|ja)/)?\d+\.html', parts.path) else 'SupJav'
     if host == 'hanime1.me':
         return 'Hanime1' if parts.path.rstrip('/') in {'', '/search'} else None
+    if host == 'huangguoai.com':
+        return 'Huangguo' if HuangguoBrowser.is_listing_url(url) else None
     if host in {'missav.ai', 'missav.ws', 'missav.live', 'missav123.com'}:
         path = [part for part in parts.path.split('/') if part and
                 not re.fullmatch(r'dm\d+|cn|en|ja|ko|ms|th', part)]

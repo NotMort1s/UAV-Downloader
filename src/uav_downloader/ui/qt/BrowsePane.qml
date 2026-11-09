@@ -172,13 +172,16 @@ ColumnLayout {
             required property bool selected
             required property string versionBadge
             width: cards.cellWidth; height: cards.cellHeight
-            Rectangle {
+            Control {
                 id: card
                 objectName: "browseCard-" + url
-                anchors.fill: parent; anchors.margins: 8; radius: 8
-                color: pane.dark ? "#252b39" : "white"
-                border.color: selected || activeFocus ? "#4da6ff" : "transparent"
-                border.width: selected ? 3 : 2
+                anchors.fill: parent; anchors.margins: 8
+                background: Rectangle {
+                    radius: 8
+                    color: pane.dark ? "#252b39" : "white"
+                    border.color: selected ? "#4da6ff" : card.palette.placeholderText
+                    border.width: selected ? 3 : card.visualFocus ? 1 : 0
+                }
                 activeFocusOnTab: true
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: title

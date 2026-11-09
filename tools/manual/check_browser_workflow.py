@@ -51,7 +51,9 @@ def main():
                                                         resolution='1080', notify_on_complete=False))
         hold = threading.Event(); cover_ready = threading.Event(); failed = [False]; calls = []
         video_url = 'https://jable.tv/videos/load-MP4/'
-        if args.reload_profile: hold.set()
+        if args.reload_profile:
+            hold.set()
+            cover_ready.set()
         def listing(site, base, query, page, language):
             calls.append((site, base, query, page))
             assert hold.wait(20)
@@ -211,6 +213,7 @@ def main():
                     elif phase[0] == 20:
                         if browser.selectedCount != 1: return
                         card = self.obj('browseCard-' + video_url)
+                        assert QtQml.QQmlProperty.read(card.property('background'), 'border.width') == 3
                         center = card.mapToScene(QPointF(card.width()/2,card.height()/2)).toPoint()
                         QTest.mouseDClick(window, Qt.LeftButton, Qt.NoModifier, center)
                         phase[0] = 21
@@ -223,6 +226,15 @@ def main():
                         self.click('browseCard-' + video_url); phase[0] = 23
                     elif phase[0] == 23:
                         if browser.selectedCount: return
+                        card = self.obj('browseCard-' + video_url)
+                        background = card.property('background')
+                        assert card.hasActiveFocus() and not card.property('visualFocus')
+                        assert QtQml.QQmlProperty.read(background, 'border.width') == 0
+                        self.obj('browseSearchInput').forceActiveFocus(Qt.TabFocusReason)
+                        card.forceActiveFocus(Qt.TabFocusReason)
+                        assert card.property('visualFocus') and browser.selectedCount == 0
+                        assert QtQml.QQmlProperty.read(background, 'border.width') == 1
+                        observed['checks'].append('mouse deselection clears the outline and keyboard focus has its own outline')
                         button = self.obj('browseSelectionMenuButton')
                         center = button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
                         QTest.mouseMove(window, center); phase[0] = 24

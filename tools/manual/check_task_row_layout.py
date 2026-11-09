@@ -73,6 +73,12 @@ def main():
                 tasks=self.rootContext().contextProperty('controller')
                 snapshot=next(item for item in tasks.model._rows if item.url==row.property('url'))
                 state=snapshot.state
+                stop = row.findChild(QObject, 'cancelTaskButton-' + row.property('url'))
+                assert stop is not None and stop.property('enabled') == snapshot.can_cancel
+                assert stop.property('text') == texts['stop_task_short'] and stop.property('helpText') == texts['stop_task_help']
+                stop_position = stop.mapToScene(QPointF())
+                row_position = row.mapToScene(QPointF())
+                assert stop_position.y() >= row_position.y() and stop_position.y()+stop.height() <= row_position.y()+row.height()+1
                 source=row.findChild(QObject, 'taskSourceLabel')
                 if snapshot.source_kind == 'direct':
                     assert source.property('visible'), 'direct source notice is hidden'

@@ -69,7 +69,7 @@ class TaskService:
             raise RuntimeError('Task service is closing')
         if action not in {'enqueue', 'enqueue_video', 'add_video', 'enqueue_urls', 'queue_urls', 'import_files',
                           'local_subtitles', 'download_all', 'retry', 'remove', 'remove_many', 'folder_path', 'cancel_all', 'clear_all', 'save',
-                          'pause', 'resume', 'pause_all', 'resume_all', 'add_batch', 'export',
+                          'pause', 'resume', 'pause_all', 'resume_all', 'cancel', 'cancel_many', 'add_batch', 'export',
                           'get_preferences', 'set_preferences', 'get_system_proxy',
                           'get_translation', 'set_translation', 'get_cf', 'set_cf'}:
             raise ValueError(f'Unknown task command: {action}')
@@ -214,6 +214,10 @@ class TaskService:
             return self.manager.pause_all()
         elif action == 'resume_all':
             return self.manager.resume_all()
+        elif action == 'cancel':
+            return self.manager.cancel(*args)
+        elif action == 'cancel_many':
+            return self.manager.cancel_many(*args)
         elif action == 'export':
             return export_items(self.manager.snapshot_items(), args[0])
         elif action in {'enqueue_urls', 'queue_urls'}:

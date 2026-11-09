@@ -1,0 +1,92 @@
+{
+  "date": "2026-11-09",
+  "kind": "assessment_only",
+  "branch": "codex/fix-uav-022",
+  "head": "2193d59f3a719e2697349d099f1946d28f1d0941",
+  "upstream_base": "831176c58af7aeff21ea165d69c58f53dbbdfb6e",
+  "upstream_tags": {
+    "v3.3.0": "831176c58af7aeff21ea165d69c58f53dbbdfb6e",
+    "v3.3.1": "055479c19c5adc0dd529816541a9c844e9d51664",
+    "v3.4.0": "9c09ab5838276939c3782beab2c180becbb66ecb",
+    "source/master": "de92300d5cab0acf3b636d1950f9cd5ab19d45a5"
+  },
+  "results": {
+    "supjav-current.xml": {
+      "tests": "45",
+      "failures": "41",
+      "errors": "0",
+      "skipped": "0",
+      "time": "2.312",
+      "sha256": "08f0a456a70776e66480c4bcc36ef38e482ddfe8df87ac16308a1cbda8be90b9"
+    },
+    "supjav-adapted-current.xml": {
+      "tests": "45",
+      "failures": "32",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.337",
+      "sha256": "92bb69d10d97b1b27d5f2ee884fd933a7c0062df357f34b7987b12868753085c"
+    },
+    "existing-hls-current.xml": {
+      "tests": "2",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.759",
+      "sha256": "f9a6f0e1ea1f032b5982daf769845bfec3aa1dc0405ff4d724da4445ab431401"
+    },
+    "hls-adapted-current.xml": {
+      "tests": "10",
+      "failures": "10",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.785",
+      "sha256": "3e96c0a37fa3d8ff8829903a6c7fcd1bc1e14f8e20cd6609fbbd9526c91dfb0c"
+    },
+    "hls-adapted-final-current.xml": {
+      "tests": "10",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "1.169",
+      "sha256": "8127c02022ddcd9d6b3974e80948f503fbb4658fe10ef634a7c00fd4c86b30d2"
+    }
+  },
+  "hash_normalization": "CRLF to LF",
+  "local_source_sha256": {
+    "src/uav_downloader/metadata.py": "20b952d4fe99a1f62b57644c631c6489dceb355b0bda6b277551b74c0672eeea",
+    "src/uav_downloader/sites/base.py": "b6ec4c4ea95012f4dfd4d03dc87d51b20a87a855e6fcf270512d9fb6ef3fb0cb",
+    "src/uav_downloader/sites/supjav.py": "b6b95222a98ed75f7f344e4809f2309bae9b5a3acbf7edb6e0a12e7edf326395",
+    "src/uav_downloader/core/watcher.py": "8ebaaeb750a2bd26d9fb1c84f353f9e2e7ad3f6fdd4b8be3556f8885974201ca",
+    "src/uav_downloader/core/task_queue.py": "9d705de2e61f3822811f378f495ae3ed0c5ee5d378f8477788c2a230514442b2",
+    "src/uav_downloader/core/browse_service.py": "fa0d03252316eff8aa53f80bd0ef95a9d09f40265355450bbbdc628119e2535c",
+    "src/uav_downloader/ui/qt/BrowsePane.qml": "70e36b2b2c4561de1c7025f496f15e5d583750fb08766888d28230f59a82aee9"
+  },
+  "upstream_test_sha256": {
+    "test_supjav_fst.py": "e44e1eda8e8cf0ea31c012ad8288222ff2a18360ee4558b5615c8eeb5ab1b573",
+    "test_supjav_browser_errors.py": "f16af6783f2f1ec9bd1ea84eaa0e567d1cddd78430c0bb3f8e0bcb0746f7c5d0",
+    "test_hls_url_resolution.py": "ec3b1e850194f8feba7f4399a458d0bb3a658a26b8986470513cdeaa09d6928b"
+  },
+  "adapted_test_sha256": {
+    "test_hls_url_resolution.py": "e2d78bb5054ae4d64e4f2e9050d923e553bc5866a10c1aeba1e462b53012643e",
+    "test_supjav_browser_errors.py": "f16af6783f2f1ec9bd1ea84eaa0e567d1cddd78430c0bb3f8e0bcb0746f7c5d0",
+    "test_supjav_fst.py": "f07c35a64a1a123441d98600a16a61f94d5f21d95e3a9d051f0f43eff800cf6d"
+  },
+  "fixture_adaptations": [
+    "FST synthetic response supplies content derived from text and empty headers; assertions unchanged.",
+    "HLS _media_get stubs replaced with monkeypatch of local _http_get; _extra_headers initialized; URL/key assertions unchanged."
+  ],
+  "commands": [
+    "git -c http.version=HTTP/1.1 fetch source --tags",
+    "git diff --stat v3.3.0 v3.4.0",
+    "git merge-base HEAD source/master",
+    ".venv/Scripts/python.exe -m pytest build/upstream-v340-assessment-20261109/test_supjav_fst.py build/upstream-v340-assessment-20261109/test_supjav_browser_errors.py -q --tb=no --timeout=15 --basetemp=build/upstream-v340-assessment-pytest-20261109-02 --junitxml=build/upstream-v340-assessment-20261109/supjav-adapted-current.xml",
+    ".venv/Scripts/python.exe -m pytest build/upstream-v340-assessment-20261109/test_hls_url_resolution.py -q --tb=short --timeout=15 --basetemp=build/upstream-v340-assessment-hls-20261109-04 --junitxml=build/upstream-v340-assessment-20261109/hls-adapted-final-current.xml"
+  ],
+  "boundaries": [
+    "Existing uncommitted UAV-022 work preserved.",
+    "No business edits, merge, reset, push, executable installation or rebuild.",
+    "No real-site requests, media downloads or full regression.",
+    "Failed assessments identify missing upstream behavior, not new regressions introduced this turn."
+  ]
+}

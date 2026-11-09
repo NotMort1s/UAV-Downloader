@@ -1992,3 +1992,19 @@ _PAUSE_TEXT = {
 }
 for _language, _texts in _PAUSE_TEXT.items():
     STRINGS[_language].update(zip(_PAUSE_KEYS, _texts))
+
+_STOP_KEYS = ('stop_task_short', 'stop_task_help', 'stop_selected', 'stop_selected_help')
+_STOP_TEXT = {
+    'en': ('Stop', 'Stop this task and keep its record. Saved video, cover and subtitles stay. Temporary cache may be cleared; retry later if needed.',
+           'Stop selected', 'Stop only selected pending, active or paused tasks. Keep their records and saved files; other tasks continue.'),
+    'zh': ('停止', '停止此工作並保留記錄。已保存的影片、封面與字幕不會刪除；暫存資料可能清理，需要時可重試。',
+           '停止所選', '僅停止所選的等待、進行中或已暫停工作，保留記錄及已保存檔案；其他工作繼續。'),
+    'zh-Hans': ('停止', '停止此任务并保留记录。已保存的视频、封面与字幕不会删除；临时缓存可能清理，需要时可重试。',
+                '停止所选', '仅停止所选的等待、进行中或已暂停任务，保留记录及已保存文件；其他任务继续。'),
+    'ja': ('停止', 'このタスクを停止し、記録を残します。保存済み動画・画像・字幕は削除しません。一時キャッシュは削除される場合があります。後で再試行できます。',
+           '選択を停止', '選択した待機中・実行中・一時停止中のタスクだけ停止します。記録と保存済みファイルを残し、他のタスクは続行します。'),
+    'th': ('หยุด', 'หยุดงานนี้และเก็บประวัติ วิดีโอ ภาพปก และคำบรรยายที่บันทึกแล้วจะไม่ถูกลบ แคชชั่วคราวอาจถูกล้าง และลองใหม่ภายหลังได้',
+           'หยุดที่เลือก', 'หยุดเฉพาะงานที่เลือกซึ่งรอคิว กำลังทำงาน หรือพักอยู่ เก็บประวัติและไฟล์ที่บันทึกแล้ว งานอื่นดำเนินต่อ'),
+}
+for _language, _texts in _STOP_TEXT.items():
+    STRINGS[_language].update(zip(_STOP_KEYS, _texts))

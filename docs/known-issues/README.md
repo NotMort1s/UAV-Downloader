@@ -47,7 +47,7 @@ UAV-001 已将正式入口和 Windows 打包切换到 Qt Quick；其功能保留
 | UAV-019 | [队列容量与恢复截断](UAV-019-queue-capacity.md) | P1（大批量） | OPEN | 010、018 最终接口 |
 | UAV-020 | [Watcher 临时失败与重试分类](UAV-020-watcher-retry-classification.md) | P1 | OPEN | 无；与 010 协同 |
 | UAV-021 | [定制更新渠道、构建校验与回退](UAV-021-update-channel.md) | P1，分发前完成 | OPEN | 无 |
-| UAV-022 | [单任务停止并保留记录](workflow-backlog-2026-10-21.zh-CN.md#uav-022) | P2 | OPEN | 008、010；与 002 共用协议 |
+| UAV-022 | [单任务停止并保留记录](workflow-backlog-2026-10-21.zh-CN.md#uav-022) | P2 | IN_PROGRESS | 008、010、002 已完成；独立停止与界面验收 |
 | UAV-023 | [批量导入与抓取结算](workflow-backlog-2026-10-21.zh-CN.md#uav-023) | P2 | IN_PROGRESS | 006、010；复用 020 分类 |
 | UAV-024 | [错误上下文与恢复入口](workflow-backlog-2026-10-21.zh-CN.md#uav-024) | P2 | OPEN | 010、020 结果语义 |
 | UAV-025 | [浏览选择、入队反馈和上下文](workflow-backlog-2026-10-21.zh-CN.md#uav-025) | P2 | IN_PROGRESS | 023；资源标记复用 004 |

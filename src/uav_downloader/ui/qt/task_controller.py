@@ -39,6 +39,7 @@ class TaskController(QObject):
         self._queue_path = os.path.abspath(path)
         self.model = DownloadListModel(self)
         self.model.selectionChanged.connect(self.selectionChanged)
+        self.model.dataChanged.connect(self._selection_eligibility_changed)
         self._closing, self._ready = False, False
         self._view_active = True
         self._close_future = None
@@ -87,6 +88,14 @@ class TaskController(QObject):
 
     @Property(int, notify=selectionChanged)
     def selectedCount(self): return len(self.model.selected)
+
+    @Property(int, notify=selectionChanged)
+    def selectedCancellableCount(self):
+        return sum(row.url in self.model.selected and row.can_cancel for row in self.model._rows)
+
+    def _selection_eligibility_changed(self, first, last, roles):
+        if not roles or any(self.model.ROLES.get(role) == b'can_cancel' for role in roles):
+            self.selectionChanged.emit()
 
     @Property(str, notify=workflowChanged)
     def summary(self): return self._summary
@@ -188,6 +197,14 @@ class TaskController(QObject):
     @Slot()
     def removeSelected(self):
         self._command('remove_many', list(self.model.selected))
+
+    @Slot()
+    def cancelSelected(self):
+        self._command('cancel_many', [row.url for row in self.model._rows if row.url in self.model.selected and row.can_cancel])
+
+    @Slot(str)
+    def cancel(self, url):
+        self._command('cancel', url)
 
     @Slot(str)
     def openFolder(self, path):

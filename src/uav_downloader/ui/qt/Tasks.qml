@@ -247,6 +247,7 @@ ApplicationWindow {
             ActionButton { objectName: "localSubtitleButton"; text: i18n.strings.subtitle_local_files; helpText: i18n.strings.qt_tip_local_subtitles; onClicked: subtitleDialog.open() }
             ActionButton { objectName: "selectTasksButton"; text: i18n.strings.qt_select_tasks; helpText: i18n.strings.qt_tip_select_tasks; onClicked: controller.selectTasks(true) }
             ActionButton { objectName: "deselectTasksButton"; text: i18n.strings.qt_deselect_tasks; helpText: i18n.strings.qt_tip_deselect_tasks; onClicked: controller.selectTasks(false) }
+            ActionButton { objectName: "cancelSelectedButton"; text: i18n.strings.stop_selected; helpText: i18n.strings.stop_selected_help; enabled: controller.selectedCancellableCount > 0; onClicked: controller.cancelSelected() }
             ActionButton { objectName: "removeSelectedButton"; text: i18n.strings.qt_remove_selected; helpText: i18n.strings.qt_tip_remove_selected; enabled: controller.selectedCount > 0; onClicked: controller.removeSelected() }
             CheckBox {
                 id: showMessages; objectName: "showMessages"; text: i18n.strings.qt_show_messages
@@ -341,22 +342,32 @@ ApplicationWindow {
                         Layout.fillWidth: false
                         Layout.minimumWidth: taskList.actionButtonWidth * 2 + spacing
                         Layout.preferredWidth: Layout.minimumWidth; Layout.maximumWidth: Layout.minimumWidth
-                        Layout.minimumHeight: 40; Layout.preferredHeight: 40; Layout.maximumHeight: 40
-                        Item {
+                        Layout.minimumHeight: 86; Layout.preferredHeight: 86; Layout.maximumHeight: 86
+                        ColumnLayout {
                             Layout.minimumWidth: taskList.actionButtonWidth; Layout.preferredWidth: taskList.actionButtonWidth; Layout.maximumWidth: taskList.actionButtonWidth
-                            Layout.fillHeight: true
+                            spacing: 6
+                            Item {
+                                Layout.fillWidth: true; Layout.minimumHeight: 40; Layout.preferredHeight: 40; Layout.maximumHeight: 40
+                                ActionButton {
+                                    anchors.fill: parent
+                                    objectName: "retryTaskButton-" + taskRow.url
+                                    text: taskRow.action === "pause" ? i18n.strings.pause_short : taskRow.action === "resume" ? i18n.strings.resume_short : taskRow.action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short
+                                    helpText: taskRow.action === "pause" ? i18n.strings.pause_short : taskRow.action === "resume" ? i18n.strings.resume_short : taskRow.action === "requeue" ? i18n.strings.qt_tip_requeue : taskRow.model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry
+                                    visible: taskRow.action !== ""; enabled: !controller.closing
+                                    onClicked: controller.retry(taskRow.url)
+                                }
+                            }
                             ActionButton {
-                                anchors.fill: parent
-                                objectName: "retryTaskButton-" + taskRow.url
-                                text: taskRow.action === "pause" ? i18n.strings.pause_short : taskRow.action === "resume" ? i18n.strings.resume_short : taskRow.action === "requeue" ? i18n.strings.requeue_short : i18n.strings.retry_short
-                                helpText: taskRow.action === "pause" ? i18n.strings.pause_short : taskRow.action === "resume" ? i18n.strings.resume_short : taskRow.action === "requeue" ? i18n.strings.qt_tip_requeue : taskRow.model.local ? i18n.strings.qt_tip_retry_subtitles : i18n.strings.qt_tip_retry
-                                visible: taskRow.action !== ""; enabled: !controller.closing
-                                onClicked: controller.retry(taskRow.url)
+                                Layout.fillWidth: true; Layout.minimumHeight: 40; Layout.preferredHeight: 40; Layout.maximumHeight: 40
+                                objectName: "cancelTaskButton-" + taskRow.url
+                                text: i18n.strings.stop_task_short; helpText: i18n.strings.stop_task_help
+                                enabled: !!taskRow.model.can_cancel && !controller.closing
+                                onClicked: controller.cancel(taskRow.url)
                             }
                         }
                         ActionButton {
                             Layout.minimumWidth: taskList.actionButtonWidth; Layout.preferredWidth: taskList.actionButtonWidth; Layout.maximumWidth: taskList.actionButtonWidth
-                            Layout.fillHeight: true
+                            Layout.minimumHeight: 40; Layout.preferredHeight: 40; Layout.maximumHeight: 40; Layout.alignment: Qt.AlignVCenter
                             objectName: "removeTaskButton-" + taskRow.url; text: i18n.strings.qt_remove; helpText: i18n.strings.qt_tip_remove_task
                             enabled: !controller.closing; onClicked: controller.remove(taskRow.url)
                         }

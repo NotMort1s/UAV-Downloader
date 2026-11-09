@@ -11,7 +11,7 @@ from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, e
 import time
 import uuid
 from uav_downloader.apps.downloads import (
-    ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES,
+    ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES, CANCELLABLE_STATES,
     classify_download_problem, format_eta, site_name, recovered_state,
 )
 from dataclasses import dataclass
@@ -84,6 +84,9 @@ class DownloadSnapshot:
 
     @property
     def resume_hint(self): return self.transfer_info.resume
+
+    @property
+    def can_cancel(self): return self.state in CANCELLABLE_STATES
 
 _STATE_PRIORITY = {
     '取消中': 0,
@@ -576,6 +579,38 @@ class DownloadManager:
         with self._lock:
             contexts = self._cancel_all_locked(reason=reason)
         self._finish_cancel(contexts, cleanup=cleanup)
+
+    def cancel(self, url: str) -> bool:
+        """Stop this record, preserving published files and unrelated work."""
+        return bool(self.cancel_many([url]))
+
+    def cancel_many(self, urls) -> int:
+        with self._lock:
+            items = [self._items[url] for url in dict.fromkeys(urls)
+                     if url in self._items and self._items[url].state in CANCELLABLE_STATES]
+            contexts = set()
+            for item in items:
+                self._resume_requests.pop(item.url, None)
+                restart = self._restart_pending.pop(item.url, None)
+                if restart is not None:
+                    restart[2].set()
+                owned = self._owned_item_contexts_locked(item)
+                contexts.update(owned)
+                if not owned:
+                    self._set_state(item.url, '已取消', error='')
+            self._pending = [task for task in self._pending if task not in contexts]
+            self._subtitle_pending = [task for task in self._subtitle_pending if task not in contexts]
+            for task in contexts:
+                task.pause_requested = False
+                task.stop.request(StopReason.CANCEL, cleanup=True)
+                task.monitor_stop.set()
+                self._begin_item_stop_locked(task)
+            self._register_cleanup_locked(contexts)
+            self._arm_schedule_locked()
+        # Never bump the global epoch or stop a producer for a selected URL.
+        # Each downloader keeps its existing publication/cleanup ownership.
+        self._finish_cancel(contexts, cleanup=True)
+        return len(items)
 
     def _cancel_all_locked(self, reason=StopReason.CANCEL):
         self._resume_requests.clear()

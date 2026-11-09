@@ -29,6 +29,7 @@ ACTIVE_STATES = frozenset({
     '字幕辨識中', '字幕翻譯中',
 }) | STOPPING_STATES
 QUEUED_STATES = frozenset({'等待中', '等待重試', '已排程'})
+CANCELLABLE_STATES = (ACTIVE_STATES | QUEUED_STATES | {'已暫停'}) - {'取消中', '停止中'}
 FAILED_STATES = frozenset({'未完成', '封鎖/解析失敗', '網址錯誤'})
 DONE_STATES = frozenset({'已下載', '未偵測到日語語音'})
 PAUSED_STATES = frozenset({'已暫停', '已取消'})

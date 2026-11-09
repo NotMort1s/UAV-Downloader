@@ -4,7 +4,7 @@ from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, Signal
 class DownloadListModel(QAbstractListModel):
     selectionChanged = Signal()
     FIELDS = ('url', 'name', 'state', 'progress', 'speed', 'error', 'dest', 'action', 'selected', 'local', 'auto_requeues',
-              'downloaded_bytes', 'total_bytes', 'file_bytes', 'size_kind', 'segments_done', 'segments_total', 'size_recorded', 'job_id', 'site', 'resolution', 'filename_template', 'thumbnail', 'eta', 'error_code', 'retry_count', 'next_retry_at', 'not_before', 'created_at', 'updated_at', 'source_kind', 'source_fallback', 'resume_hint', 'resume_requested')
+              'downloaded_bytes', 'total_bytes', 'file_bytes', 'size_kind', 'segments_done', 'segments_total', 'size_recorded', 'job_id', 'site', 'resolution', 'filename_template', 'thumbnail', 'eta', 'error_code', 'retry_count', 'next_retry_at', 'not_before', 'created_at', 'updated_at', 'source_kind', 'source_fallback', 'resume_hint', 'resume_requested', 'can_cancel')
     ROLES = {Qt.UserRole + index + 1: field.encode() for index, field in enumerate(FIELDS)}
     ROLE_FIELDS = tuple((role, field.decode()) for role, field in ROLES.items() if field != b'selected')
 

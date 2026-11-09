@@ -1,0 +1,211 @@
+{
+  "issue": "UAV-022",
+  "date": "2026-11-09",
+  "status": "DONE",
+  "baseline": "2193d59",
+  "snapshot": "9c04558",
+  "related": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "291",
+    "time": "24.844",
+    "timestamp": "2026-11-09T22:23:29.411673+08:00",
+    "hostname": "AGhost"
+  },
+  "native": [
+    {
+      "path": "build/uav022-native-zh-Hans-20261109-04.json",
+      "language": "zh-Hans",
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 10
+        }
+      ],
+      "fonts": 141,
+      "dpr": 2.0
+    },
+    {
+      "path": "build/uav022-native-en-20261109-04.json",
+      "language": "en",
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 10
+        }
+      ],
+      "fonts": 141,
+      "dpr": 2.0
+    },
+    {
+      "path": "build/uav022-native-zh-20261109-06.json",
+      "language": "zh",
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 10
+        }
+      ],
+      "fonts": 141,
+      "dpr": 2.0
+    },
+    {
+      "path": "build/uav022-native-ja-20261109-06.json",
+      "language": "ja",
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 10
+        }
+      ],
+      "fonts": 141,
+      "dpr": 2.0
+    },
+    {
+      "path": "build/uav022-native-th-20261109-06.json",
+      "language": "th",
+      "scenarios": [
+        {
+          "width": 980,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 980,
+          "theme": "light",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "dark",
+          "checks": 10
+        },
+        {
+          "width": 1280,
+          "theme": "light",
+          "checks": 10
+        }
+      ],
+      "fonts": 141,
+      "dpr": 2.0
+    }
+  ],
+  "normalized_sha256": {
+    "src/uav_downloader/apps/downloads.py": "026a1d8c7767ed426e30bf24af6573bf1e652cb8e916683abf919a9eb54a6acc",
+    "src/uav_downloader/core/task_queue.py": "9d705de2e61f3822811f378f495ae3ed0c5ee5d378f8477788c2a230514442b2",
+    "src/uav_downloader/core/task_service.py": "63a10a361cefe84c93e83b45e248f02878eee22b9714d2432d819e8cf99f83e9",
+    "src/uav_downloader/i18n/locales.py": "1169f06f154fe55882ad40e964d239ec3f7d99c46ad89e07a9f4069a11f6684a",
+    "src/uav_downloader/ui/qt/Tasks.qml": "89735573441a287840d23213dd970ab1cc591c901cd80ff9a50bc2f52a50918e",
+    "src/uav_downloader/ui/qt/task_controller.py": "6557847a0e778a3321df8d3908945b15c5827f3afc018bad5b4cfb6e9aa125e7",
+    "src/uav_downloader/ui/qt/task_model.py": "e5ecdebafae5475a691b4778200dfd59680852e4c8f915dedbfb5fae0ff17744",
+    "tests/test_cancel_task.py": "f0997101236d8f21465d1789a4848f1fe873d7e3c6308088d5313cd51e4a381a",
+    "tests/test_qt_cancel_controls.py": "51d68d12c3cec32e01f7fac4568b6ba2ffa04a5b673295354ba560e4e57b3281",
+    "tools/manual/check_cancel_controls.py": "e37b7b65b50f8cb72be9deb0fdb52aacbe5a7c751a92d8f54cfd1e4794cbd3ef",
+    "tools/manual/check_task_row_layout.py": "0723994b9491a3bd9e0d1261a5104bc0966f12d7275a578639141ea0b7837169"
+  },
+  "boundaries": [
+    "No real sites/models or rebuilt executable.",
+    "Native theme rendering uses controller values to isolate preferences I/O; persistence tested by pytest.",
+    "First native attempt stopped at Windows preference replacement denial; second stopped at actor-vs-GUI polling race; harness waits for actual UI state, product control was unchanged."
+  ],
+  "layouts": [
+    {
+      "path": "build/uav022-layout-en-0.5-20261109-07.json",
+      "dpr": 1.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+        "retry button pointer click dispatches the correct task once"
+      ]
+    },
+    {
+      "path": "build/uav022-layout-en-1-20261109-07.json",
+      "dpr": 2.0,
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+        "retry button pointer click dispatches the correct task once"
+      ]
+    }
+  ]
+}

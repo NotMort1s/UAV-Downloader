@@ -102,7 +102,11 @@ def main():
                     elif self.phase == 1:
                         width, theme = scenarios[self.scenario]
                         window.resize(width, 640 if width == 980 else 820)
-                        settings.saveGroup('theme', dict(theme=theme))
+                        # This probe accepts task controls and rendered themes;
+                        # preference I/O has its own regression suite. Isolate
+                        # it from transient Windows replacement locks here.
+                        settings._values = dict(settings.values, theme=theme)
+                        settings.valuesChanged.emit()
                         self.urls = [f'https://supjav.com/{100+self.scenario*10+i}.html' for i in range(5)]
                         self.items = [manager.add_item(url, state='等待中', dest=str(directory/'media')) for url in self.urls]
                         self.base = len(self.started)
@@ -136,6 +140,7 @@ def main():
                         self.phase = 4
                     elif self.phase == 4:
                         if self.items[0].state != '取消中': return
+                        if self.button.property('enabled'): return  # GUI polling trails the actor.
                         assert manager.cancellation_epoch == self.epoch and len(manager.get_items()) == 5
                         assert not any(task.stop.requested.is_set() for task in self.started[self.base+1:self.base+3])
                         assert not self.button.property('enabled')

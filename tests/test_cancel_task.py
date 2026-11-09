@@ -217,3 +217,66 @@ def test_slow_single_cancel_cannot_cancel_a_replacement_with_the_same_url():
         release.set()
         thread.join(3)
         cleanup(manager)
+
+
+@pytest.mark.parametrize('phase', ['preparing', 'http', 'merge', 'runtime', 'translation_model', 'transcribe_ja', 'translate_zh'])
+def test_single_stop_at_each_stage_does_not_publish_or_restart(tmp_path, monkeypatch, phase):
+    from types import SimpleNamespace
+    from uav_downloader.core import task_queue
+    entered, release = threading.Event(), threading.Event()
+    calls, published = [], []
+    subtitles = phase in task_queue._SUBTITLE_STATE_BY_STAGE
+    video = tmp_path / 'saved.mp4'
+    video.write_bytes(b'original video')
+    class Job:
+        _cancel_job = False
+        _progress_unit = 'bytes'
+        def is_url_vaildate(self): return True
+        def target_name(self): return 'stage'
+        def _get_video_savename(self): return str(video)
+        def cancel_download(self, cleanup=True): self._cancel_job = True
+        def start_download(self):
+            if not subtitles:
+                self._progress_unit = 'postprocess' if phase == 'merge' else 'bytes'
+                entered.set()
+                assert release.wait(4)
+                if self._cancel_job: return False
+                published.append('video')
+            return True
+    def factory(*args, **kwargs):
+        calls.append(True)
+        if phase == 'preparing':
+            entered.set()
+            assert release.wait(4)
+        return Job()
+    def generate(*args, **kwargs):
+        kwargs['progress_callback'](phase, 43)
+        entered.set()
+        assert release.wait(4)
+        if kwargs['cancel_check'](): raise task_queue.SubtitleCancelled()
+        published.append('subtitle')
+        return SimpleNamespace(files=['new.srt'], no_speech=False, satisfied_by_source=False)
+    monkeypatch.setattr(task_queue.M3U8Sites, 'CreateSite', factory)
+    monkeypatch.setattr(task_queue, 'generate_subtitles', generate)
+    manager = DownloadManager(subtitle_mode_getter=lambda: 'ja' if subtitles else 'none',
+        auto_retry_count_getter=lambda: 0, slow_requeue_kbps_getter=lambda: 0)
+    item = manager.add_item('https://supjav.com/123.html', dest=str(tmp_path))
+    try:
+        manager.enqueue(item.url, item.dest)
+        assert entered.wait(2)
+        assert item.state == task_queue._SUBTITLE_STATE_BY_STAGE.get(phase, '準備中' if phase == 'preparing' else '下載中')
+        assert manager.cancel(item.url) and item.state == '取消中'
+        assert not manager.cancel(item.url) and not manager.wait_stopped(timeout=.03)
+        release.set()
+        assert manager.wait_stopped(timeout=4)
+        assert item.state == '已取消' and not published and calls == [True]
+        assert video.read_bytes() == b'original video'
+        path = tmp_path / 'queue.csv'
+        manager.save_csv(str(path))
+        loaded = DownloadManager()
+        loaded.load_csv(str(path))
+        assert loaded.snapshot_items()[0].action == 'retry'
+        if subtitles: assert loaded.snapshot_items()[0].outcome.video == 'succeeded'
+    finally:
+        release.set()
+        cleanup(manager)

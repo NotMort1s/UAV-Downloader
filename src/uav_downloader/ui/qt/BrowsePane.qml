@@ -191,14 +191,22 @@ ColumnLayout {
                 Keys.onSpacePressed: browser.select(index, !selected)
                 Keys.onReturnPressed: browser.preview(url)
                 TapHandler {
+                    property string firstTapUrl: ""
+                    property bool selectedBeforeTap: false
                     gesturePolicy: TapHandler.DragThreshold
-                    exclusiveSignals: TapHandler.SingleTap | TapHandler.DoubleTap
                     onSingleTapped: function(point) {
+                        firstTapUrl = ""
                         if (openLink.contains(openLink.mapFromItem(card, point.position))) return
+                        firstTapUrl = url
+                        selectedBeforeTap = selected
                         card.forceActiveFocus(Qt.MouseFocusReason)
                         browser.select(index, !selected)
                     }
                     onDoubleTapped: function(point) {
+                        if (firstTapUrl !== url) return
+                        firstTapUrl = ""
+                        // The first click already gave immediate feedback.
+                        browser.select(index, selectedBeforeTap)
                         if (!openLink.contains(openLink.mapFromItem(card, point.position)))
                             browser.preview(url)
                     }

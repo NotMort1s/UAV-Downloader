@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import traceback
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -103,6 +104,10 @@ def main():
                     position = item.mapToScene(QPointF())
                     geometry[name] = (position.x(),position.y(),item.width(),item.height())
                 return geometry
+            def double_click_card(self, name):
+                card = self.obj(name)
+                center = card.mapToScene(QPointF(card.width()/2, card.height()/2)).toPoint()
+                QTest.mouseDClick(self.rootObjects()[0], Qt.LeftButton, Qt.NoModifier, center)
             def capture(self, label):
                 path = args.output.with_name(args.output.stem + '-' + label + '.png')
                 assert self.rootObjects()[0].grabWindow().save(str(path))
@@ -209,13 +214,15 @@ def main():
                         observed['checks'].append('settings has the only directory picker and opens the shared native dialog')
                         tabs.setProperty('currentIndex',window.property('browseTabIndex')); phase[0] = 9.2
                     elif phase[0] == 9.2:
-                        self.click('browseCard-' + video_url); phase[0] = 20
-                    elif phase[0] == 20:
-                        if browser.selectedCount != 1: return
+                        started = time.perf_counter()
+                        self.click('browseCard-' + video_url)
+                        assert browser.selectedCount == 1, 'selection waited beyond mouse release'
                         card = self.obj('browseCard-' + video_url)
                         assert QtQml.QQmlProperty.read(card.property('background'), 'border.width') == 3
-                        center = card.mapToScene(QPointF(card.width()/2,card.height()/2)).toPoint()
-                        QTest.mouseDClick(window, Qt.LeftButton, Qt.NoModifier, center)
+                        observed['selection_event_ms'] = round((time.perf_counter() - started) * 1000, 1)
+                        phase[0] = 20
+                    elif phase[0] == 20:
+                        self.double_click_card('browseCard-' + video_url)
                         phase[0] = 21
                     elif phase[0] == 21:
                         if not opened or opened[-1] != video_url: return
@@ -223,9 +230,10 @@ def main():
                         self.click('browseOpenCardButton'); phase[0] = 22
                     elif phase[0] == 22:
                         assert browser.selectedCount == 1 and opened.count(video_url) == 2
-                        self.click('browseCard-' + video_url); phase[0] = 23
+                        self.click('browseCard-' + video_url)
+                        assert browser.selectedCount == 0, 'deselection waited beyond mouse release'
+                        phase[0] = 23
                     elif phase[0] == 23:
-                        if browser.selectedCount: return
                         card = self.obj('browseCard-' + video_url)
                         background = card.property('background')
                         assert card.hasActiveFocus() and not card.property('visualFocus')
@@ -234,7 +242,9 @@ def main():
                         card.forceActiveFocus(Qt.TabFocusReason)
                         assert card.property('visualFocus') and browser.selectedCount == 0
                         assert QtQml.QQmlProperty.read(background, 'border.width') == 1
-                        observed['checks'].append('mouse deselection clears the outline and keyboard focus has its own outline')
+                        self.double_click_card('browseCard-' + video_url)
+                        assert opened.count(video_url) == 3 and browser.selectedCount == 0
+                        observed['checks'].append('mouse selection and deselection are immediate; double click preserves either prior state')
                         button = self.obj('browseSelectionMenuButton')
                         center = button.mapToScene(QPointF(button.width()/2,button.height()/2)).toPoint()
                         QTest.mouseMove(window, center); phase[0] = 24

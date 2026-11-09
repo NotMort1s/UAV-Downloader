@@ -17,6 +17,7 @@ from bs4 import BeautifulSoup
 
 from uav_downloader.core import config
 from uav_downloader.core.http import controlled_get
+from uav_downloader.core.stop import DownloadStopped
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.sites.base import (
     MirrorsBlockedError,
@@ -211,18 +212,27 @@ def _clean_text(value):
     return ' '.join(html.unescape(str(value or '')).replace('\xa0', ' ').split())
 
 
-def _extract_title(soup):
+def _extract_title(soup, *, download_page=False):
     heading = soup.select_one('h3.video-details-wrapper')
-    if heading:
-        title = _clean_text(heading.get_text(' ', strip=True))
-        if title:
+    candidates = [heading.get_text(' ', strip=True)] if heading else []
+    for selector in ('meta[property="og:title"][content]',
+                     'meta[name="twitter:title"][content]'):
+        meta = soup.select_one(selector)
+        if meta:
+            candidates.append(meta['content'])
+    if soup.title:
+        candidates.append(soup.title.get_text(' ', strip=True))
+
+    for value in candidates:
+        title = _clean_text(value)
+        title = re.sub(r'(?:^|\s+)-\s+Hanime1\.me$', '', title, flags=re.I)
+        title = re.sub(r'(?:^|\s+)-\s+H動漫/裏番/線上看$', '', title)
+        if download_page:
+            # The download page prepends its action to the video's title.
+            title = re.sub(r'^(?:下載|下载|Download)(?:\s+|$)', '', title, flags=re.I)
+        if title and title.casefold() not in {'hanime1', 'hanime1.me', 'h動漫/裏番/線上看'}:
             return title
-    meta = soup.select_one('meta[property="og:title"][content]')
-    title = _clean_text(meta.get('content')) if meta else ''
-    title = re.sub(r'\s+-\s+Hanime1\.me\s*$', '', title, flags=re.I)
-    if title:
-        return title
-    return _clean_text(soup.title.get_text(' ', strip=True) if soup.title else '')
+    return ''
 
 
 def _extract_image(soup):
@@ -384,6 +394,7 @@ class SiteHanime1(SiteSupJav):
         self._direct_url = None
         self._direct_referer = None
         self._m3u8url = None
+        video_id = self.validate_url(self._url)
         with _make_scraper() as scraper:
             _prime_session(scraper)
             response = _request(scraper, self._url)
@@ -392,17 +403,28 @@ class SiteHanime1(SiteSupJav):
                 raise Exception(f'Hanime1 影片頁讀取失敗 (HTTP {status})')
             soup = BeautifulSoup(response.content, 'html.parser')
             sources = _extract_sources(soup)
+            title = _extract_title(soup)
 
-            # Older/alternate pages may put the signed URLs only on /download.
-            if not sources:
-                video_id = self.validate_url(self._url)
+            # Some watch pages provide playable sources but omit the title.
+            if not sources or not title:
                 download_url = f'{HANIME1_ROOT}/download?v={video_id}'
-                download_response = _request(scraper, download_url)
-                download_status = int(
-                    getattr(download_response, 'status_code', 0) or 0)
-                if download_status == 200:
-                    sources = _extract_sources(BeautifulSoup(
-                        download_response.content, 'html.parser'))
+                try:
+                    download_response = _request(scraper, download_url)
+                except DownloadStopped:
+                    raise
+                except Exception:
+                    # A failed metadata request must not block a known source.
+                    if not sources:
+                        raise
+                else:
+                    final_url = urlsplit(str(getattr(download_response, 'url', download_url)))
+                    if (download_response.status_code == 200
+                            and final_url.hostname in {'hanime1.me', 'www.hanime1.me'}
+                            and final_url.path == '/download'
+                            and dict(parse_qsl(final_url.query)).get('v') == video_id):
+                        download_page = BeautifulSoup(download_response.content, 'html.parser')
+                        sources = sources or _extract_sources(download_page)
+                        title = title or _extract_title(download_page, download_page=True)
 
         # Resolution belongs to this crawler/job.  Reading the process-wide
         # preference here made queued Hanime1 jobs ignore the value captured
@@ -410,10 +432,7 @@ class SiteHanime1(SiteSupJav):
         selected = _select_source(sources, self._resolution_pref)
         if not selected:
             raise Exception('此 Hanime1 影片目前沒有可用的 MP4 下載來源')
-        title = _extract_title(soup)
-        if not title:
-            raise Exception('Hanime1 影片標題解析失敗（版面可能已改版）')
-        self._targetName = title
+        self._targetName = title or f'Hanime1-{video_id}'
         self._imageUrl = _extract_image(soup)
         self._direct_url = selected['url']
         self._direct_source_height = selected.get('height')

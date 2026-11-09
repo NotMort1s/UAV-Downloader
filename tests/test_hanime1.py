@@ -1,6 +1,8 @@
 import sys
 import types
 
+import pytest
+
 
 def _stub_runtime_dependency(name, factory=None):
     try:
@@ -279,6 +281,48 @@ def test_hanime1_is_registered_for_cli_and_gui_site_creation(monkeypatch):
     created = M3U8Sites.CreateSite('https://hanime1.me/watch?v=42', silence=True)
     assert isinstance(created, SiteHanime1)
     assert created.is_url_vaildate()
+
+
+@pytest.mark.parametrize('download_page', ['title', 'missing', 'blocked', 'redirected'])
+def test_hanime1_missing_watch_title_recovers_name_without_replacing_source(tmp_path, monkeypatch, download_page):
+    watch_url = 'https://hanime1.me/watch?v=1243'
+    download_url = 'https://hanime1.me/download?v=1243'
+    watch_html = '''
+        <meta property="og:title" content=" - Hanime1.me">
+        <meta name="twitter:title" content=" - Hanime1.me">
+        <title>-&nbsp;H動漫/裏番/線上看&nbsp;-&nbsp;Hanime1.me</title>
+        <h3 class="video-details-wrapper"></h3>
+        <video><source src="https://cdn.example.test/1243-1080p.mp4"></video>
+    '''
+    download_html = '''
+        <meta property="og:title" content="下載 [Studio] 完整標題 - Hanime1.me">
+        <video><source src="https://cdn.example.test/1243-480p.mp4"></video>
+    '''
+    calls = []
+
+    def request(_session, url):
+        calls.append(url)
+        if url == hanime_mod.HANIME1_HOME:
+            return types.SimpleNamespace(status_code=200)
+        if url == watch_url:
+            return types.SimpleNamespace(status_code=200, content=watch_html.encode('utf-8'))
+        assert url == download_url
+        if download_page == 'blocked':
+            raise hanime_mod.MirrorsBlockedError('controlled failure')
+        final_url = download_url if download_page != 'redirected' else download_url.replace('1243', '999')
+        content = download_html if download_page != 'missing' else '<title>下載 - Hanime1.me</title>'
+        return types.SimpleNamespace(status_code=200, content=content.encode('utf-8'), url=final_url)
+
+    from contextlib import nullcontext
+    monkeypatch.setattr(hanime_mod, '_make_scraper', nullcontext)
+    monkeypatch.setattr(hanime_mod, '_request', request)
+    monkeypatch.setattr(hanime_mod.config, 'get_filename_mode', lambda: 'full-title')
+    job = SiteHanime1(watch_url, str(tmp_path), silence=True, filename_template='{title}')
+    expected = '[Studio] 完整標題' if download_page == 'title' else 'Hanime1-1243'
+    assert calls == [hanime_mod.HANIME1_HOME, watch_url, download_url]
+    assert job.is_url_vaildate() and job.target_name() == expected
+    assert job._get_video_savename() == str(tmp_path / (expected + '.mp4'))
+    assert job._direct_url == 'https://cdn.example.test/1243-1080p.mp4'
 
 
 def test_hanime1_is_exposed_by_every_desktop_browser_and_listing_detection():

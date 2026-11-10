@@ -1,0 +1,349 @@
+{
+  "schema": 1,
+  "issue": "UAV-030",
+  "status": "DONE",
+  "date": "2026-11-10",
+  "upstream": "0e40a6e9b212f1816770a7dd80015a396cf56939",
+  "local_parent": "f06f213",
+  "snapshot_branch": "codex/snapshot-before-v350-20261110",
+  "integration_branch": "codex/integrate-v350-20261110",
+  "tests": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "1886",
+    "time": "66.926",
+    "timestamp": "2026-11-10T11:16:26.838061+08:00",
+    "hostname": "AGhost"
+  },
+  "test_xml": "build/v350-final.xml",
+  "native": [
+    {
+      "report": "build/v350-native-workflow-zh-Hans-dpr1.json",
+      "language": "zh-Hans",
+      "checks": [
+        "loading animation changes across actual rendered frames; elapsed text updates",
+        "delayed cover completes without moving cover, title or action",
+        "search/category criteria stay synchronized; refresh and retry preserve context/results",
+        "minimum window keeps browsing space; directory editing appears only in settings",
+        "picker result saves shared directory; browser opens validated directory",
+        "settings has the only directory picker and opens the shared native dialog",
+        "mouse selection and deselection are immediate; double click preserves either prior state",
+        "card single/double clicks, explicit page link, hover menu and review work",
+        "direct download uses saved quality and destination, duplicate link locates the existing record",
+        "completed tasks stay recorded, appear in Completed and can be searched",
+        "real MP4/HLS/unknown-length writes report correct final sizes; consumed editor collapses"
+      ],
+      "errors": []
+    },
+    {
+      "report": "build/v350-task-rows-zh-Hans-dpr2.json",
+      "language": "zh-Hans",
+      "checks": [
+        "1280px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "1280px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 0: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "980px / variant 1: equal track geometry, correct actions and unclipped transfer labels",
+        "direct source/fallback/quality/recovery tooltip opens after real hover and fits the window",
+        "11 live download/stop/pause/requeue/result transitions retain delegate, labels and geometry",
+        "retry button pointer click dispatches the correct task once"
+      ],
+      "errors": []
+    },
+    {
+      "report": "build/v350-huangguo-en-dpr2.json",
+      "language": "en",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections",
+        "Watcher activity reserves its space and does not move target controls"
+      ],
+      "errors": []
+    },
+    {
+      "report": "build/v350-huangguo-zh-dpr2.json",
+      "language": "zh",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections",
+        "Watcher activity reserves its space and does not move target controls"
+      ],
+      "errors": []
+    },
+    {
+      "report": "build/v350-huangguo-zh-Hans-dpr2.json",
+      "language": "zh-Hans",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections",
+        "Watcher activity reserves its space and does not move target controls"
+      ],
+      "errors": []
+    },
+    {
+      "report": "build/v350-huangguo-ja-dpr2.json",
+      "language": "ja",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections",
+        "Watcher activity reserves its space and does not move target controls"
+      ],
+      "errors": []
+    },
+    {
+      "report": "build/v350-huangguo-th-dpr2.json",
+      "language": "th",
+      "checks": [
+        "rendered review queues two items, confirms summary and consumes accepted selection",
+        "rendered queued Pause, paused filter and Resume target the correct task",
+        "structured diagnostics and actual JSON export retain job identity",
+        "language, shared destination and original formal Qt entry retained",
+        "rendered Watcher exposes Huangguo categories and saves independent folder/date and selections",
+        "Watcher activity reserves its space and does not move target controls"
+      ],
+      "errors": []
+    }
+  ],
+  "frozen": [
+    {
+      "report": "build/v350-frozen-UAV_Browser.json",
+      "artifact": "UAV_Browser.exe",
+      "sha256": "89ff4c456f5f17f18a78705ca43e57d3b8dedf67814e4ad26466bb5430c6ebee",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        }
+      ]
+    },
+    {
+      "report": "build/v350-frozen-UAV_Watcher.json",
+      "artifact": "UAV_Watcher.exe",
+      "sha256": "1ca2c829a134ad9dfa4d208476371e53bfed3ab3b28d53537d6a3affe813baae",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        }
+      ]
+    },
+    {
+      "report": "build/v350-frozen-portable.json",
+      "artifact": "UAV_Watcher.exe",
+      "sha256": "c5e23c4c14eda5ee8fce934f90792642cb15244932982d1c9a38f5fe63d913c1",
+      "cases": [
+        {
+          "language": "en",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "zh",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "zh-Hans",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "ja",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        },
+        {
+          "language": "th",
+          "exit_code": 0,
+          "queue_saved": true,
+          "ready": true
+        }
+      ]
+    }
+  ],
+  "artifact_audit": [
+    {
+      "file": "UAV_Browser.exe",
+      "bytes": 149142202,
+      "sha256": "89ff4c456f5f17f18a78705ca43e57d3b8dedf67814e4ad26466bb5430c6ebee",
+      "resources_verified": 17,
+      "source_modules_verified": [
+        "metadata",
+        "sites.base",
+        "sites.huangguo",
+        "sites.hanime1",
+        "core.task_queue",
+        "core.watcher",
+        "core.browse_service",
+        "ui.qt.browse_controller"
+      ]
+    },
+    {
+      "file": "UAV_Watcher.exe",
+      "bytes": 149138904,
+      "sha256": "1ca2c829a134ad9dfa4d208476371e53bfed3ab3b28d53537d6a3affe813baae",
+      "resources_verified": 17,
+      "source_modules_verified": [
+        "metadata",
+        "sites.base",
+        "sites.huangguo",
+        "sites.hanime1",
+        "core.task_queue",
+        "core.watcher",
+        "core.browse_service",
+        "ui.qt.browse_controller"
+      ]
+    },
+    {
+      "file": "UAV_Watcher_portable/UAV_Watcher.exe",
+      "bytes": 8828732,
+      "sha256": "c5e23c4c14eda5ee8fce934f90792642cb15244932982d1c9a38f5fe63d913c1",
+      "resources_verified": 17,
+      "source_modules_verified": [
+        "metadata",
+        "sites.base",
+        "sites.huangguo",
+        "sites.hanime1",
+        "core.task_queue",
+        "core.watcher",
+        "core.browse_service",
+        "ui.qt.browse_controller"
+      ]
+    }
+  ],
+  "deliverables": {
+    "artifacts": [
+      {
+        "file": "UAV_Browser.exe",
+        "bytes": 149142202,
+        "sha256": "89ff4c456f5f17f18a78705ca43e57d3b8dedf67814e4ad26466bb5430c6ebee"
+      },
+      {
+        "file": "UAV_Watcher.exe",
+        "bytes": 149138904,
+        "sha256": "1ca2c829a134ad9dfa4d208476371e53bfed3ab3b28d53537d6a3affe813baae"
+      },
+      {
+        "file": "UAV_Watcher_portable.zip",
+        "bytes": 150051298,
+        "sha256": "82d27f8b38bdbe1dcbb7a92240ec2d314589966a78aacf66dbfbc1c6d34dc7a1"
+      }
+    ],
+    "portable_zip_entries": 2087,
+    "portable_crc_ok": true
+  },
+  "history_compatibility": {
+    "records": 1192,
+    "round_trips": [
+      {
+        "pass_number": 1,
+        "records": 1192,
+        "states": {
+          "已下載": 1188,
+          "未偵測到日語語音": 4
+        }
+      },
+      {
+        "pass_number": 2,
+        "records": 1192,
+        "states": {
+          "已下載": 1188,
+          "未偵測到日語語音": 4
+        }
+      }
+    ],
+    "user_queue_unchanged": true,
+    "user_queue_sha256": "739a0037d17f08566dfbce5efb764944689fc919c12baa7ec750b1198504190e"
+  },
+  "installation": {
+    "path": "G:\\makedownload2\\UAV_Browser.exe",
+    "version": "3.5.0.0",
+    "sha256": "89ff4c456f5f17f18a78705ca43e57d3b8dedf67814e4ad26466bb5430c6ebee",
+    "backup": "G:\\makedownload2\\backup-before-v350-20261110",
+    "user_queue_unchanged": true,
+    "user_preferences_unchanged": true
+  },
+  "queue_limits": {
+    "persist_rows": 10000,
+    "hard_load_limit": 20000,
+    "issue_019_closed": false
+  },
+  "limits": [
+    "No live-site media end-to-end download",
+    "No physical tearing or cross-screen acceptance",
+    "No push or publication",
+    "Existing open issues are not closed by this integration"
+  ]
+}

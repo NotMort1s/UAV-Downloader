@@ -100,6 +100,7 @@ class BrowseController(QObject):
         self._worker = LatestJob()
         self._fetcher = fetcher
         self._future = None
+        self._load_stop = threading.Event()
         self._closed = False
         self._selection = {}
         self._scan_future = None
@@ -131,6 +132,12 @@ class BrowseController(QObject):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
+
+    def _fetch(self, site, base, query, page, language, cancel_check):
+        # Keep injected adapters compatible with the existing five-argument API.
+        if self._fetcher is fetch_listing:
+            return self._fetcher(site, base, query, page, language, cancel_check=cancel_check)
+        return self._fetcher(site, base, query, page, language)
 
     @Property(bool, notify=changed)
     def loading(self): return self._loading
@@ -197,7 +204,6 @@ class BrowseController(QObject):
         stop = self._scan_stop
         site, base, query = self._site, self._base, self._query
         language = T('missav_lang') if site == 'MissAV' else T('supjav_lang') if site == 'SupJav' else ''
-        fetcher = self._fetcher
         def scan():
             videos, seen_pages, reason = {}, set(), ''
             for page in range(1, 51):
@@ -205,9 +211,9 @@ class BrowseController(QObject):
                     reason = T('selection_scan_cancelled')
                     break
                 try:
-                    rows = fetcher(site, base, query, page, language)['videos']
+                    rows = self._fetch(site, base, query, page, language, stop.is_set)['videos']
                 except Exception as error:
-                    reason = str(error)
+                    reason = T('selection_scan_cancelled') if stop.is_set() else str(error)
                     break
                 if stop.is_set():
                     reason = T('selection_scan_cancelled')
@@ -406,8 +412,10 @@ class BrowseController(QObject):
             self.model.replace([], site)
             self._has_next = True
             self._page = 1
-        fetcher = self._fetcher
-        self._future = self._worker.submit(lambda: fetcher(site, base, query.strip(), max(1, page), language))
+        self._load_stop.set()
+        self._load_stop = stop = threading.Event()
+        self._future = self._worker.submit(lambda: self._fetch(
+            site, base, query.strip(), max(1, page), language, stop.is_set))
         self.changed.emit()
         self.statusChanged.emit()
 
@@ -513,6 +521,7 @@ class BrowseController(QObject):
     @Slot()
     def close(self):
         self._closed = True
+        self._load_stop.set()
         self._scan_stop.set()
         self._scan_worker.close()
         self._future = None

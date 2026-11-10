@@ -155,7 +155,8 @@ ColumnLayout {
     RowLayout {
         enabled: !controller.closing
         ComboBox { id: site; objectName: "watchSiteChoice"; model: watcher.siteNames; onActivated: watcher.setFilter(currentText, filter.text) }
-        TextField { id: filter; placeholderText: i18n.strings.st_filter_categories; Layout.fillWidth: true; onTextChanged: watcher.setFilter(site.currentText, text) }
+        TextField { id: filter; placeholderText: i18n.strings.st_filter_categories; Layout.fillWidth: true; onTextChanged: categoryFilterDelay.restart() }
+        Timer { id: categoryFilterDelay; interval: 120; onTriggered: watcher.setFilter(site.currentText, filter.text) }
         Button { text: i18n.strings.qt_select_visible; onClicked: watcher.selectVisible(true) }
         Button { text: i18n.strings.qt_deselect_visible; onClicked: watcher.selectVisible(false) }
     }

@@ -490,3 +490,18 @@ def test_download_row_action_exposes_requeue_only_for_active_video_states():
     assert _download_row_action(_item('queued', '等待中')) == 'pause'
     assert _download_row_action(_item('paused', '已暫停')) == 'resume'
     assert _download_row_action(_item('done', '已下載')) == ''
+
+
+def test_default_capacity_preserves_restored_history_beyond_one_thousand(tmp_path):
+    path = tmp_path / 'history.csv'
+    manager = DownloadManager()
+    manager.add_item('https://example.test/pending', state='已暫停')
+    for index in range(1192):
+        manager.add_item(f'https://example.test/done-{index}', name=f'Video {index}',
+                         state='已下載', dest='archive')
+    expected = {item.url: item.state for item in manager.get_items()}
+    for _ in range(2):
+        manager.save_csv(str(path))
+        manager = DownloadManager()
+        manager.load_csv(str(path))
+        assert {item.url: item.state for item in manager.get_items()} == expected

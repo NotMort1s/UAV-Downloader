@@ -1,5 +1,6 @@
 """Shared Watcher scheduling, persistence and download worker without GUI imports."""
 import calendar
+from concurrent.futures import CancelledError
 import json
 import os
 import re
@@ -978,8 +979,11 @@ class SmallToolWorker:
     def _fetch_huangguo_video_date(self, vurl: str) -> tuple[Optional[datetime], str]:
             """Never infer a series/episode date from its title or numeric URL."""
             try:
-                date_text = SITES['Huangguo']['browser'].fetch_video_date(vurl)
+                date_text = SITES['Huangguo']['browser'].fetch_video_date(
+                    vurl, cancel_check=self._stop.is_set)
                 return self._parse_huangguo_listing_date(date_text), date_text
+            except CancelledError:
+                raise
             except Exception as exc:
                 return None, f'ERR:{type(exc).__name__}'
 
@@ -993,6 +997,8 @@ class SmallToolWorker:
 
     def _fetch_page_for_site(self, site_name: str, url: str) -> list:
         """Fetch a listing page using the appropriate browser for the site."""
+        if site_name == 'Huangguo':
+            return SITES[site_name]['browser'].fetch_page(url, cancel_check=self._stop.is_set)
         return SITES[site_name]['browser'].fetch_page(url)
 
     def _category_fetch_url(self, site_name: str, cat_name: str, cat_url: str) -> str:
@@ -1136,6 +1142,8 @@ class SmallToolWorker:
                 self._log(f'  Page {page}: {page_url}')
                 try:
                     videos = self._fetch_page_for_site(site_name, page_url)
+                except CancelledError:
+                    return False
                 except MirrorsBlockedError:
                     scan_blocked = True
                     self._log(f'  [BLOCKED] Cloudflare blocked all mirrors: {page_url}')
@@ -1280,7 +1288,10 @@ class SmallToolWorker:
                                 vurl)
                             time.sleep(PER_VIDEO_FETCH_DELAY_SEC)
                         if site_name == 'Huangguo' and video_dt is None:
-                            video_dt, rel_text = self._fetch_huangguo_video_date(vurl)
+                            try:
+                                video_dt, rel_text = self._fetch_huangguo_video_date(vurl)
+                            except CancelledError:
+                                return False
                             if rel_text.startswith('ERR:'):
                                 scan_failed = True
                             if self._stop.wait(PER_VIDEO_FETCH_DELAY_SEC):

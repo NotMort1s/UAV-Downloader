@@ -51,7 +51,7 @@ def listing_url(site, base, query, page=1, language=''):
     return browser.page_url(base, page)
 
 
-def fetch_listing(site, base='', query='', page=1, language=''):
+def fetch_listing(site, base='', query='', page=1, language='', *, cancel_check=None):
     browser = BROWSERS[site]
     categories = (browser.fetch_categories(lang=language)
                   if site in {'MissAV', 'SupJav'} else browser.fetch_categories())
@@ -60,7 +60,8 @@ def fetch_listing(site, base='', query='', page=1, language=''):
             raise ValueError('No browse categories were returned')
         base = categories[0]['url']
     url = listing_url(site, base, query, page, language)
-    videos = browser.fetch_page(url)
+    videos = (browser.fetch_page(url, cancel_check=cancel_check)
+              if site == 'Huangguo' else browser.fetch_page(url))
     return dict(categories=categories, base=base, url=url, videos=[
         dict(video, _site=site, _source_listing_url=url) for video in videos])
 

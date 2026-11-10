@@ -156,3 +156,65 @@ def test_live_catalog_refresh_preserves_selection_and_does_not_block_gui():
     finally:
         release.set()
         browser.close()
+
+
+@pytest.mark.parametrize('action', ['replace', 'close', 'scan'])
+def test_huangguo_qt_operations_cancel_metadata_before_publication(monkeypatch, action):
+    from concurrent.futures import CancelledError
+    from uav_downloader.sites.huangguo import HuangguoBrowser
+    app = QCoreApplication.instance() or QCoreApplication([])
+    entered, cancelled = threading.Event(), threading.Event()
+    calls = []
+    base = 'https://huangguoai.com/ai-duanju/'
+    monkeypatch.setattr(HuangguoBrowser, 'fetch_categories',
+                        lambda: [dict(name='fixture', url=base)])
+
+    def fetch(url, *, cancel_check):
+        calls.append(url)
+        if len(calls) == 1:
+            entered.set()
+            deadline = __import__('time').monotonic() + 3
+            while not cancel_check():
+                assert __import__('time').monotonic() < deadline, 'Metadata was not cancelled'
+                cancelled.wait(0.01)
+            cancelled.set()
+            raise CancelledError()
+        return [dict(url='https://huangguoai.com/video/123/', title='latest')]
+
+    monkeypatch.setattr(HuangguoBrowser, 'fetch_page', fetch)
+    browser = BrowseController(SimpleNamespace())
+    browser.timer.stop()
+    errors = []
+    browser.errorOccurred.connect(errors.append)
+    try:
+        if action == 'scan':
+            browser._site, browser._base = 'Huangguo', base
+            browser.selectAllResults()
+            old = browser._scan_future
+        else:
+            browser.load('Huangguo', base, '', 1)
+            old = browser._future
+        assert entered.wait(2)
+        if action == 'replace':
+            browser.load('Huangguo', base, '', 2)
+        elif action == 'close':
+            browser.close()
+        else:
+            browser.cancelSelectionScan()
+        assert cancelled.wait(2)
+        if action == 'scan':
+            rows, reason = old.result(2)
+            assert rows == [] and reason
+        else:
+            with pytest.raises(CancelledError):
+                old.result(2)
+        if action == 'replace':
+            browser._future.result(2)
+        browser.poll()
+        assert not errors
+        assert browser.model.rowCount() == (1 if action == 'replace' else 0)
+        if action == 'replace':
+            assert browser.page == 2 and browser.model.rows[0]['title'] == 'latest'
+        assert browser.selectedCount == 0
+    finally:
+        browser.close()

@@ -3,6 +3,8 @@ import base64
 import json
 import time
 import threading
+from urllib.parse import parse_qs, urlsplit
+from uav_downloader.sites.pornhub import PornhubBrowser, FILTERS as PORNHUB_FILTERS, filter_url as pornhub_filter_url
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, QTimer, Signal, Slot
 from PySide6.QtGui import QImage
@@ -239,12 +241,22 @@ class BrowseController(QObject):
             self.tasks.addBatch(list(self._selection.values()), dest, start, options)
 
     @Property(str, notify=changed)
-    def query(self): return self._filters['query'] if self._site == 'Hanime1' else self._query
+    def query(self):
+        if self._site == 'Pornhub':
+            return self._query or parse_qs(urlsplit(self._base).query).get('search', [''])[0]
+        return self._filters['query'] if self._site == 'Hanime1' else self._query
 
     @Property(int, notify=changed)
     def categoryIndex(self):
         if self.query:
             return -1
+        if self._site == 'Pornhub':
+            exact = next((i for i, row in enumerate(self._categories) if row.get('url') == self._base), -1)
+            if exact >= 0: return exact
+            category = parse_qs(urlsplit(self._base).query).get('c')
+            if category:
+                return next((i for i, row in enumerate(self._categories)
+                             if parse_qs(urlsplit(row['url']).query).get('c') == category), -1)
         return next((i for i, row in enumerate(self._categories) if row.get('url') == self._base), -1)
 
     @Property(str, notify=statusChanged)
@@ -278,7 +290,29 @@ class BrowseController(QObject):
     def filters(self): return dict(self._filters)
 
     @Property(bool, notify=changed)
-    def filtersActive(self): return any(self._filters.values())
+    def filtersActive(self):
+        return any(self.pornhubFilters.values()) if self._site == 'Pornhub' else any(self._filters.values())
+
+    @Property('QVariantMap', constant=True)
+    def pornhubFilterCatalog(self):
+        return {k: [dict(value=v, label=label) for v, label in items] for k, items in PORNHUB_FILTERS.items()}
+
+    @Property('QVariantMap', notify=changed)
+    def pornhubFilters(self):
+        pairs = parse_qs(urlsplit(self._base).query)
+        result = {k: pairs.get(k, [''])[0] for k in PORNHUB_FILTERS}
+        if result['o'] == 'cm': result['o'] = 'mr'
+        if 'min_duration' in pairs:
+            result['duration'] = pairs['min_duration'][0] + '-' + pairs.get('max_duration', [''])[0]
+        elif 'max_duration' in pairs:
+            result['duration'] = '0-' + pairs['max_duration'][0]
+        return result
+
+    @Slot('QVariantMap')
+    def applyPornhubFilters(self, values):
+        if self._site != 'Pornhub': return
+        base = PornhubBrowser.search_url(self._query) if self._query else self._base or PornhubBrowser.CATEGORIES[0][1]
+        self.load('Pornhub', pornhub_filter_url(base, dict(values)), '', 1)
 
     @Property(bool, notify=changed)
     def catalogLoading(self): return self._catalog_future is not None
@@ -371,6 +405,8 @@ class BrowseController(QObject):
         if self._site == 'Hanime1':
             self._filters['query'] = query.strip()
             self.load(self._site, hanime_filter_url(self._filters, self._catalog), '', 1)
+        elif self._site == 'Pornhub':
+            self.load(self._site, pornhub_filter_url(PornhubBrowser.search_url(query.strip()), self.pornhubFilters), '', 1)
         else:
             self.load(self._site, '', query, 1)
 
@@ -383,7 +419,9 @@ class BrowseController(QObject):
     def chooseCategory(self, row):
         if 0 <= row < len(self._categories):
             self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
-            self.load(self._site, self._categories[row]['url'], '', 1)
+            base = self._categories[row]['url']
+            if self._site == 'Pornhub': base = pornhub_filter_url(base, self.pornhubFilters)
+            self.load(self._site, base, '', 1)
 
     @Slot(int)
     def chooseJableTag(self, row):

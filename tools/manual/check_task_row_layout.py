@@ -174,7 +174,8 @@ def main():
                                 assert node.mapToScene(QPointF()).x() + node.width() <= window.width()
                             expected=204 if window.width()==980 else 240
                             for value in samples.values(): assert abs(value['width']-expected)<=1, f"expected {expected}, measured {value['width']}"
-                            assert samples[urls[1]]['indeterminate'] == bool(scenarios[scenario[0]][1])
+                            assert samples[urls[1]]['indeterminate'] == bool(
+                                scenarios[scenario[0]][1] and rows[urls[1]].progress <= 0)
                             assert not samples[urls[10]]['indeterminate'], 'known HLS segment progress must remain determinate'
                             for field in ('left','right','remove_left'):
                                 assert max(value[field] for value in samples.values())-min(value[field] for value in samples.values())<=1, f'{field} shifts with task state'

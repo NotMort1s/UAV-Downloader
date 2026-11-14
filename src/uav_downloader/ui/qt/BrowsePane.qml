@@ -26,6 +26,46 @@ ColumnLayout {
     spacing: 6
     SelectionReview { id: selectionReview; destination: pane.destination }
     Dialog {
+        id: pornhubDialog; objectName: "pornhubFiltersDialog"
+        parent: Overlay.overlay; anchors.centerIn: parent
+        title: "Pornhub · " + i18n.strings.hanime_filter_button
+        modal: true; width: Math.min(560, parent.width - 40)
+        property var draft: ({})
+        onOpened: draft = Object.assign({}, browser.pornhubFilters)
+        contentItem: ColumnLayout {
+            Repeater {
+                model: [{key: "o", label: i18n.strings.hanime_filter_sort},
+                        {key: "t", label: i18n.strings.hanime_filter_date},
+                        {key: "duration", label: i18n.strings.hanime_filter_duration},
+                        {key: "hd", label: "HD"}]
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Label { text: modelData.label; Layout.preferredWidth: 130 }
+                    ComboBox {
+                        objectName: "pornhubFilter_" + modelData.key
+                        Layout.fillWidth: true
+                        model: browser.pornhubFilterCatalog[modelData.key]
+                        textRole: "label"; valueRole: "value"
+                        currentIndex: Math.max(0, model.findIndex(row => row.value === (pornhubDialog.draft[modelData.key] || "")))
+                        onActivated: {
+                            const values = Object.assign({}, pornhubDialog.draft)
+                            values[modelData.key] = currentValue
+                            pornhubDialog.draft = values
+                        }
+                    }
+                }
+            }
+            Button { text: i18n.strings.hanime_filter_reset; onClicked: pornhubDialog.draft = ({}) }
+        }
+        footer: DialogButtonBox {
+            Button { text: i18n.strings.hanime_filter_apply; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
+            Button { text: i18n.strings.st_calendar_cancel; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+            onAccepted: { browser.applyPornhubFilters(pornhubDialog.draft); pornhubDialog.close() }
+            onRejected: pornhubDialog.reject()
+        }
+    }
+    Dialog {
         id: filtersDialog; objectName: "hanimeFiltersDialog"
         parent: Overlay.overlay; anchors.centerIn: parent
         title: i18n.strings.hanime_filter_title; modal: true
@@ -99,6 +139,7 @@ ColumnLayout {
         ActionButton { objectName: "browseRefreshButton"; text: i18n.strings.qt_refresh; helpText: text; enabled: !browser.loading; onClicked: browser.refresh() }
         ActionButton { text: i18n.strings.sidebar_title; helpText: text; visible: site.currentText === "JableTV"; onClicked: tagsDialog.open() }
         ActionButton { text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; helpText: text; visible: site.currentText === "Hanime1"; onClicked: filtersDialog.open() }
+        ActionButton { objectName: "pornhubFilterButton"; text: browser.filtersActive ? i18n.strings.hanime_filter_active : i18n.strings.hanime_filter_button; helpText: text; visible: site.currentText === "Pornhub"; onClicked: pornhubDialog.open() }
         Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
     }
     RowLayout {

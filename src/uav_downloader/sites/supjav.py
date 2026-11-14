@@ -551,7 +551,8 @@ class SiteSupJav(M3U8Crawler):
         descriptor = dict(kind='direct', url=url_fingerprint(self._direct_url))
         try:
             response = controlled_get(_get_session(), self._direct_url,
-                headers={'Referer': self._direct_referer or self.direct_default_referer,
+                headers={**getattr(self, '_direct_headers', {}),
+                         'Referer': self._direct_referer or self.direct_default_referer,
                          'Range': 'bytes=0-0', 'Accept-Encoding': 'identity'},
                 timeout=60, stream=True, context=self._stop(), allow_redirects=True, **config.proxy_request_kwargs())
             headers = {str(key).lower(): value for key, value in (getattr(response, 'headers', {}) or {}).items()}
@@ -656,7 +657,8 @@ class SiteSupJav(M3U8Crawler):
                 request_kwargs=config.proxy_request_kwargs(), retry_limit=_DIRECT_RANGE_RETRIES,
                 retry_delay=_DIRECT_RETRY_BASE_DELAY, request_budget=_DIRECT_REQUEST_BUDGET_SECONDS,
                 executor_changed=lambda executor: setattr(self, '_t2_executor', executor),
-                notice=self._set_transfer_resume).run()
+                notice=self._set_transfer_resume,
+                media_headers=getattr(self, '_direct_headers', {})).run()
         try:
             ranged = self._download_direct_ranges(part, ref, start)
         except (StorageWriteError, ResourceChangedError):

@@ -120,6 +120,8 @@ def load_url_file(path: str, *, max_urls: int = 5000) -> list[str]:
 
 def site_name(url: str) -> str:
     host = (urlsplit(str(url or '')).hostname or '').lower()
+    if host == 'pornhub.com' or host.endswith('.pornhub.com'):
+        return 'Pornhub'
     if 'missav' in host:
         return 'MissAV'
     if host in {'jable.tv', 'www.jable.tv', 'fs1.app', 'www.fs1.app'}:
@@ -135,6 +137,9 @@ def site_name(url: str) -> str:
 
 def video_code(url: str, title: str = '') -> str:
     """Return a concise code for secondary row metadata."""
+    if site_name(url) == 'Pornhub':
+        from uav_downloader.sites.pornhub import video_id
+        return 'pornhub-' + (video_id(url) or '')
     if site_name(url) == 'Huangguo':
         return huangguo_video_code(url)
     first = str(title or '').strip().split(maxsplit=1)

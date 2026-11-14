@@ -1,5 +1,13 @@
 # Third-party notices
 
+## Pornhub metadata extraction
+
+Pornhub public-video metadata is extracted with unmodified yt-dlp 2026.10.26,
+distributed under the Unlicense. Source: https://github.com/yt-dlp/yt-dlp.
+The upstream license is preserved in `third_party_licenses/yt-dlp-Unlicense.txt`;
+frozen builds collect the distribution's metadata and license as well.
+Downloads, storage and queue control remain in UAV Downloader.
+
 ## Qt Quick desktop runtime
 
 Browser and Watcher use the unmodified PySide6 / Shiboken6 6.10.2 wheels and

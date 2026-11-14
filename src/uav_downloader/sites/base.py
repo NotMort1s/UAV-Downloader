@@ -774,6 +774,26 @@ class M3U8Crawler:
         """Hook: transform raw segment bytes before AES/write. Default identity; sites may override."""
         return data
 
+    @property
+    def _segment_validation_tag(self):
+        return _TS_VALIDATION
+
+    def _validate_segment(self, data):
+        return _is_valid_ts_segment(data)
+
+    def _merge_prefix(self):
+        return b''
+
+    def _prepare_remux_input(self, merged, workdir):
+        """Site hook after all copied segments have passed their hash checks."""
+        return merged
+
+    def _remux_input_options(self, path):
+        return []
+
+    def _allow_raw_merge_fallback(self):
+        return True
+
     def _create_temp_folder(self):
         if not os.path.exists(self._temp_folder):
             try:
@@ -833,8 +853,10 @@ class M3U8Crawler:
         storage = getattr(self, '_storage', None)
         record = (storage.segment_record(index) if storage is not None else
                   getattr(self, '_legacy_segment_records', {}).get(index, {}))
-        if record.get('validation') == _TS_VALIDATION:
+        if record.get('validation') == self._segment_validation_tag:
             return True
+        if self._segment_validation_tag != _TS_VALIDATION:
+            return False  # Other formats require a fresh, validated response.
         try:
             found = False
             with open(self._seg_savename(index), 'rb') as stream:
@@ -849,7 +871,7 @@ class M3U8Crawler:
             pass
         return False
 
-    def _decode_segment_response(self, index, response):
+    def _hls_response_bytes(self, response, byte_range=None):
         data = response.content
         metadata = {str(k).lower(): str(v).strip() for k, v in
                     (getattr(response, 'headers', {}) or {}).items()}
@@ -862,7 +884,6 @@ class M3U8Crawler:
                 lengths = [int(value.strip()) for value in length.split(',')]
                 if not lengths or any(value < 0 or value != len(data) for value in lengths):
                     raise ValueError('Incomplete HLS segment response')
-        byte_range = self._segment_range(index)
         if byte_range is not None:
             start, length = byte_range
             if response.status_code == 206:
@@ -881,12 +902,16 @@ class M3U8Crawler:
                 raise ValueError('Unexpected HLS byte range status')
         elif response.status_code != 200:
             raise ValueError('Unexpected partial HLS response')
+        return data
+
+    def _decode_segment_response(self, index, response):
+        data = self._hls_response_bytes(response, self._segment_range(index))
         cipher = self._make_cipher(index)
         if cipher is not None:
             data = unpad(cipher.decrypt(data), AES.block_size)
         data = self._transform_segment(data)
-        if not _is_valid_ts_segment(data):
-            raise ValueError('Invalid MPEG-TS segment packet framing')
+        if not self._validate_segment(data):
+            raise ValueError('Invalid HLS segment framing')
         return data
 
     def _segment_range(self, index):
@@ -1038,9 +1063,13 @@ class M3U8Crawler:
         self._segment_keys = []
         key_cache = {}
         previous_url, previous_range = None, None
+        self._hls_init_sections = []
         for seg in m3u8obj.segments:
             self._stop().check()
             tsUrl = urljoin(downloadurl, seg.uri)
+            init = getattr(seg, 'init_section', None)
+            self._hls_init_sections.append((urljoin(downloadurl, init.uri), getattr(init, 'byterange', None))
+                                           if init is not None else None)
             declared_range = getattr(seg, 'byterange', None)
             byte_range = None
             if declared_range:
@@ -1203,6 +1232,11 @@ class M3U8Crawler:
         try:
             remaining = n
             with storage_open(merged, 'wb') as out:
+                prefix = self._merge_prefix()
+                if self._cancel_job:
+                    return 0
+                if prefix:
+                    out.write(prefix)
                 for idx, ts_url in enumerate(self._tsList):
                     if self._cancel_job:
                         return 0
@@ -1223,11 +1257,12 @@ class M3U8Crawler:
                                 break
                             digest.update(data)
                             copied += len(data)
-                            framed = tail + data
-                            boundary = len(framed) // 188 * 188
-                            if boundary and not _is_valid_ts_segment(framed[:boundary]):
-                                raise DownloadIncompleteError(1)
-                            tail = framed[boundary:]
+                            if self._segment_validation_tag == _TS_VALIDATION:
+                                framed = tail + data
+                                boundary = len(framed) // 188 * 188
+                                if boundary and not _is_valid_ts_segment(framed[:boundary]):
+                                    raise DownloadIncompleteError(1)
+                                tail = framed[boundary:]
                             out.write(data)
                         if self._cancel_job:
                             return 0
@@ -1240,9 +1275,12 @@ class M3U8Crawler:
             if self._cancel_job:
                 return 0
 
-            ok = self._remux_to_mp4(merged, out_mp4, workdir)
+            remux_input = self._prepare_remux_input(merged, workdir)
+            ok = self._remux_to_mp4(remux_input, out_mp4, workdir)
             if self._cancel_job:
                 return 0
+            if not ok and not self._allow_raw_merge_fallback():
+                raise ValueError('This media layout requires successful FFmpeg remux')
             if ok:
                 moved = self._cancellable_move(out_mp4, part)
             else:
@@ -1311,7 +1349,7 @@ class M3U8Crawler:
         out_arg = os.path.join(ff_dir, os.path.basename(out_mp4))
         log_path = os.path.join(workdir, 'ffmpeg.log')
         cmd = [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error',
-               '-fflags', '+genpts', '-i', in_arg,
+               '-fflags', '+genpts', *self._remux_input_options(merged_ts), '-i', in_arg,
                '-c', 'copy', '-movflags', '+faststart',
                '-avoid_negative_ts', 'make_zero', out_arg]
         print('正在重新封裝為可正常拖曳的 MP4 ...', flush=True)
@@ -1446,11 +1484,11 @@ class M3U8Crawler:
             if storage is not None:
                 storage.record_segment(seq_num, url, content_ts,
                     (getattr(response, 'headers', {}) or {}).get('ETag',
-                     (getattr(response, 'headers', {}) or {}).get('etag', '')), validation=_TS_VALIDATION)
+                     (getattr(response, 'headers', {}) or {}).get('etag', '')), validation=self._segment_validation_tag)
             else:
                 self.__dict__.setdefault('_legacy_segment_records', {})[seq_num] = dict(
                     bytes=len(content_ts), sha256=hashlib.sha256(content_ts).hexdigest(),
-                    url_sha256=url_fingerprint(url), validation=_TS_VALIDATION)
+                    url_sha256=url_fingerprint(url), validation=self._segment_validation_tag)
             with self._speed_lock:
                 self._pending_set.discard((seq_num, url))
                 self._bytes_downloaded += len(content_ts)
@@ -1481,6 +1519,9 @@ class M3U8Crawler:
                     os.remove(part)
                 except OSError:
                     pass
+
+    def _check_media_state(self):
+        """Site hook, invoked only at boundaries with no active segment writers."""
 
     def _startCrawl(self):
         self._storage_error = None
@@ -1520,6 +1561,7 @@ class M3U8Crawler:
             self, '_segment_retry_max_delay',
             getattr(self, 'segment_retry_max_delay', 6.0))))
         for round_num in range(1, max_rounds + 1):
+            self._check_media_state()
             if not self._pending_set or self._cancel_job:
                 break
             tasks = list(self._pending_set)
@@ -1531,6 +1573,7 @@ class M3U8Crawler:
                     if not self._cancel_job:
                         raise
             self._t2_executor = None
+            self._check_media_state()
             still_pending = len(self._pending_set)
             if still_pending == 0:
                 break

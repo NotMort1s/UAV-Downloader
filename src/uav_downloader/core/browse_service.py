@@ -2,6 +2,7 @@
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 import re
 
+from uav_downloader.sites.pornhub import PornhubBrowser
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
 from uav_downloader.sites.supjav import SupJavBrowser
@@ -9,7 +10,8 @@ from uav_downloader.sites.hanime1 import Hanime1Browser
 from uav_downloader.sites.huangguo import HuangguoBrowser
 
 BROWSERS = dict(JableTV=JableTVBrowser, MissAV=MissAVBrowser,
-                SupJav=SupJavBrowser, Hanime1=Hanime1Browser, Huangguo=HuangguoBrowser)
+                SupJav=SupJavBrowser, Hanime1=Hanime1Browser, Huangguo=HuangguoBrowser,
+                Pornhub=PornhubBrowser)
 
 
 def video_badge(url, title):
@@ -53,7 +55,7 @@ def listing_url(site, base, query, page=1, language=''):
 
 def fetch_listing(site, base='', query='', page=1, language='', *, cancel_check=None):
     browser = BROWSERS[site]
-    categories = (browser.fetch_categories(lang=language)
+    categories = (browser.fetch_categories(cancel_check=cancel_check) if site == 'Pornhub' else browser.fetch_categories(lang=language)
                   if site in {'MissAV', 'SupJav'} else browser.fetch_categories())
     if not base and not query:
         if not categories:
@@ -61,7 +63,7 @@ def fetch_listing(site, base='', query='', page=1, language='', *, cancel_check=
         base = categories[0]['url']
     url = listing_url(site, base, query, page, language)
     videos = (browser.fetch_page(url, cancel_check=cancel_check)
-              if site == 'Huangguo' else browser.fetch_page(url))
+              if site in {'Huangguo', 'Pornhub'} else browser.fetch_page(url))
     return dict(categories=categories, base=base, url=url, videos=[
         dict(video, _site=site, _source_listing_url=url) for video in videos])
 
@@ -91,6 +93,8 @@ def listing_site(url):
             return None
     except ValueError:
         return None
+    if host.endswith('pornhub.com'):
+        return 'Pornhub' if PornhubBrowser.is_listing_url(url) else None
     if host in {'jable.tv', 'fs1.app'}:
         return None if parts.path.startswith('/videos/') else 'JableTV'
     if host == 'supjav.com':

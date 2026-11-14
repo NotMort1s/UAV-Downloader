@@ -997,7 +997,7 @@ class SmallToolWorker:
 
     def _fetch_page_for_site(self, site_name: str, url: str) -> list:
         """Fetch a listing page using the appropriate browser for the site."""
-        if site_name == 'Huangguo':
+        if site_name in {'Huangguo', 'Pornhub'}:
             return SITES[site_name]['browser'].fetch_page(url, cancel_check=self._stop.is_set)
         return SITES[site_name]['browser'].fetch_page(url)
 
@@ -1287,6 +1287,17 @@ class SmallToolWorker:
                             video_dt, rel_text = self._fetch_hanime1_video_date(
                                 vurl)
                             time.sleep(PER_VIDEO_FETCH_DELAY_SEC)
+                        if site_name == 'Pornhub' and video_dt is None:
+                            try:
+                                rel_text = SITES['Pornhub']['browser'].fetch_video_date(
+                                    vurl, cancel_check=self._stop.is_set)
+                                video_dt = self._parse_huangguo_listing_date(rel_text)
+                            except CancelledError:
+                                return False
+                            except Exception:
+                                scan_failed = True
+                            if self._stop.wait(PER_VIDEO_FETCH_DELAY_SEC):
+                                return False
                         if site_name == 'Huangguo' and video_dt is None:
                             try:
                                 video_dt, rel_text = self._fetch_huangguo_video_date(vurl)

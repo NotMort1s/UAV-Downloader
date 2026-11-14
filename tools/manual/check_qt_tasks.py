@@ -120,7 +120,8 @@ def main():
             assert listing_release.wait(5)
             return [dict(url='https://jable.tv/videos/late-001/', _site=site, _source_listing_url=url)]
         service = TaskService(path, task_queue.DownloadManager(
-            subtitle_mode_getter=None if args.subtitle_pipeline else lambda: 'none'), fetch_import)
+            subtitle_mode_getter=None if args.subtitle_pipeline else lambda: 'none',
+            auto_retry_count_getter=lambda: 0), fetch_import)
         controller = TaskController(path, service=service)
         def fetch_listing(site, base, query, page, language):
             return dict(base=base or 'https://example.test/list', categories=[

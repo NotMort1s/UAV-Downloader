@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from . import hanime1, huangguo, jabletv, missav, supjav
+from .pornhub import SitePornhub
 from .legacy import sites_91porn, sites_javdb
 
 
 FEATURED_SITE_CLASSES = (
+    SitePornhub,
     jabletv.SiteJableTV,
     jabletv.SiteJableTV_Backup,
     missav.SiteMissAV,

@@ -34,6 +34,8 @@ def _thumbnail_request_context(url: str, site_key: str = ''):
     """Build thumbnail headers and a domain-scoped SupJav clearance jar."""
     request_headers = dict(headers)
     cookies = None
+    if str(site_key).lower() == 'pornhub':
+        request_headers['Referer'] = 'https://www.pornhub.com/'
     try:
         parsed = urlsplit(str(url or ''))
         host = (parsed.hostname or '').lower().rstrip('.')

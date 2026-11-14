@@ -19,12 +19,14 @@ class DirectDownloader:
     def __init__(self, transfer, url, referer, *, session, etag='', range_supported=False,
                  workers=4, progress=None, limiter=None, request_kwargs=None,
                  retry_limit=4, retry_delay=1.0, request_budget=3600, executor_changed=None,
-                 resolved_fingerprint='', notice=None):
+                 resolved_fingerprint='', notice=None, media_headers=None):
         self.transfer, self.context = transfer, transfer.context
         self.url, self.referer, self.session = url, referer, session
         self.etag, self.range_supported = etag, range_supported
         self.resolved_fingerprint = resolved_fingerprint
         self.notice = notice
+        self.media_headers = {k: v for k, v in (media_headers or {}).items()
+                              if k.lower() not in {'range', 'if-match', 'if-range', 'accept-encoding'}}
         self.workers = max(1, min(4, int(workers)))
         self.progress, self.limiter = progress, limiter
         self.request_kwargs = dict(request_kwargs or {})
@@ -48,7 +50,7 @@ class DirectDownloader:
                               self.received / max(.001, time.monotonic() - self.started))
 
     def _get(self, start=None, end=None):
-        headers = {'Referer': self.referer, 'Accept-Encoding': 'identity'}
+        headers = {**self.media_headers, 'Referer': self.referer, 'Accept-Encoding': 'identity'}
         if self.etag:
             headers['If-Match'] = self.etag
         if start is not None:

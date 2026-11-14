@@ -263,3 +263,8 @@ Code is licensed under the [Apache License 2.0](./LICENSE). Use this tool only f
 See [Releases](https://github.com/Alos21750/UAV-Downloader/releases) for version notes and resolved issues.
 
 <p align="center">Built and maintained by <a href="https://github.com/Alos21750">ALOS</a>.</p>
+# Pornhub support
+
+Public ordinary Pornhub videos support downloads, live categories, search,
+pagination and batch selection. Filters combine sorting, time, duration and HD.
+Watcher includes newest-first category feeds. See [scope and validation](docs/pornhub.md).

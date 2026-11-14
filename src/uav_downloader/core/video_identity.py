@@ -22,6 +22,7 @@ SOURCE_PRIORITY = {
     'SupJav': 2,
     'Hanime1': 3,
     'Huangguo': 4,
+    'Pornhub': 5,
 }
 
 _HUANGGUO_HOSTS = frozenset({'huangguoai.com', 'www.huangguoai.com'})
@@ -84,6 +85,8 @@ def site_from_url(url: str) -> str:
         host = (urlsplit(url).hostname or '').casefold()
     except (TypeError, ValueError):
         return ''
+    if host in {'pornhub.com', 'www.pornhub.com', 'cn.pornhub.com', 'de.pornhub.com', 'fr.pornhub.com', 'it.pornhub.com', 'es.pornhub.com', 'jp.pornhub.com'}:
+        return 'Pornhub'
     if host == 'jable.tv' or host.endswith('.jable.tv'):
         return 'JableTV'
     if host == 'fs1.app' or host.endswith('.fs1.app'):
@@ -354,6 +357,10 @@ def canonical_code(text: str) -> str:
 def video_code(video: dict) -> str:
     url = video.get('url', '')
     derived_site = site_from_url(url)
+    if derived_site == 'Pornhub':
+        from uav_downloader.sites.pornhub import video_id
+        key = video_id(url)
+        return 'pornhub-' + key if key else ''
     claimed_site = video.get('_site') or video.get('site')
     if derived_site == 'Huangguo' or claimed_site == 'Huangguo':
         # Persisted metadata can contain an old title-derived code. Recompute

@@ -13,7 +13,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--language', choices=['en', 'zh', 'zh-Hans', 'ja', 'th'], default='zh-Hans')
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--site', choices=['JableTV', 'Huangguo'], default='JableTV')
+    parser.add_argument('--site', choices=['JableTV', 'Huangguo', 'Pornhub'], default='JableTV')
     args = parser.parse_args()
     args.output = args.output.resolve()
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -42,6 +42,9 @@ def main():
         QGuiApplication.clipboard = lambda self=None: clipboard
 
         videos = [dict(url=f'https://jable.tv/videos/audit-{index:03d}/', title=f'AUDIT-{index:03d} rendered workflow') for index in (1, 2)]
+        if args.site == 'Pornhub':
+            videos = [dict(url=f'https://www.pornhub.com/view_video.php?viewkey={index}',
+                           title=f'Public video {index}') for index in (123, 456)]
         if args.site == 'Huangguo':
             videos = [dict(url='https://huangguoai.com/video/123/' + (f'ep-{episode}/' if episode > 1 else ''),
                            title=f'Public drama - EP {episode}') for episode in (1, 3)]
@@ -97,16 +100,30 @@ def main():
                         window.resize(980, 720)
                         if args.site == 'Huangguo':
                             chooser = self.item('browseSiteChoice')
-                            assert chooser.property('count') == 5
-                            chooser.setProperty('currentIndex', 4)
-                            chooser.activated.emit(4)
+                            assert chooser.property('count') == len(browser.siteNames)
+                            site_index = browser.siteNames.index('Huangguo')
+                            chooser.setProperty('currentIndex', site_index)
+                            chooser.activated.emit(site_index)
                         else:
                             browser.loadSite(args.site)
+                        phase[0] = 1
+                    elif phase[0] == 100:
+                        for name in ('o', 'duration', 'hd'):
+                            choice = self.item('pornhubFilter_' + name)
+                            choice.setProperty('currentIndex', 1)
+                            choice.activated.emit(1)
+                        self.item('pornhubFiltersDialog').property('footer').accepted.emit()
+                        assert browser.pornhubFilters == dict(o='mr', t='', duration='0-10', hd='1')
+                        report['checks'].append('rendered Pornhub filter delegates apply sorting, duration and HD')
                         phase[0] = 1
                     elif phase[0] == 1:
                         if browser.loading:
                             return
                         assert browser.site == args.site
+                        if args.site == 'Pornhub' and not browser.filtersActive:
+                            self.click('pornhubFilterButton')
+                            phase[0] = 100
+                            return
                         browser.selectAll(True)
                         assert browser.selectedCount == 2
                         self.item('selectionReviewDialog').open()
@@ -171,9 +188,10 @@ def main():
                         if watcher.busy: return
                         tabs.setProperty('currentIndex', window.property('monitorTabIndex'))
                         chooser = self.item('watchSiteChoice')
-                        assert chooser.property('count') == 5
-                        chooser.setProperty('currentIndex', 4)
-                        chooser.activated.emit(4)
+                        assert chooser.property('count') == len(watcher.siteNames)
+                        site_index = watcher.siteNames.index('Huangguo')
+                        chooser.setProperty('currentIndex', site_index)
+                        chooser.activated.emit(site_index)
                         assert watcher.targets.rowCount() == 2
                         self.item('watchSiteOverrides').setProperty('checked', True)
                         row = self.item('watchSiteOverride-Huangguo')

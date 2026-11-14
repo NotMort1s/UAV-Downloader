@@ -258,3 +258,8 @@ GitHub 在 2026 年 7 月限制了 stargazer 列表访问，导致旧的匿名 S
 版本变更与已解决的问题请查看 [Releases](https://github.com/Alos21750/UAV-Downloader/releases)。
 
 <p align="center">由 <a href="https://github.com/Alos21750">ALOS</a> 构建和维护。</p>
+# Pornhub 支持
+
+浏览器已支持 Pornhub 公开普通视频的下载、实时分类、搜索、分页和批量选择。
+点击筛选按钮可组合排序、时间范围、时长与 HD；Watcher 提供最新视频及分类监控。
+使用现有代理设置，详细范围和验证说明见 [Pornhub 接入说明](docs/pornhub.md)。

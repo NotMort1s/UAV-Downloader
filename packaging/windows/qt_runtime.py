@@ -15,17 +15,18 @@ def qt_runtime(spec_directory):
         'ctranslate2', 'ctranslate2._ext', 'numpy._core._exceptions',
         'sentencepiece', 'sentencepiece._sentencepiece', 'opencc', 'socks', 'urllib3.contrib.socks',
     ]
-    for package in ['cloudscraper', 'certifi', 'curl_cffi', 'imageio_ffmpeg', 'ctranslate2', 'sentencepiece', 'opencc']:
+    for package in ['yt_dlp', 'cloudscraper', 'certifi', 'curl_cffi', 'imageio_ffmpeg', 'ctranslate2', 'sentencepiece', 'opencc']:
         package_data, package_binaries, imports = collect_all(package)
         datas.extend(package_data); binaries.extend(package_binaries); hidden.extend(imports)
     datas = [entry for entry in datas if Path(str(entry[0])).name.lower() != 'cudnn64_9.dll']
     binaries = [entry for entry in binaries if Path(str(entry[0])).name.lower() != 'cudnn64_9.dll']
-    for package in ['numpy', 'PyYAML', 'PySide6', 'PySide6_Addons', 'PySide6_Essentials', 'shiboken6']:
+    for package in ['yt-dlp', 'numpy', 'PyYAML', 'PySide6', 'PySide6_Addons', 'PySide6_Essentials', 'shiboken6']:
         datas.extend(copy_metadata(package))
     for name, destination in [
         ('LICENSE', '.'), ('THIRD_PARTY_NOTICES.md', '.'),
         ('third_party_licenses/Qt-LGPL-3.0.txt', 'third_party_licenses'),
         ('third_party_licenses/Qt-GPL-3.0.txt', 'third_party_licenses'),
+        ('third_party_licenses/yt-dlp-Unlicense.txt', 'third_party_licenses'),
         ('third_party_licenses/FuguMT-CC-BY-SA-4.0-NOTICE.txt', 'third_party_licenses'),
         ('third_party_licenses/Intel-Simplified-Software-License.txt', 'third_party_licenses')]:
         datas.append((str(root / name), destination))

@@ -109,7 +109,8 @@ def drain(app):
 
 def test_category_state_exists_before_any_widgets_and_only_active_site_renders(lazy_app):
     app = lazy_app
-    assert len(app._check_vars) == 545
+    assert len(app._check_vars) == sum(
+        1 + len(group['targets']) for definition in SITES.values() for group in definition['groups'])
     assert app._target_widgets == []
     step(app)
     assert 0 < len(app._target_widgets) < 129

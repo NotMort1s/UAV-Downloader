@@ -21,7 +21,7 @@ hiddenimports = [
 
 # Keep download/subtitle runtime data; Qt hooks collect the native render runtime.
 for pkg in [
-        'cloudscraper', 'certifi', 'curl_cffi',
+        'yt_dlp', 'cloudscraper', 'certifi', 'curl_cffi',
         'imageio_ffmpeg', 'ctranslate2', 'sentencepiece', 'opencc']:
     tmp = collect_all(pkg)
     datas += tmp[0]; binaries += tmp[1]; hiddenimports += tmp[2]

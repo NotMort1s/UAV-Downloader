@@ -30,7 +30,7 @@ ColumnLayout {
         if (!row) return ""
         const parts = []
         if (row.state === "下載中" && row.size_kind === "segments") parts.push(row.segments_done + "/" + row.segments_total + " " + i18n.strings.qt_segments)
-        if (!(row.state === "下載中" && row.size_kind !== "segments" && row.total_bytes < 0)) parts.push(row.progress + "%")
+        if (row.progress > 0 || !(row.state === "下載中" && row.size_kind !== "segments" && row.total_bytes < 0)) parts.push(row.progress + "%")
         if (row.speed) parts.push(row.speed.replace(" MB/s", " MiB/s").replace(" KB/s", " KiB/s"))
         if (row.eta) parts.push("ETA " + row.eta)
         return parts.join(" · ")
@@ -40,7 +40,7 @@ ColumnLayout {
         Layout.fillWidth: true
         palette.dark: palette.highlight
         value: info.row ? info.row.progress / 100 : 0
-        indeterminate: !!info.row && info.row.state === "下載中" && info.row.size_kind !== "segments" && info.row.total_bytes < 0 && info.row.file_bytes < 0
+        indeterminate: !!info.row && info.row.state === "下載中" && info.row.progress <= 0 && info.row.size_kind !== "segments" && info.row.total_bytes < 0 && info.row.file_bytes < 0
     }
     Label {
         id: sizeLabel

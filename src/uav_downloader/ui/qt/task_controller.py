@@ -751,6 +751,15 @@ class TaskController(QObject):
                 self.errorOccurred.emit(self.service.errors.get_nowait())
             except queue.Empty:
                 break
+        space_messages = {}
+        notices = getattr(self.service.manager, 'space_notices', None)
+        while notices is not None:
+            try:
+                space_messages[notices.get_nowait()] = None
+            except queue.Empty:
+                break
+        if space_messages:
+            self.errorOccurred.emit('\n'.join(space_messages))
         rows = self.service.manager.snapshot_items() if self._view_active or not self._closing else ()
         if not self._closing:
             keys = set()

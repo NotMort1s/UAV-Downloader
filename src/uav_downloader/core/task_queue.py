@@ -6,13 +6,14 @@ import math
 import inspect
 import re
 import os
+import queue
 import threading
 from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, execution_scope, stop_scope
 import time
 import uuid
 from uav_downloader.apps.downloads import (
     ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES, CANCELLABLE_STATES, SAVED_STATE,
-    classify_download_problem, format_eta, site_name, recovered_state,
+    classify_download_problem, download_space_warning, format_eta, site_name, recovered_state,
 )
 from dataclasses import dataclass
 from uav_downloader.core import config
@@ -324,6 +325,7 @@ class DownloadManager:
                  subtitle_mode_getter=None, slow_requeue_kbps_getter=None,
                  auto_retry_count_getter=None):
         self._on_update = on_update
+        self.space_notices = queue.SimpleQueue()
         self._subtitle_mode_getter = subtitle_mode_getter or config.get_subtitle_pref
         self._slow_requeue_kbps_getter = (
             slow_requeue_kbps_getter or config.get_slow_requeue_kbps)
@@ -842,6 +844,8 @@ class DownloadManager:
                         return
                     self._complete_download(task, '已取消')
                     return
+            if self._pause_before_transfer(task):
+                return
             self._set_context_state(task, '準備中')
             if not task.stop.acquire(self._prep_sem, cancel_check=lambda: self._context_cancelled(task)):
                 self._complete_download(task, '已取消')
@@ -914,6 +918,8 @@ class DownloadManager:
                 except Exception:
                     pass
                 self._complete_download(task, '已取消')
+                return
+            if self._pause_before_transfer(task):
                 return
             self._start_slow_monitor(task)
             ok = job.start_download()
@@ -1834,6 +1840,19 @@ class DownloadManager:
                 if not self._context_cancelled_locked(task):
                     task.slow_requeue_checked = False
         return accepted
+    def _pause_before_transfer(self, task: _DownloadTask):
+        warning = download_space_warning(task.dest)
+        if not warning:
+            return False
+        if not self._context_cancelled(task):
+            self._report_low_space(warning)
+        self._complete_download(task, '已暫停', error=warning)
+        return True
+
+    def _report_low_space(self, warning):
+        self.space_notices.put(warning)
+        print(warning, flush=True)
+
     def _start_slow_monitor(self, task: _DownloadTask):
         with self._lock:
             if self._context_cancelled_locked(task):
@@ -1847,6 +1866,10 @@ class DownloadManager:
         # One bounded watcher per active transfer; no manager-wide thread that
         # could keep a discarded manager alive. Completion/cancel wakes it.
         while not task.monitor_stop.wait(1.0):
+            warning = download_space_warning(task.dest)
+            if warning and self.pause(task.url, _expected=task, _error=warning):
+                self._report_low_space(warning)
+                return
             with self._lock:
                 if (self._active.get(task.url) is not task or
                         self._context_cancelled_locked(task)):
@@ -2100,10 +2123,14 @@ class DownloadManager:
         self._try_next()
         return True
 
-    def pause(self, url: str) -> bool:
+    def pause(self, url: str, *, _expected=None, _error='') -> bool:
         """Pause one queued/active item while preserving resumable chunks."""
         contexts = []
         with self._lock:
+            if _expected is not None and (
+                    self._active.get(url) is not _expected or _expected.monitor_stop.is_set()
+                    or self._context_cancelled_locked(_expected)):
+                return False
             self._resume_requests.pop(url, None)
             item = self._items.get(url)
             if (item is None or item.state in STOPPING_STATES
@@ -2144,7 +2171,7 @@ class DownloadManager:
                 self._set_state(url, '已暫停', error='')
                 return True
             for task in contexts:
-                self._begin_item_stop_locked(task)
+                self._begin_item_stop_locked(task, error=_error)
             self._register_cleanup_locked(contexts)
             self._arm_schedule_locked()
         self._finish_cancel(contexts, cleanup=False)

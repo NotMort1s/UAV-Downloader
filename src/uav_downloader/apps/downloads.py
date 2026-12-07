@@ -191,6 +191,27 @@ def classify_download_problem(error: object, state: str = '') -> DownloadProblem
     return DownloadProblem('', False)
 
 
+def low_space_message(destination, minimum_bytes, free_bytes):
+    from uav_downloader.i18n.locales import T
+    return T('download_low_space', path=os.path.abspath(destination),
+             free=f'{free_bytes / 1024**3:.2f}', minimum=f'{minimum_bytes / 1024**3:g}')
+
+
+def download_space_warning(destination):
+    from uav_downloader.core.config import get_minimum_free_gb
+    minimum = int(get_minimum_free_gb() * 1024**3)
+    if minimum <= 0:
+        return ''
+    path = Path(os.path.abspath(destination or 'download'))
+    try:
+        while not path.exists() and path != path.parent:
+            path = path.parent
+        free = shutil.disk_usage(path).free
+    except OSError:
+        return ''  # The existing storage I/O path reports inaccessible destinations.
+    return low_space_message(destination or 'download', minimum, free) if free < minimum else ''
+
+
 def storage_preflight(
         destination: str, *, minimum_free_bytes: int = 512 * 1024 * 1024,
 ) -> StoragePreflight:
@@ -200,6 +221,9 @@ def storage_preflight(
         os.makedirs(path, exist_ok=True)
         if not os.path.isdir(path):
             return StoragePreflight(False, path, error='not_a_directory')
+        free = int(shutil.disk_usage(path).free)
+        if free < max(0, int(minimum_free_bytes)):
+            return StoragePreflight(False, path, free, 'low_space')
         descriptor, probe = tempfile.mkstemp(
             prefix='.uav-write-test-', dir=path)
         try:
@@ -215,9 +239,6 @@ def storage_preflight(
                 os.remove(probe)
             except FileNotFoundError:
                 pass
-        free = int(shutil.disk_usage(path).free)
-        if free < max(0, int(minimum_free_bytes)):
-            return StoragePreflight(False, path, free, 'low_space')
         return StoragePreflight(True, path, free)
     except OSError as exc:
         return StoragePreflight(False, path, error=str(exc))

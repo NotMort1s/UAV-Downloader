@@ -53,7 +53,7 @@ ScrollView {
             speed.text = String(values.speed_limit_mbps || 0)
             autoRetry.value = values.auto_retry_count || 0
             schedule.text = values.download_schedule || ""
-            minimumFree.text = String(values.minimum_free_gb === undefined ? 0.5 : values.minimum_free_gb)
+            minimumFree.text = String(values.minimum_free_gb === undefined ? 10 : values.minimum_free_gb)
         }
         if (!dirty.output || force === "output") {
             choose(resolution, values.resolution)
@@ -203,16 +203,16 @@ ScrollView {
                 SettingField { label: i18n.strings.download_schedule_setting; hint: i18n.strings.download_schedule_desc; visible: !pane.watcherOnly
                     TextField { id: schedule; placeholderText: "HH:MM"; Layout.fillWidth: true; onTextEdited: pane.mark("download") }
                 }
-                SettingField { label: i18n.strings.minimum_free_setting; hint: i18n.strings.minimum_free_desc; visible: !pane.watcherOnly
-                    TextField { id: minimumFree; validator: DoubleValidator { bottom: 0; top: 1024; locale: "C" } Layout.fillWidth: true; onTextEdited: pane.mark("download") }
+                SettingField { label: i18n.strings.minimum_free_setting; hint: i18n.strings.minimum_free_desc
+                    TextField { id: minimumFree; objectName: "minimumFreeSpaceInput"; validator: DoubleValidator { bottom: 0; top: 1024; locale: "C" } Layout.fillWidth: true; onTextEdited: pane.mark("download") }
                 }
                 SettingsActions {
                     group: "download"; buttonObjectName: "saveDownloadSettingsButton"
                     buttonText: i18n.strings.qt_save_download; valid: speed.acceptableInput && minimumFree.acceptableInput
                     dirty: !!pane.dirty.download; feedback: pane.feedback.download || ""
                     onSaveRequested: {
-                        const values = {max_workers_per_video: workers.value, speed_limit_mbps: Number(speed.text)}
-                        if (!pane.watcherOnly) { values.download_concurrency = concurrency.value; values.slow_requeue_kbps = slowRequeue.value; values.auto_retry_count = autoRetry.value; values.download_schedule = schedule.text; values.minimum_free_gb = Number(minimumFree.text) }
+                        const values = {max_workers_per_video: workers.value, speed_limit_mbps: Number(speed.text), minimum_free_gb: Number(minimumFree.text)}
+                        if (!pane.watcherOnly) { values.download_concurrency = concurrency.value; values.slow_requeue_kbps = slowRequeue.value; values.auto_retry_count = autoRetry.value; values.download_schedule = schedule.text }
                         pane.save("download", values)
                     }
                 }

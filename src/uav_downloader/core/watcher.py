@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from uav_downloader import sites as M3U8Sites
+from uav_downloader.apps.downloads import download_space_warning
 from uav_downloader.sites.jabletv import JableTVBrowser
 from uav_downloader.sites.missav import MissAVBrowser
 from uav_downloader.sites.supjav import SupJavBrowser
@@ -1459,6 +1460,10 @@ class SmallToolWorker:
             return self._download_one_owned(video, dest, subtitle_mode)
 
     def _download_one_owned(self, video: dict, dest: str, subtitle_mode: Optional[str] = None):
+        warning = download_space_warning(dest)
+        if warning:
+            self._halt_for_storage_error(warning)
+            return 'storage_failed'
         vurl = video['url']
         title = video.get('title', '') or vurl.rstrip('/').split('/')[-1]
         site = video.get('_site', '?')
@@ -1507,7 +1512,29 @@ class SmallToolWorker:
             site_obj._progress_callback = _on_progress
             with self._active_site_lock:
                 self._active_site = site_obj
-            ok = site_obj.start_download()
+            warning = download_space_warning(dest)
+            if warning:
+                self._halt_for_storage_error(warning)
+                return 'storage_failed'
+            transfer_done = threading.Event()
+
+            def monitor_space():
+                while not transfer_done.wait(1):
+                    if self._stop.is_set():
+                        return
+                    message = download_space_warning(dest)
+                    if message and not transfer_done.is_set() and not self._stop.is_set():
+                        self._halt_for_storage_error(message)
+                        self.cancel_active_download()
+                        return
+
+            monitor = threading.Thread(target=monitor_space, name='watcher-download-space', daemon=True)
+            monitor.start()
+            try:
+                ok = site_obj.start_download()
+            finally:
+                transfer_done.set()
+                monitor.join()
             _source_context()
             if self._stop.is_set():
                 self._log('  [CANCELLED]')

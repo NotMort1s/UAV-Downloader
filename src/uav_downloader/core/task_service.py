@@ -12,7 +12,7 @@ from copy import deepcopy
 from dataclasses import asdict
 from uav_downloader.apps.downloads import (
     ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES, SAVED_STATE, QueueAddSummary, export_items,
-    next_schedule_epoch, storage_preflight, recovered_state,
+    download_space_warning, low_space_message, next_schedule_epoch, storage_preflight, recovered_state,
 )
 
 from uav_downloader.core.queue_store import QueueSnapshotWriter
@@ -165,7 +165,10 @@ class TaskService:
             os.makedirs(destination, exist_ok=True)
         except OSError as error:
             raise StorageWriteError(destination, error) from error
-        result = storage_preflight(destination, minimum_free_bytes=int(config.get_minimum_free_gb() * 1024**3))
+        minimum = int(config.get_minimum_free_gb() * 1024**3)
+        result = storage_preflight(destination, minimum_free_bytes=minimum)
+        if result.error == 'low_space':
+            raise ValueError(low_space_message(result.path, minimum, result.free_bytes))
         if not result.ok:
             raise StorageWriteError(destination, OSError(result.error))
 
@@ -590,6 +593,11 @@ class TaskService:
             url = args[0]
             dest = args[1] if len(args) > 1 else ''
             manual = len(args) > 3 and args[3]
+            item = self.manager.get_item(url)
+            if item and not item.local and effective_outcome(item).phase == 'video':
+                warning = download_space_warning(item.dest or dest)
+                if warning:
+                    raise ValueError(warning)
             if self._creator_gate(url, 'resume', ('resume', (url, dest, True, manual)),
                                   allow_unknown=len(args) > 2 and args[2]):
                 return False

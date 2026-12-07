@@ -29,6 +29,7 @@ def main():
         from PySide6.QtGui import QGuiApplication, QFontDatabase
         from PySide6.QtTest import QTest
         from concurrent.futures import Future
+        from uav_downloader import metadata
         from uav_downloader.core.stop import StopTimeoutError
         from uav_downloader.core import config, paths
         from uav_downloader.core.transfer_info import TransferInfo
@@ -44,7 +45,7 @@ def main():
         clipboard = Clipboard(); QGuiApplication.clipboard = lambda self: clipboard
         real_browser = browse_controller.BrowseController
         browse_controller.BrowseController = lambda tasks: real_browser(tasks, fetcher=lambda *a: dict(base='https://example.test', categories=[], videos=[]))
-        update_controller.UpdateService = lambda channel=None: UpdateService(channel, checker=lambda: dict(version='3.2.1', html_url='https://example.test', notes='', assets={}))
+        update_controller.UpdateService = lambda channel=None: UpdateService(channel, checker=lambda: dict(version=metadata.VERSION, html_url='https://example.test', notes='', assets={}))
         states = ['準備中', '下載中', '字幕模型準備中', '字幕辨識中', '字幕翻譯中', '等待中', '未完成', '已取消', '已下載', '未偵測到日語語音', '下載中']
         states += ['取消中', '暫停中', '停止中', '重新排隊中', '已暫停']
         urls = [f'https://jable.tv/videos/layout-{i}/' for i in range(len(states))]

@@ -22,6 +22,8 @@
 
 Browser 的可用站点与操作因网站而异，包含 JableTV、MissAV、SupJav、Hanime1、Huangguo 和 Pornhub。Pornhub 的来源与可用范围见 [站点说明](docs/pornhub.md)。桌面程序也保留了[本机日语识别和字幕翻译](docs/ai-subtitles.md)，Docker / CLI 支持批量网址和可选的 Web 队列。
 
+建议搭配 [VideoCull（官网）](https://videocull.app/) 使用，在下载后快速预览和整理本地视频，找出重复或画面相似的文件。
+
 ## 安装与升级
 
 | 文件 | 用途 |

@@ -283,6 +283,61 @@ def test_ui_is_static_safe_and_no_secret_persistence(web):
                    Authorization='Bearer ' + TOKEN)[0] == 400
 
 
+def test_partial_api_receipt_preserves_batch_positions_and_legacy_atomicity(web):
+    base, queue = web
+    auth = {'Authorization': 'Bearer ' + TOKEN}
+    batch = [{'url': URL}, {'url': 'invalid'}, {'url': URL}]
+    assert request(base, '/api/queue', {'jobs': batch}, **auth)[0] == 400
+    assert not queue.snapshot()['jobs']
+    status, _, body = request(base, '/api/queue', {'jobs': batch, 'partial': True}, **auth)
+    assert status == 201
+    first, rejected, second = json.loads(body)['results']
+    assert 'error' in rejected
+    assert first['id'] != second['id']
+    assert [job['id'] for job in queue.snapshot()['jobs']] == [first['id'], second['id']]
+    status, _, body = request(base, '/api/queue', {'jobs': batch[1:2], 'partial': True}, **auth)
+    assert status == 200 and json.loads(body)['results'] == [rejected]
+
+
+def test_clear_api_removes_only_confirmed_terminal_records(web):
+    base, queue = web
+    auth = {'Authorization': 'Bearer ' + TOKEN}
+    jobs = queue.add([{'url': URL}] * 6)
+    for job in jobs[:5]:
+        queue.cancel(job['id'])
+    preview = [{'id': job['id'], 'status': 'cancelled'} for job in jobs[:3]]
+    queue.retry(jobs[2]['id'])
+    assert request(base, '/api/clear', {}, **auth)[0] == 400
+    assert request(base, '/api/clear', {'targets': preview})[0] == 401
+    assert request(base, '/api/clear', {'targets': preview + [
+        {'id': jobs[5]['id'], 'status': 'pending'}]}, **auth)[0] == 400
+    assert len(queue.snapshot()['jobs']) == 6
+    status, _, body = request(base, '/api/clear', {'targets': preview}, **auth)
+    assert status == 200 and json.loads(body) == {'removed': 2}
+    assert [job['id'] for job in queue.snapshot()['jobs']] == [job['id'] for job in jobs[2:]]
+    assert [job['id'] for job in json.loads(queue.path.read_text())['jobs']] == [
+        job['id'] for job in jobs[2:]]
+
+
+def test_failed_history_write_preserves_retryable_metadata(web, monkeypatch):
+    base, queue = web
+    auth = {'Authorization': 'Bearer ' + TOKEN}
+    job = queue.add([{'url': URL}])[0]
+    queue.cancel(job['id'])
+    before = queue.snapshot()['jobs']
+    original = queue.path.read_bytes()
+
+    def fail(_source, _target):
+        raise OSError('disk unavailable')
+
+    with monkeypatch.context() as patch:
+        patch.setattr('uav_downloader.web.queue.os.replace', fail)
+        assert request(base, '/api/clear', {'targets': [
+            {'id': job['id'], 'status': 'cancelled'}]}, **auth)[0] == 503
+    assert queue.snapshot()['jobs'] == before
+    assert queue.path.read_bytes() == original
+
+
 @pytest.mark.parametrize('raw', ['[' * 1100 + '0' + ']' * 1100, '{broken'])
 def test_malformed_or_deep_json_is_rejected(web, raw):
     base, _ = web

@@ -9,13 +9,19 @@ import threading
 from uav_downloader import sites
 
 
-def input_urls(text, allow_listing=True):
+def draft_links(text, allow_listing=True):
     from uav_downloader.core.browse_service import listing_site
-    from uav_downloader.i18n.locales import T
-    result = []
     for raw in str(text).split():
         url = raw.rstrip('.,;)\'"')
-        if len(url) > 2048 or not (sites.VaildateUrl(url) or (allow_listing and listing_site(url))):
+        valid = len(url) <= 2048 and (sites.VaildateUrl(url) or (allow_listing and listing_site(url)))
+        yield raw, url if valid else ''
+
+
+def input_urls(text, allow_listing=True):
+    from uav_downloader.i18n.locales import T
+    result = []
+    for _, url in draft_links(text, allow_listing):
+        if not url:
             raise ValueError(T('url_not_supported'))
         if url not in result:
             result.append(url)

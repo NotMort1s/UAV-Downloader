@@ -83,7 +83,7 @@ def main():
         browse_controller.BrowseController = lambda controller: real_browser(controller, fetcher=listing)
         update_controller.UpdateService = lambda channel=None: UpdateService(channel, checker=lambda: dict(
             version='3.1.4', html_url='https://example.test/release', notes='Offline update fixture', assets={}))
-        starts = []
+        starts, stopped = [], []
         class Worker(watcher.SmallToolWorker):
             def start_monitoring(self):
                 starts.append(True)
@@ -91,8 +91,9 @@ def main():
                 return True
             def is_running(self): return getattr(self, 'fixture_running', False)
             def is_monitoring(self): return self.is_running()
-            def stop(self):
-                super().stop()
+            def stop(self, reason=watcher.StopReason.CANCEL, *, cleanup=True):
+                stopped.append((reason, cleanup))
+                super().stop(reason, cleanup=cleanup)
                 self.fixture_running = False
             def get_progress(self): return (2, 4, 1024.0, 'Fixture download') if self.is_running() else None
             def get_scan_state(self): return ('JableTV', 'Fixture feed', 2, 7) if self.is_running() else None
@@ -156,18 +157,19 @@ def main():
                             self.object('urlInput').setProperty('text', video)
                             phase[0] = 1
                         elif phase[0] == 1:
-                            self.click('downloadAllButton'); phase[0] = 2
+                            self.click('combinedDownloadButton')
+                            self.click('confirmCombinedDownload')
+                            phase[0] = 2
                         elif phase[0] == 2:
                             if not enqueued: return
                             assert enqueued == [video] and self.object('urlInput').property('text') == ''
-                            self.ok('FP-002 typed URL -> QML Download All -> one dispatch')
+                            self.ok('FP-002 typed URL -> QML combined confirmation -> one dispatch')
                             self.object('urlInput').setProperty('text', 'https://example.test/unsupported')
                             self.click('downloadInputButton'); phase[0] = 3
                         elif phase[0] == 3:
-                            if not self.object('taskErrorDialog').property('visible'): return
+                            if not tasks.draftReceipt or tasks.draftReceipt[0]['status'] != 'unsupported': return
                             assert self.object('urlInput').property('text') == 'https://example.test/unsupported'
                             assert len(manager.get_items()) == 1
-                            self.object('taskErrorDialog').accept()
                             self.ok('FP-004 unsupported URL retains input, creates no record')
                             self.object('urlInput').setProperty('text', other)
                             self.click('queueInputButton'); phase[0] = 4
@@ -340,6 +342,7 @@ def main():
                             self.ok('FP-010 speed/candidates/schedule/timezone projected')
                             phase[0] = 1
                         elif phase[0] == 1:
+                            self.object('watchShowConfig').setProperty('checked', True)
                             self.click('watchCalendarButton'); phase[0] = 2
                         elif phase[0] == 2:
                             calendar = self.object('watchCalendarDialog')
@@ -357,6 +360,7 @@ def main():
                             self.click('watchSaveButton'); phase[0] = 5
                         elif phase[0] == 5:
                             assert monitor.service.store.load_config()['baseline_date'] == '2024-02-29'
+                            self.object('watchShowConfig').setProperty('checked', True)
                             group = self.object('watchGroupChoice')
                             group.setProperty('currentIndex', 1); group.activated.emit(1)
                             self.click('watchSelectGroupButton'); phase[0] = 6
@@ -408,6 +412,7 @@ def main():
         if args.workspace == 'watcher' and phase[0] == 99:
             stored = WatcherStore(watch_dir).load_config()
             assert stored['baseline_date'] == '2024-04-15' and len(stored['selected_targets']) == 6
+            assert (watcher.StopReason.SHUTDOWN, False) in stopped
             observed['checks'].append('FP-010 unsaved interface edits/selections persisted before formal shutdown')
         observed.update(exit_code=result, final_phase=phase[0])
         args.output.write_text(json.dumps(observed, ensure_ascii=False, indent=2), encoding='utf-8')

@@ -1,27 +1,35 @@
 """Qt listing model, isolated background fetches and cached thumbnail provider."""
 import base64
+import csv
 import json
 import time
 import threading
-from urllib.parse import parse_qs, urlsplit
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
+from urllib.parse import parse_qs, parse_qsl, urlsplit
 from uav_downloader.sites.pornhub import PornhubBrowser, FILTERS as PORNHUB_FILTERS, filter_url as pornhub_filter_url
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, QTimer, Signal, Slot
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtQuick import QQuickImageProvider
 
 from uav_downloader.core.browse_service import BROWSERS, fetch_listing, hanime_filter_url, video_badge
 from uav_downloader.core.latest_job import LatestJob
+from uav_downloader.core.browse_draft import available_pick, read_draft, save_draft
 from uav_downloader.core.thumbnails import _fetch_thumbnail
+from uav_downloader.core.subscriptions import work_key
+from uav_downloader.apps.watch_categories import SITES, iter_targets, target_label
 from uav_downloader.i18n.locales import T
+from uav_downloader.i18n.qt_strings import translate as QT
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.sites.jabletv import JableTVBrowser
-from uav_downloader.sites.hanime1 import Hanime1Browser, HANIME1_FILTER_TAG_GROUPS
+from uav_downloader.sites.hanime1 import HANIME1_FILTER_TAG_GROUPS, Hanime1BrowseError, Hanime1Browser, canonical_watch
 from uav_downloader.ui.qt.choice_model import ChoiceModel, ChoiceFilter
 
 
 class VideoModel(QAbstractListModel):
-    fields = ('url', 'title', 'duration', 'imageSource', 'selected', 'versionBadge')
+    fields = ('url', 'title', 'duration', 'imageSource', 'selected', 'versionBadge', 'downloaded', 'creatorMark', 'creatorName',
+              'localLinked', 'downloadIncomplete', 'downloadQueued')
     def __init__(self, parent=None):
         super().__init__(parent)
         self.rows = []
@@ -43,12 +51,27 @@ class VideoModel(QAbstractListModel):
         self.rows = []
         for video in videos:
             token = base64.urlsafe_b64encode(json.dumps([site, video.get('thumbnail', '')]).encode()).decode()
-            row = dict(video, selected=False, imageSource='image://thumbnails/' + token,
+            row = dict(video, selected=False, downloaded=False, creatorMark='', creatorName='', localLinked=False,
+                       downloadIncomplete=False, downloadQueued=False,
+                       imageSource='image://thumbnails/' + token,
                        versionBadge=video_badge(video.get('url'), video.get('title')))
             for field in ('url', 'title', 'duration'):
                 row[field] = str(row.get(field) or '')
             self.rows.append(row)
         self.endResetModel()
+
+    def mark(self, downloaded, credits, incomplete=(), queued=()):
+        for index, row in enumerate(self.rows):
+            key = work_key(row['url'])
+            credit = credits(row['url'])
+            status = dict(downloaded=key in downloaded, creatorMark=credit.get('membership', ''),
+                          creatorName=credit.get('artist', ''), localLinked=bool(credit.get('local')),
+                          downloadIncomplete=key in incomplete, downloadQueued=key in queued)
+            roles = [Qt.UserRole + position for position, field in enumerate(self.fields[6:], 7)
+                     if row[field] != status[field]]
+            if roles:
+                row.update(status)
+                self.dataChanged.emit(self.index(index), self.index(index), roles)
 
     def select(self, row, selected):
         if 0 <= row < len(self.rows) and self.rows[row]['selected'] != selected:
@@ -62,6 +85,16 @@ class VideoModel(QAbstractListModel):
             row['selected'] = value
         self.dataChanged.emit(self.index(0), self.index(len(self.rows) - 1), [Qt.UserRole + 5])
 
+    def sync_selection(self, selected_urls):
+        changed = []
+        for index, row in enumerate(self.rows):
+            selected = row['url'] in selected_urls
+            if row['selected'] != selected:
+                row['selected'] = selected
+                changed.append(index)
+        if changed:
+            self.dataChanged.emit(self.index(changed[0]), self.index(changed[-1]), [Qt.UserRole + 5])
+
 
 class ThumbnailProvider(QQuickImageProvider):
     def __init__(self):
@@ -70,13 +103,16 @@ class ThumbnailProvider(QQuickImageProvider):
 
     def requestImage(self, identifier, size, requestedSize):
         try:
-            site, url = json.loads(base64.urlsafe_b64decode(identifier).decode())
+            token = identifier.removesuffix('/soft')
+            site, url = json.loads(base64.urlsafe_b64decode(token).decode())
             image = _fetch_thumbnail(url, site)
             if image is not None:
                 width, height = image.size
                 result = QImage(image.tobytes(), width, height, width * 3, QImage.Format_RGB888).copy()
-                size.setWidth(width)
-                size.setHeight(height)
+                if token != identifier:
+                    result = result.scaled(20, 20, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                size.setWidth(result.width())
+                size.setHeight(result.height())
                 return result
         except Exception:
             pass
@@ -89,35 +125,51 @@ class ThumbnailProvider(QQuickImageProvider):
 
 class BrowseController(QObject):
     changed = Signal()
+    siteNamesChanged = Signal()
     catalogChanging = Signal()
     catalogChanged = Signal()
     errorOccurred = Signal(str)
     statusChanged = Signal()
     selectionChanged = Signal()
+    selectionProgressChanged = Signal()
+    previousPicksChanged = Signal()
 
-    def __init__(self, tasks, parent=None, fetcher=fetch_listing, catalog_fetcher=Hanime1Browser.fetch_filter_catalog):
+    def __init__(self, tasks, parent=None, fetcher=fetch_listing, catalog_fetcher=Hanime1Browser.fetch_filter_catalog,
+                 subscriber=None, settings=None):
         super().__init__(parent)
         self.tasks = tasks
         self.model = VideoModel(self)
+        self.set_subscriptions(subscriber, settings)
+        if hasattr(tasks, 'historyChanged'):
+            tasks.historyChanged.connect(self._refresh_marks)
         self._worker = LatestJob()
         self._fetcher = fetcher
         self._future = None
         self._load_stop = threading.Event()
         self._closed = False
         self._selection = {}
+        self._draft_executor = None
+        self._draft_load = None
+        self._draft_save = None
+        self._previous_picks = None
+        self._draft_modified = False
+        self._draft_unreadable = False
         self._scan_future = None
         self._scan_stop = threading.Event()
+        self._scan_progress = self._displayed_scan_progress = ()
         self._scan_worker = LatestJob()
         self._selection_message = ''
         if hasattr(tasks, 'batchAdded'):
             tasks.batchAdded.connect(self._consume_selection)
         self._site, self._base, self._query, self._page = 'JableTV', '', '', 1
         self._requested_page = 1
+        self._listing_revision = 0
         self._has_next = True
         self._categories = []
         self._loading = False
         self._status = 'idle'
         self._load_error = ''
+        self._load_diagnostic = {}
         self._load_started = 0
         self._elapsed_seconds = 0
         self._catalog = Hanime1Browser.filter_catalog()
@@ -156,25 +208,80 @@ class BrowseController(QObject):
     @Property(str, notify=selectionChanged)
     def selectionMessage(self): return self._selection_message
 
+    @Property('QVariantList', notify=selectionProgressChanged)
+    def selectionProgress(self): return list(self._displayed_scan_progress)
+
+    def _report_selection_progress(self, phase, done, total=0):
+        self._scan_progress = (phase, done, total)
+
+    def _show_selection_progress(self):
+        if self._displayed_scan_progress != self._scan_progress:
+            self._displayed_scan_progress = self._scan_progress
+            self.selectionProgressChanged.emit()
+
+    def enableSelectionDraft(self, queue_path):
+        queue = Path(queue_path)
+        self._draft_path = queue.with_name(queue.name + '.selection.csv')
+        self._draft_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix='browse-draft')
+        self._draft_load = self._draft_executor.submit(read_draft, self._draft_path)
+
+    @Property('QVariantList', notify=previousPicksChanged)
+    def previousPicks(self):
+        return [dict(url=pick['url'], title=pick['title'], available=available_pick(pick['url']))
+                for pick in self._previous_picks or ()]
+
+    @Property(bool, notify=previousPicksChanged)
+    def previousPicksUnreadable(self): return self._draft_unreadable
+
+    @property
+    def selectionDraftReady(self):
+        return self._draft_load is None or self._previous_picks is not None or self._draft_unreadable
+
+    @Slot()
+    def discardPreviousPicks(self):
+        if not self._closed and self._previous_picks:
+            self._previous_picks = []
+            self._draft_modified = True
+            self.previousPicksChanged.emit()
+
+    @Slot()
+    def restorePreviousPicks(self):
+        if self._closed or self.scanning or not self._previous_picks:
+            return
+        keys = {work_key(url) for url in self._selection}
+        for pick in self._previous_picks:
+            url = pick['url']
+            if available_pick(url) and (key := work_key(url)) not in keys:
+                self._selection[url] = pick
+                keys.add(key)
+        self._selection_message = ''
+        self._restore_selection()
+        self.selectionChanged.emit()
+        self.discardPreviousPicks()
+
     def _restore_selection(self):
-        for index, video in enumerate(self.model.rows):
-            self.model.select(index, video['url'] in self._selection)
+        self.model.sync_selection(self._selection)
 
     def _consume_selection(self, urls):
+        if not self._selection.keys() & set(urls):
+            return
         for url in urls:
             self._selection.pop(url, None)
+        self._selection_message = ''
         self._restore_selection()
         self.selectionChanged.emit()
 
     @Slot()
     def clearSelection(self):
         self._selection.clear()
+        self._selection_message = ''
         self._restore_selection()
         self.selectionChanged.emit()
 
     @Slot(str)
     def removeSelection(self, url):
         self._selection.pop(url, None)
+        self._selection_message = ''
         self._restore_selection()
         self.selectionChanged.emit()
 
@@ -205,7 +312,10 @@ class BrowseController(QObject):
         self._scan_stop = threading.Event()
         stop = self._scan_stop
         site, base, query = self._site, self._base, self._query
+        current_page = self._page if self._status == 'success' else 0
+        current_rows = tuple(self.model.rows)
         language = T('missav_lang') if site == 'MissAV' else T('supjav_lang') if site == 'SupJav' else ''
+        self._report_selection_progress('pages', 0, 0)
         def scan():
             videos, seen_pages, reason = {}, set(), ''
             for page in range(1, 51):
@@ -213,7 +323,10 @@ class BrowseController(QObject):
                     reason = T('selection_scan_cancelled')
                     break
                 try:
-                    rows = self._fetch(site, base, query, page, language, stop.is_set)['videos']
+                    if page == current_page:
+                        rows = current_rows
+                    else:
+                        rows = self._fetch(site, base, query, page, language, stop.is_set)['videos']
                 except Exception as error:
                     reason = T('selection_scan_cancelled') if stop.is_set() else str(error)
                     break
@@ -229,10 +342,13 @@ class BrowseController(QObject):
                 seen_pages.add(signature)
                 for row in rows:
                     videos[row['url']] = row
+                self._report_selection_progress('pages', page, len(videos))
                 if page == 50:
                     reason = '50-page scan limit'
-            return list(videos.values()), reason
+            checked = self._bulk_rows(list(videos.values()), stop)
+            return checked, T('selection_scan_cancelled') if stop.is_set() else reason
         self._scan_future = self._scan_worker.submit(scan)
+        self._show_selection_progress()
         self.selectionChanged.emit()
 
     @Slot(str, bool, 'QVariantMap')
@@ -263,13 +379,53 @@ class BrowseController(QObject):
     def status(self): return self._status
 
     @Property(str, notify=statusChanged)
-    def loadError(self): return self._load_error
+    def loadError(self):
+        if not self._load_diagnostic:
+            return self._load_error
+        summary = QT('qt_hanime_error_' + self._load_diagnostic['reason'])
+        status = self._load_diagnostic['status']
+        return f'{summary} (HTTP {status})' if status else summary
+
+    @Property('QVariantMap', notify=statusChanged)
+    def loadDiagnostic(self): return self._load_diagnostic
+
+    @Property(str, notify=statusChanged)
+    def loadDiagnosticHelp(self):
+        if not self._load_diagnostic:
+            return ''
+        reason = self._load_diagnostic['reason']
+        hint = QT('qt_hanime_help_' + reason)
+        wait = self._load_diagnostic['retry_after']
+        return hint + ('\n' + QT('qt_hanime_retry_after', seconds=wait) if wait else '')
+
+    @Property(str, notify=statusChanged)
+    def loadDiagnosticText(self):
+        data = self._load_diagnostic
+        if not data:
+            return ''
+        proxy = {'direct': 'qt_direct', 'manual': 'qt_manual', 'system': 'qt_proxy_system'}
+        lines = [self.loadError, self.loadDiagnosticHelp, data['url'],
+                 QT('qt_hanime_stage_' + data['stage']),
+                 QT('qt_proxy_mode') + ' · ' + QT(proxy.get(data['proxy'], 'qt_direct'))]
+        if data['ray']:
+            lines.append('Cloudflare Ray ID · ' + data['ray'])
+        if data['transport']:
+            lines.append(QT('qt_hanime_transport_code', code=data['transport']))
+        return '\n'.join(lines)
+
+    @Slot()
+    def copyLoadDiagnostic(self):
+        if self._load_diagnostic:
+            QGuiApplication.clipboard().setText(self.loadDiagnosticText)
 
     @Property(int, notify=statusChanged)
     def elapsedSeconds(self): return self._elapsed_seconds
 
     @Property(int, notify=changed)
     def requestedPage(self): return self._requested_page
+
+    @Property(int, notify=changed)
+    def listingRevision(self): return self._listing_revision
 
     @Property('QVariantList', notify=changed)
     def categories(self): return self._categories
@@ -283,11 +439,32 @@ class BrowseController(QObject):
     @Property(str, notify=changed)
     def site(self): return self._site
 
-    @Property('QStringList', constant=True)
-    def siteNames(self): return list(BROWSERS)
+    @Property('QStringList', notify=siteNamesChanged)
+    def siteNames(self): return self._options().get('browse_site_order', list(BROWSERS))
 
     @Property('QVariantMap', notify=changed)
     def filters(self): return dict(self._filters)
+
+    @Property('QVariantMap', notify=changed)
+    def watchTarget(self):
+        if self._site not in SITES or self.query or not self._base:
+            return {}
+
+        def identity(url):
+            parts = urlsplit(url)
+            return parts.scheme, parts.netloc, parts.path.rstrip('/'), sorted(parse_qsl(parts.query, keep_blank_values=True))
+
+        listing = identity(self._base)
+        matches = [target for target in iter_targets(self._site) if identity(target['url']) == listing]
+        if len(matches) != 1:
+            return {}
+        target = matches[0]
+        return dict(site=self._site, id=target['id'], name=target_label(target))
+
+    @Slot(str, str, result=bool)
+    def openWatcher(self, site, identifier):
+        from uav_downloader.ui.qt.watch_handoff import launch_watcher
+        return launch_watcher(site, identifier)
 
     @Property(bool, notify=changed)
     def filtersActive(self):
@@ -356,6 +533,7 @@ class BrowseController(QObject):
         self.changed.emit()
         if notify_catalog:
             self.catalogChanged.emit()
+            self.statusChanged.emit()
 
     @Slot(str)
     def filterJableTags(self, text): self._jable_tags.search(text)
@@ -439,15 +617,19 @@ class BrowseController(QObject):
                 self._filters = dict(query='', genre='', sort='', date='', duration='', tags=[])
         changed_context = site != self._site or base != self._base or query.strip() != self._query
         self._site, self._base, self._query = site, base, query.strip()
+        self._listing_revision += 1
         self._requested_page = max(1, page)
         language = T('missav_lang') if site == 'MissAV' else T('supjav_lang') if site == 'SupJav' else ''
         self._loading = True
         self._status, self._load_error = 'loading', ''
+        self._load_diagnostic = {}
         self._load_started = time.monotonic()
         self._elapsed_seconds = 0
         # Clear obsolete cards immediately; they must not enqueue under a new site.
         if changed_context or (page == 1 and not self.model.rows):
             self.model.replace([], site)
+            if self.subscriber:
+                self.subscriber.request_credits((), listing=())
             self._has_next = True
             self._page = 1
         self._load_stop.set()
@@ -480,6 +662,7 @@ class BrowseController(QObject):
     def select(self, row, selected):
         self.model.select(row, selected)
         if 0 <= row < len(self.model.rows):
+            self._selection_message = ''
             video = self.model.rows[row]
             if selected:
                 self._selection[video['url']] = dict(video)
@@ -489,8 +672,101 @@ class BrowseController(QObject):
 
     @Slot(bool)
     def selectAll(self, value):
-        for row in range(len(self.model.rows)):
-            self.select(row, value)
+        if (value and self._site == 'Hanime1' and self._options().get('select_skip_blacklist')
+                and self.subscriber and self.subscriber.enabled):
+            if self.scanning:
+                return
+            self._scan_stop = stop = threading.Event()
+            rows = list(self.model.rows)
+            self._report_selection_progress('checking', 0, len(rows))
+            def scan():
+                checked = self._bulk_rows(rows, stop)
+                return checked, T('selection_scan_cancelled') if stop.is_set() else ''
+            self._scan_future = self._scan_worker.submit(scan)
+            self._show_selection_progress()
+            self.selectionChanged.emit()
+            return
+        if value:
+            self._apply_bulk_selection(self.model.rows, '')
+            self.selectionChanged.emit()
+            return
+        for row in self.model.rows:
+            self._selection.pop(row['url'], None)
+        self._selection_message = ''
+        self._restore_selection()
+        self.selectionChanged.emit()
+
+    def _options(self):
+        return self.settings.values if self.settings else {}
+
+    def set_subscriptions(self, subscriber, settings):
+        previous = getattr(self, 'settings', None)
+        if previous is not settings:
+            if previous is not None:
+                previous.valuesChanged.disconnect(self.siteNamesChanged)
+            if settings is not None:
+                settings.valuesChanged.connect(self.siteNamesChanged)
+        self.subscriber = subscriber
+        self.settings = settings
+        if subscriber:
+            subscriber.creditsChanged.connect(self._refresh_marks)
+
+    def _credit(self, url):
+        return self.subscriber.classifications(url) if self.subscriber else {}
+
+    def _refresh_marks(self):
+        self.model.mark(getattr(self.tasks, 'downloaded_keys', ()), self._credit,
+                        getattr(self.tasks, 'incomplete_keys', ()), getattr(self.tasks, 'queued_download_keys', ()))
+
+    @Slot(int, int)
+    def requestBadges(self, first, last):
+        if self.subscriber and self._site == 'Hanime1' and not self._closed:
+            self.subscriber.request_credits([row['url'] for row in self.model.rows[max(0, first):last]])
+
+    def _bulk_rows(self, rows, stop):
+        if not self.subscriber or not self.subscriber.enabled:
+            return rows
+        source = self.subscriber.subscriber
+        urls = [row['url'] for row in rows]
+        settings = self._options()
+        if settings.get('select_skip_blacklist'):
+            downloaded = getattr(self.tasks, 'downloaded_keys', ()) if settings.get('select_skip_downloaded', True) else ()
+            missing = [url for url in urls if work_key(url) not in downloaded]
+            credits = source.selection_credits(missing, stop.is_set,
+                                               lambda done, total: self._report_selection_progress('checking', done, total),
+                                               include_local=settings.get('select_skip_downloaded', True))
+            return [dict(row, _creator_membership=credits.get(row['url'], {}).get('membership', ''),
+                         _local_linked=bool(credits.get(row['url'], {}).get('local'))) for row in rows
+                    if not stop.is_set() or work_key(row['url']) in downloaded or
+                    not canonical_watch(row['url']) or credits.get(row['url'], {}).get('checked') or
+                    credits.get(row['url'], {}).get('local')]
+        local = source.local_works(urls)
+        return [dict(row, _local_linked=work_key(row['url']) in local) for row in rows] if local else rows
+
+    def _apply_bulk_selection(self, rows, reason):
+        settings = self._options()
+        downloaded = getattr(self.tasks, 'downloaded_keys', ())
+        kept, missed, black, both = [], 0, 0, 0
+        for row in rows:
+            url = row['url']
+            credit = self._credit(url)
+            done = settings.get('select_skip_downloaded', True) and (
+                work_key(url) in downloaded or row.get('_local_linked', credit.get('local')))
+            membership = row.get('_creator_membership', credit.get('membership'))
+            blocked = settings.get('select_skip_blacklist', False) and membership == 'black'
+            if done or blocked:
+                missed += int(done)
+                black += int(blocked)
+                both += int(done and blocked)
+            else:
+                kept.append(row)
+        self._selection.update((row['url'], row) for row in kept)
+        self._selection_message = (T('selection_all_partial', count=len(kept), reason=reason)
+                                   if reason else T('selection_all_done', count=len(kept)))
+        if missed or black:
+            self._selection_message += ' · ' + QT('sub_selection_skipped', n=missed + black - both,
+                                                   downloaded=missed, blacklist=black)
+        self._restore_selection()
 
     @Slot(str)
     def downloadSelected(self, dest):
@@ -514,16 +790,22 @@ class BrowseController(QObject):
     def poll(self):
         if self._closed:
             return
+        if self._draft_load and self._previous_picks is None and not self._draft_unreadable and self._draft_load.done():
+            try:
+                self._previous_picks = self._draft_load.result()
+            except (OSError, ValueError, csv.Error):
+                self._draft_unreadable = True
+            self.previousPicksChanged.emit()
         if self._scan_future is not None and self._scan_future.done():
             future, self._scan_future = self._scan_future, None
             try:
                 videos, reason = future.result()
-                self._selection.update((video['url'], video) for video in videos)
-                self._selection_message = T('selection_all_partial', count=len(videos), reason=reason) if reason else T('selection_all_done', count=len(videos))
-                self._restore_selection()
+                self._apply_bulk_selection(videos, reason)
             except Exception as error:
                 self.errorOccurred.emit(str(error))
+            self._scan_progress = ()
             self.selectionChanged.emit()
+        self._show_selection_progress()
         if self._loading:
             elapsed = int(time.monotonic() - self._load_started)
             if elapsed != self._elapsed_seconds:
@@ -549,15 +831,23 @@ class BrowseController(QObject):
             if data['videos'] or self._requested_page == 1:
                 self.model.replace(data['videos'], self._site)
                 self._restore_selection()
+                self._refresh_marks()
+                if self.subscriber and self._site == 'Hanime1':
+                    urls = [row['url'] for row in self.model.rows]
+                    self.subscriber.request_credits(urls[:12], listing=urls)
                 self._page = self._requested_page
+        except Hanime1BrowseError as error:
+            self._status = 'error'
+            self._load_diagnostic = error.diagnostic
         except Exception as error:
             self._status, self._load_error = 'error', str(error)
             self.errorOccurred.emit(str(error))
         self.changed.emit()
         self.statusChanged.emit()
 
-    @Slot()
-    def close(self):
+    def _stop_browsing(self):
+        if self._closed:
+            return
         self._closed = True
         self._load_stop.set()
         self._scan_stop.set()
@@ -567,3 +857,29 @@ class BrowseController(QObject):
         self._worker.close()
         self._catalog_future = None
         self._catalog_worker.close()
+
+    def close(self):
+        self._stop_browsing()
+        if self._draft_save is not None and (not self._draft_save.done() or self._draft_save.exception() is None):
+            return self._draft_save
+        if self._draft_executor is None or not (self._selection or self._draft_modified):
+            result = Future()
+            result.set_result(True)
+            return result
+        current = tuple(self._selection.values())
+        previous = self._previous_picks
+
+        def persist():
+            try:
+                old = self._draft_load.result() if previous is None else previous
+                return save_draft(self._draft_path, (*current, *old))
+            except (OSError, ValueError, csv.Error) as error:
+                raise OSError(QT('qt_browse_draft_save_failed')) from error
+
+        self._draft_save = self._draft_executor.submit(persist)
+        return self._draft_save
+
+    def abandon(self):
+        self._stop_browsing()
+        if self._draft_executor is not None:
+            self._draft_executor.shutdown(wait=False, cancel_futures=True)

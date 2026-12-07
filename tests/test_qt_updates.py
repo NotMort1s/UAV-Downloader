@@ -83,3 +83,33 @@ def test_cancelled_update_closes_file_before_removing_partial_download(monkeypat
     path = tmp_path / 'update.exe'
     assert updater.download_asset('https://example.test/update', str(path), cancel_check=stopped.is_set) is False
     assert not path.exists() and not path.with_name('update.exe.part').exists()
+
+
+def test_disabling_automatic_updates_keeps_manual_check_and_suppresses_inflight_prompt(monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    disabled = True
+    monkeypatch.setattr('uav_downloader.ui.qt.update_controller.get_subscriber_preferences',
+                        lambda: {'disable_auto_update': disabled})
+    calls = []
+    def check():
+        calls.append(True)
+        return dict(version='9.0.0', html_url='https://example.test/release', notes='', assets={})
+    controller = UpdateController(service=UpdateService('browse', checker=check))
+    controller.timer.stop()
+    prompts = []
+    controller.promptRequested.connect(lambda: prompts.append(True))
+    try:
+        controller.check_startup()
+        assert controller._future is None and not calls
+        disabled = False
+        controller.check_startup()
+        controller._future.result(3)
+        disabled = True
+        controller.poll()
+        assert not prompts
+        controller.check()
+        controller._future.result(3)
+        controller.poll()
+        assert len(calls) == 2 and prompts == [True]
+    finally:
+        controller.close()

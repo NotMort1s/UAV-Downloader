@@ -36,36 +36,84 @@ def isolated_preferences(monkeypatch, tmp_path):
     monkeypatch.setattr(config, '_cf_store_path', lambda: str(tmp_path / 'cookies.json'))
 
 
-def test_bulk_download_consumes_typed_input_once_and_dispatches_existing_queue(tmp_path):
+@pytest.mark.parametrize('paused', [False, True])
+@pytest.mark.parametrize('existing', [False, True])
+def test_queue_command_never_submits_a_draft(tmp_path, paused, existing):
     manager = DownloadManager()
-    manager.add_item(OTHER, state='等待中', dest=str(tmp_path))
+    if existing:
+        manager.add_item(OTHER, state='等待中', dest=str(tmp_path))
     calls = []
-    manager.enqueue = lambda *args: calls.append(args)
-    service = TaskService(str(tmp_path / 'queue.csv'), manager)
+    manager._start_download_thread = calls.append
+    service = TaskService(tmp_path / 'queue.csv', manager)
+    controller = TaskController(str(service.path), service=service)
+    controller.timer.stop()
+    consumed = []
+    controller.inputConsumed.connect(consumed.append)
     try:
         service.ready.result(2)
-        service.submit('download_all', str(tmp_path), VIDEO + ' ' + VIDEO).result(2)
+        controller.poll()
+        if paused:
+            service.submit('pause_all').result(2)
+        controller.downloadAll(str(tmp_path))
+        controller._pending[-1].result(2)
+        controller.poll()
+        assert not consumed and manager_urls(service) == ([OTHER] if existing else [])
+        assert [task.url for task in calls] == ([OTHER] if existing and not paused else [])
+        assert manager.pending_count == int(paused and existing)
+    finally:
+        for task in calls:
+            manager._complete_download(task, '已下載')
+        service.close().result(2)
+
+
+def test_confirmed_combination_submits_links_once_and_uses_previewed_job_ids(tmp_path, monkeypatch):
+    manager = DownloadManager()
+    old = manager.add_item(OTHER, state='等待中', dest=str(tmp_path))
+    calls = []
+    manager.enqueue = lambda *args: calls.append(args) or True
+    service = TaskService(str(tmp_path / 'queue.csv'), manager)
+    controller = TaskController(str(service.path), service=service)
+    controller.timer.stop()
+    consumed = []
+    controller.inputPartiallyConsumed.connect(lambda *args: consumed.append(args))
+    rejected = 'https://jable.tv/videos/blocked/'
+    late = 'https://jable.tv/videos/late/'
+    monkeypatch.setattr(service, '_creator_gate', lambda url, *args, **kwargs: 'creator_check_unavailable' if url == rejected else '')
+    draft = f'{VIDEO} {VIDEO}\n{rejected}'
+    try:
+        service.ready.result(2)
+        controller.poll()
+        preview = controller.combinedDownloadPreview(draft)
+        assert preview['links'] == [VIDEO, rejected]
+        assert preview['jobIds'] == [old.job_id]
+        manager.add_item(late, state='等待中', dest=str(tmp_path))
+        controller.submitLinksAndDownload(str(tmp_path), draft, preview['jobIds'])
+        assert controller._pending[-1].result(2) == [VIDEO]
+        controller.poll()
         assert [url for url, _ in calls] == [VIDEO, OTHER]
+        assert consumed == [(draft, rejected)]
     finally:
         service.close().result(2)
         service.abandon()
 
 
-def test_invalid_input_preserves_text_and_creates_no_partial_queue(tmp_path):
+def test_mixed_input_preserves_only_unsupported_text_and_reports_each_item(tmp_path):
     service = TaskService(str(tmp_path / 'queue.csv'))
     controller = TaskController(str(tmp_path / 'queue.csv'), service=service)
     controller.timer.stop()
-    errors, consumed = [], []
-    controller.errorOccurred.connect(errors.append)
-    controller.inputConsumed.connect(consumed.append)
+    consumed = []
+    controller.inputPartiallyConsumed.connect(lambda *args: consumed.append(args))
     try:
         service.ready.result(2)
         controller.poll()
-        controller.queueUrls(VIDEO + ' https://example.test/unsupported', str(tmp_path))
-        with pytest.raises(ValueError):
-            controller._pending[-1].result(2)
+        unsupported = 'https://example.test/unsupported'
+        draft = VIDEO + ' ' + unsupported
+        controller.queueUrls(draft, str(tmp_path))
+        controller._pending[-1].result(2)
         controller.poll()
-        assert errors and not consumed and manager_urls(service) == []
+        assert consumed == [(draft, unsupported)] and manager_urls(service) == [VIDEO]
+        assert [row['status'] for row in controller.draftReceipt] == ['saved_new', 'unsupported']
+        assert controller.taskDetails([controller.draftReceipt[0]['jobId']])[0]['url'] == VIDEO
     finally:
         service.close().result(2)
         service.abandon()
@@ -73,6 +121,104 @@ def test_invalid_input_preserves_text_and_creates_no_partial_queue(tmp_path):
 
 def manager_urls(service):
     return [item.url for item in service.manager.get_items()]
+
+
+def test_browse_badges_follow_queue_and_download_history_without_a_file(tmp_path):
+    original = 'https://hanime1.me/watch?v=81'
+    listing_url = 'https://www.hanime1.me/watch?v=81'
+    manager = DownloadManager()
+    workers = []
+    manager._start_download_thread = workers.append
+    service = TaskService(tmp_path / 'queue.csv', manager)
+    controller = TaskController(str(service.path), service=service)
+    controller.timer.stop()
+    browse = BrowseController(controller)
+    browse.timer.stop()
+    browse.model.replace([{'url': listing_url}], 'Hanime1')
+    video, = browse.model.rows
+    task = None
+    try:
+        service.ready.result(3)
+        controller.poll()
+        assert not video['downloadQueued'] and not video['downloaded']
+
+        selection = [{'url': original}]
+        service.submit('add_batch', selection, str(tmp_path), False, {}).result(3)
+        controller.poll()
+        assert video['downloadQueued'] and not video['downloaded']
+
+        service.submit('add_batch', selection, str(tmp_path), True, {}).result(3)
+        task, = workers
+        controller.poll()
+        assert video['downloadQueued'] and not video['downloaded']
+
+        product = tmp_path / 'completed.mp4'
+        product.write_bytes(b'fixture media')
+        manager._complete_download(task, '已下載', progress=100)
+        task = None
+        controller.poll()
+        assert video['downloaded'] and not video['downloadQueued']
+
+        product.unlink()
+        controller.poll()
+        assert video['downloaded']
+
+        service.submit('remove', original).result(3)
+        controller.poll()
+        assert not video['downloaded'] and not video['downloadQueued']
+    finally:
+        if task is not None:
+            manager._complete_download(task, '未完成')
+        browse.abandon()
+        service.close().result(3)
+
+
+def test_mixed_start_receipt_links_exact_jobs_and_retry_does_not_repeat(tmp_path):
+    manager = DownloadManager(max_concurrent=8)
+    started = []
+    manager._start_download_thread = started.append
+    service = TaskService(tmp_path / 'queue.csv', manager)
+    links = [f'https://jable.tv/videos/scope-{n}/' for n in range(6)]
+    try:
+        service.ready.result(2)
+        for url in links[2:4]:
+            manager.add_item(url, 'Same title', state='待下載', dest=str(tmp_path))
+        manager.add_item(links[4], 'Same title', state='下載中', dest=str(tmp_path))
+        manager.add_item(links[5], 'Same title', state='已暫停', dest=str(tmp_path))
+        draft = '\n'.join([*links, links[0], 'https://example.test/unsupported'])
+        rows = service.submit('submit_link_draft', draft, str(tmp_path), True).result(2)['rows']
+        assert [row['status'] for row in rows] == [
+            'started_new', 'started_new', 'started_existing', 'started_existing',
+            'already_running', 'already_paused', 'duplicate_input', 'unsupported',
+        ]
+        assert [task.url for task in started] == links[:4]
+        assert len(manager.get_items()) == 6
+        assert rows[0]['jobId'] == rows[6]['jobId']
+        assert not rows[-1]['consumed']
+        service.submit('submit_link_draft', draft, str(tmp_path), True).result(2)
+        assert len(started) == 4 and len(manager.get_items()) == 6
+    finally:
+        for task in started:
+            manager._complete_download(task, '已下載')
+        service.close().result(2)
+
+def test_failed_creator_check_retains_link_then_retry_targets_same_record(tmp_path, monkeypatch):
+    manager = DownloadManager()
+    service = TaskService(tmp_path / 'queue.csv', manager)
+    try:
+        service.ready.result(2)
+        monkeypatch.setattr(service, '_creator_gate',
+                            lambda url, *args, **kwargs: 'creator_check_unavailable' if url == OTHER else '')
+        draft = VIDEO + '\n' + OTHER
+        rows = service.submit('submit_link_draft', draft, str(tmp_path), False).result(2)['rows']
+        assert [row['consumed'] for row in rows] == [True, False]
+        original = rows[0]['jobId']
+        monkeypatch.setattr(service, '_creator_gate', lambda *args, **kwargs: '')
+        rows = service.submit('submit_link_draft', draft, str(tmp_path), False).result(2)['rows']
+        assert [row['status'] for row in rows] == ['existing', 'saved_new']
+        assert rows[0]['jobId'] == original and len(manager.get_items()) == 2
+    finally:
+        service.close().result(2)
 
 
 def test_queue_only_and_file_import_dedupe_without_starting_downloads(tmp_path):
@@ -87,7 +233,7 @@ def test_queue_only_and_file_import_dedupe_without_starting_downloads(tmp_path):
         request = service.submit('import_files', [str(file)], str(tmp_path)).result(2)
         assert request.done.result(2) == 1
         assert manager_urls(service) == [VIDEO, OTHER]
-        assert all(item.state == '等待中' for item in manager.get_items())
+        assert all(item.action == 'start' for item in manager.snapshot_items())
     finally:
         service.close().result(2)
         service.abandon()
@@ -154,6 +300,64 @@ def test_bulk_remove_leaves_unselected_task_and_downloaded_file(tmp_path):
         service.abandon()
 
 
+def test_selected_start_is_limited_to_visible_jobs_and_queue_resume_keeps_saved(tmp_path):
+    manager = DownloadManager()
+    started = []
+    manager._start_download_thread = started.append
+    service = TaskService(tmp_path / 'queue.csv', manager)
+    controller = TaskController(str(service.path), service=service)
+    controller.timer.stop()
+    try:
+        service.ready.result(2)
+        manager.pause_all()
+        selected = manager.add_item(VIDEO, 'match', state='待下載', dest=str(tmp_path))
+        hidden = manager.add_item(OTHER, 'different', state='待下載', dest=str(tmp_path))
+        manager.add_item('https://example.test/paused', 'match', state='已暫停', dest=str(tmp_path))
+        manager.add_item('https://example.test/subtitle', 'match', state='字幕翻譯中', dest=str(tmp_path))
+        controller.poll()
+        controller.setTaskSearch('match')
+        controller.selectTasks(True)
+        assert controller.visibleTaskCount == controller.selectedCount == 3
+        assert controller.selectedStartCount == 1
+        controller.downloadSelected(str(tmp_path))
+        controller._pending[-1].result(2)
+        assert manager.control_snapshot()['awaiting_dispatch'] == 1 and not started
+        service.submit('resume_dispatch').result(2)
+        assert [task.job_id for task in started] == [selected.job_id] and hidden.state == '待下載'
+        controller.setTaskSearch('different')
+        assert not controller.selectedCount and controller.visibleTaskCount == 1
+    finally:
+        for task in started:
+            manager._complete_download(task, '已下載')
+        service.close().result(2)
+
+
+def test_removal_restores_only_terminal_record_without_restarting_or_replacing(tmp_path):
+    manager = DownloadManager()
+    service = TaskService(tmp_path / 'queue.csv', manager)
+    video = tmp_path / 'completed.mp4'
+    video.write_bytes(b'completed fixture')
+    try:
+        service.ready.result(2)
+        done = manager.add_item(VIDEO, 'Completed', state='已下載', dest=str(tmp_path))
+        saved = manager.add_item(OTHER, 'Saved', state='待下載', dest=str(tmp_path))
+        preview = service.removal_preview([VIDEO, OTHER])
+        assert set(preview['jobIds']) == {done.job_id, saved.job_id} and not preview['undoable']
+        assert service.submit('remove_records', (saved.job_id,), True).result(2) is None
+        assert service.submit('remove_records', (done.job_id,), True).result(2) is True
+        assert manager_urls(service) == [OTHER] and video.read_bytes() == b'completed fixture'
+        assert service.submit('undo_remove').result(2) is True
+        restored = next(row for row in manager.get_items() if row.url == VIDEO)
+        assert (restored.name, restored.job_id, restored.state) == ('Completed', done.job_id, '已下載')
+        assert manager.active_count == manager.pending_count == 0
+        assert service.submit('remove_records', (done.job_id,), True).result(2) is True
+        replacement = manager.add_item(VIDEO, 'Replacement', state='待下載', dest=str(tmp_path))
+        assert not service.submit('undo_remove').result(2)
+        assert replacement.job_id != done.job_id and replacement.name == 'Replacement'
+    finally:
+        service.close().result(2)
+
+
 def test_completed_group_keeps_history_and_filters_without_resetting_surviving_rows(tmp_path):
     from uav_downloader.core.task_outcome import TaskOutcome
 
@@ -171,7 +375,7 @@ def test_completed_group_keeps_history_and_filters_without_resetting_surviving_r
         b.subtitle_mode = 'ja'
         controller.poll()
         assert controller.taskGroup == 'pending'
-        assert controller.taskGroupCounts == {'pending': 2, 'done': 300, 'all': 302}
+        assert controller.taskGroupCounts == {'pending': 2, 'done': 301, 'all': 302}
         assert [row.url for row in controller.model._rows] == [VIDEO, OTHER]
         resets = []
         controller.model.modelReset.connect(lambda: resets.append(True))
@@ -181,6 +385,8 @@ def test_completed_group_keeps_history_and_filters_without_resetting_surviving_r
         assert manager.contains(VIDEO) and not resets
         controller.setTaskGroup('done')
         assert controller.model._rows[0].url == VIDEO
+        assert len(controller.model._rows) == 302
+        assert sum(row.job_id == b.job_id for row in controller.model._rows) == 1
         controller.setTaskSearch('code-123')
         assert [row.url for row in controller.model._rows] == [VIDEO]
         assert len(manager.snapshot_items()) == 302

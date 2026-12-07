@@ -59,11 +59,12 @@ def main():
             calls.append((site, base, query, page))
             assert hold.wait(20)
             if failed[0]: raise OSError('Offline timeout fixture')
-            return dict(base=base, categories=[dict(name='Latest', url=''), dict(name='Category A', url='https://example.test/category/a/')], videos=[dict(url=video_url, title='Fixture video', duration='00:04', thumbnail='https://example.test/cover.jpg')])
+            title = 'Fixture video with a long title that wraps to two lines and keeps the duration in its own corner'
+            return dict(base=base, categories=[dict(name='Latest', url=''), dict(name='Category A', url='https://example.test/category/a/')], videos=[dict(url=video_url, title=title, duration='00:04', thumbnail='https://example.test/cover.jpg')])
         def delayed_cover(*args):
             from PIL import Image
             cover_ready.wait(10)
-            return Image.new('RGB', (320,180), '#496888')
+            return Image.new('RGB', (160, 280), '#496888')
         browse_controller._fetch_thumbnail = delayed_cover
         real_browser = browse_controller.BrowseController
         browse_controller.BrowseController = lambda controller: real_browser(controller, fetcher=listing)
@@ -99,7 +100,7 @@ def main():
                 QTest.mouseClick(self.rootObjects()[0], Qt.LeftButton, Qt.NoModifier, point)
             def card_geometry(self, card):
                 geometry = {}
-                for name in ('browseCoverSlot', 'browseCardTitle', 'browseOpenCardButton'):
+                for name in ('browseCoverSlot', 'browseCardTitle', 'browseDurationBadge'):
                     item = card.findChild(QObject, name)
                     position = item.mapToScene(QPointF())
                     geometry[name] = (position.x(),position.y(),item.width(),item.height())
@@ -161,8 +162,23 @@ def main():
                         if any(obj.property('text') == context.contextProperty('i18n').strings['qt_cover_loading']
                                and obj.property('visible') for obj in card.findChildren(QObject)):
                             return
+                        backdrop = card.findChild(QObject, 'browseCoverBackdrop')
+                        if backdrop.property('sourceSize').height() <= 0:
+                            return
                         assert self.card_geometry(card) == self.cover_layout
-                        observed['checks'].append('delayed cover completes without moving cover, title or action')
+                        cover = card.findChild(QObject, 'browseCardCover')
+                        assert abs(cover.property('paintedWidth') / cover.property('paintedHeight') - 160 / 280) < .01
+                        assert abs(cover.property('paintedHeight') - cover.height()) < 1
+                        assert backdrop.property('sourceSize').width() <= 20
+                        slots = self.card_geometry(card)
+                        x, y, w, h = slots['browseCoverSlot']
+                        tx, ty, tw, th = slots['browseCardTitle']
+                        dx, dy, dw, dh = slots['browseDurationBadge']
+                        assert abs(w * 9 / 16 - h) <= 1 and abs(w - card.width()) <= 1
+                        assert x <= tx and ty > y and tx + tw < dx and dx + dw < x + w
+                        assert abs(ty + th - dy - dh) <= 1 and th > dh
+                        assert card.findChild(QObject, 'browseOpenCardButton') is None
+                        observed['checks'].append('delayed portrait fits without stretching; backdrop and corner labels keep their geometry')
                         self.capture('wide')
                         self.obj('browseSearchInput').setProperty('text','keyword'); self.click('browseSearchButton'); phase[0] = 3
                     elif phase[0] == 3:
@@ -218,7 +234,7 @@ def main():
                         self.click('browseCard-' + video_url)
                         assert browser.selectedCount == 1, 'selection waited beyond mouse release'
                         card = self.obj('browseCard-' + video_url)
-                        assert QtQml.QQmlProperty.read(card.property('background'), 'border.width') == 3
+                        assert QtQml.QQmlProperty.read(card.findChild(QObject, 'browseSelectionOutline'), 'border.width') == 3
                         observed['selection_event_ms'] = round((time.perf_counter() - started) * 1000, 1)
                         phase[0] = 20
                     elif phase[0] == 20:
@@ -226,22 +242,42 @@ def main():
                         phase[0] = 21
                     elif phase[0] == 21:
                         if not opened or opened[-1] != video_url: return
+                        if not window.isActive():
+                            window.requestActivate()
+                            return
                         assert browser.selectedCount == 1 and opened.count(video_url) == 1
-                        self.click('browseOpenCardButton'); phase[0] = 22
+                        card = self.obj('browseCard-' + video_url)
+                        self.obj('browseSearchInput').forceActiveFocus(Qt.TabFocusReason)
+                        for _ in range(40):
+                            if card.hasActiveFocus():
+                                break
+                            QTest.keyClick(window, Qt.Key_Tab)
+                        assert card.hasActiveFocus() and card.property('visualFocus'), 'Tab did not reach card with visible focus'
+                        QTest.keyClick(window, Qt.Key_Return); phase[0] = 22
                     elif phase[0] == 22:
-                        assert browser.selectedCount == 1 and opened.count(video_url) == 2
+                        assert browser.selectedCount == 1 and opened.count(video_url) == 2, (
+                            browser.selectedCount, opened.count(video_url),
+                            self.obj('browseCard-' + video_url).hasActiveFocus())
                         self.click('browseCard-' + video_url)
                         assert browser.selectedCount == 0, 'deselection waited beyond mouse release'
                         phase[0] = 23
                     elif phase[0] == 23:
                         card = self.obj('browseCard-' + video_url)
-                        background = card.property('background')
+                        outline = card.findChild(QObject, 'browseSelectionOutline')
+                        observed['mouse_focus'] = dict(window_active=window.isActive(), active=card.hasActiveFocus(),
+                            visual=card.property('visualFocus'), reason=str(card.property('focusReason')),
+                            owner=window.activeFocusItem().objectName() if window.activeFocusItem() else '')
                         assert card.hasActiveFocus() and not card.property('visualFocus')
-                        assert QtQml.QQmlProperty.read(background, 'border.width') == 0
-                        self.obj('browseSearchInput').forceActiveFocus(Qt.TabFocusReason)
-                        card.forceActiveFocus(Qt.TabFocusReason)
+                        assert not outline.isVisible()
+                        for _ in range(40):
+                            QTest.keyClick(window, Qt.Key_Tab)
+                            if card.hasActiveFocus():
+                                break
                         assert card.property('visualFocus') and browser.selectedCount == 0
-                        assert QtQml.QQmlProperty.read(background, 'border.width') == 1
+                        assert outline.isVisible() and QtQml.QQmlProperty.read(outline, 'border.width') == 1
+                        observed['keyboard_focus'] = dict(window_active=window.isActive(),
+                            active=card.hasActiveFocus(), visual=card.property('visualFocus'),
+                            reason=str(card.property('focusReason')), selected=browser.selectedCount)
                         self.double_click_card('browseCard-' + video_url)
                         assert opened.count(video_url) == 3 and browser.selectedCount == 0
                         observed['checks'].append('mouse selection and deselection are immediate; double click preserves either prior state')
@@ -263,7 +299,7 @@ def main():
                     elif phase[0] == 27:
                         assert self.obj('selectionReviewDialog').property('visible')
                         self.obj('selectionReviewDialog').reject()
-                        observed['checks'].append('card single/double clicks, explicit page link, hover menu and review work')
+                        observed['checks'].append('card clicks, Enter, hover menu and review work')
                         phase[0] = 9.6
                     elif phase[0] == 9.6:
                         width,height,theme,summary = layout_cases[layout_index[0]]
@@ -308,11 +344,14 @@ def main():
                         assert len(tasks.service.manager.snapshot_items()) == 1
                         self.click('browseViewDuplicateButton'); phase[0] = 32
                     elif phase[0] == 32:
-                        assert tabs.property('currentIndex') == window.property('tasksTabIndex')
-                        assert tasks.taskGroup == 'all' and tasks.taskSearch == video_url
-                        assert [row.url for row in tasks.model._rows] == [video_url]
-                        observed['checks'].append('direct download uses saved quality and destination, duplicate link locates the existing record')
-                        tasks.setTaskSearch('')
+                        assert tabs.property('currentIndex') == window.property('browseTabIndex')
+                        detail = self.obj('taskLocationDialog')
+                        assert detail.property('visible')
+                        rows = detail.property('rows')
+                        assert [row['url'] for row in rows] == [video_url]
+                        observed['checks'].append('direct download uses saved quality and destination, duplicate link locates the existing record without changing the view')
+                        self.click('returnFromTaskLocationButton')
+                        self.click('tasksTabButton')
                         self.click('taskGroup-pending'); phase[0] = 10
                     elif phase[0] == 10:
                         assert self.obj('openDownloadDirectoryButton').isVisible()

@@ -3,11 +3,17 @@
 """Hanime1.me direct-MP4 downloader and browse/search adapter."""
 
 import html
+import math
 import re
+import socket
 import threading
+import time
+import unicodedata
+from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 import cloudscraper
+import requests
 try:
     from curl_cffi import requests as cffi_requests
     _use_cffi = True
@@ -16,8 +22,8 @@ except ImportError:
 from bs4 import BeautifulSoup
 
 from uav_downloader.core import config
-from uav_downloader.core.http import controlled_get
-from uav_downloader.core.stop import DownloadStopped
+from uav_downloader.core.http import close_response, controlled_get
+from uav_downloader.core.stop import DownloadStopped, StopContext, current_stop_context
 from uav_downloader.i18n import sites as site_i18n
 from uav_downloader.sites.base import (
     MirrorsBlockedError,
@@ -30,6 +36,87 @@ HANIME1_ROOT = 'https://hanime1.me'
 HANIME1_HOME = HANIME1_ROOT + '/'
 _BLOCKED_STATUS = frozenset({403, 429, 503})
 _browser_local = threading.local()
+
+
+class _Hanime1BlockedResponse(MirrorsBlockedError):
+    def __init__(self, url, status, retry_after, *, challenge=False, ray=''):
+        super().__init__(url)
+        self.status = status
+        self.retry_after = retry_after
+        self.challenge = challenge
+        self.ray = ray
+
+
+class Hanime1BrowseError(Exception):
+    """Safe diagnostics for a failed listing request or its initial handshake."""
+    def __init__(self, reason, url, stage, *, status=0, retry_after=None, ray='', transport=0):
+        super().__init__(f'Hanime1 {stage}: {reason}' + (f' (HTTP {status})' if status else ''))
+        parsed = urlsplit(url)
+        self.diagnostic = dict(
+            reason=reason, stage=stage, url=urlunsplit(('https', parsed.hostname, parsed.path or '/', '', '')),
+            status=status, retry_after=math.ceil(_retry_after(retry_after)),
+            ray=ray if re.fullmatch(r'[a-fA-F0-9]{8,32}(?:-[A-Z]{3})?', ray or '') else '',
+            transport=transport, proxy=config.get_proxy_mode(),
+        )
+
+
+class Hanime1SubscriptionError(Exception):
+    def __init__(self, code, status=0):
+        super().__init__(code, status)
+        self.code = code
+        self.status = status
+
+
+def _retry_after(value):
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError):
+        try:
+            return max(0, parsedate_to_datetime(value).timestamp() - time.time())
+        except (OverflowError, TypeError, ValueError):
+            return 0
+
+
+class _SubscriptionPacer:
+    interval = 0.5
+    default_pause = 8
+    max_inline_wait = 20
+    circuit_pause = 30
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._next = self._until = 0
+        self._deferred = False
+
+    def wait(self, stop):
+        while True:
+            stop.check()
+            with self._lock:
+                now = time.monotonic()
+                if self._deferred and now < self._until:
+                    raise Hanime1SubscriptionError('rate_limited', 429)
+                delay = max(self._next, self._until) - now
+                if delay <= 0:
+                    self._next = now + self.interval
+                    self._deferred = False
+                    return
+            stop.wait(delay)
+
+    def rate_limited(self, header, retried):
+        delay = _retry_after(header) or self.default_pause
+        with self._lock:
+            self._deferred = self._deferred or retried or delay > self.max_inline_wait
+            if self._deferred:
+                delay = max(delay, self.circuit_pause)
+            self._until = max(self._until, time.monotonic() + delay)
+            return not self._deferred
+
+    def cooldown(self):
+        with self._lock:
+            return max(0, math.ceil(self._until - time.monotonic()))
+
+
+_subscription_pacer = _SubscriptionPacer()
 
 HANIME1_FILTER_SORTS = (
     '最新上市', '最新上傳', '本日排行', '本週排行', '本月排行',
@@ -124,9 +211,9 @@ def _make_scraper():
     return cloudscraper.create_scraper(browser=request_headers, delay=10)
 
 
-def _blocked_response(response) -> bool:
-    status = int(getattr(response, 'status_code', 0) or 0)
-    if status in _BLOCKED_STATUS:
+def _challenge_response(response) -> bool:
+    headers = getattr(response, 'headers', {}) or {}
+    if str(headers.get('cf-mitigated', '')).casefold() == 'challenge':
         return True
     body = str(getattr(response, 'text', '') or '')[:20000].casefold()
     return ('attention required' in body or 'just a moment' in body or
@@ -134,24 +221,77 @@ def _blocked_response(response) -> bool:
 
 
 def _request(session, url, *, timeout=30):
+    headers = {'Referer': HANIME1_HOME}
+    options = config.proxy_request_kwargs()
+    parsed = _public_url(url)
+    override = config.get_cf_override(parsed.hostname) if parsed else None
+    if override:
+        if override.get('ua'):
+            headers['User-Agent'] = override['ua']
+        if override.get('cookie'):
+            cookies = requests.cookies.RequestsCookieJar()
+            cookies.set('cf_clearance', override['cookie'], domain=parsed.hostname,
+                        path='/', secure=True)
+            options['cookies'] = cookies
     response = controlled_get(session,
         url,
-        headers={'Referer': HANIME1_HOME},
+        headers=headers,
         timeout=timeout,
         allow_redirects=True,
-        **config.proxy_request_kwargs(),
+        **options,
     )
-    if _blocked_response(response):
-        raise MirrorsBlockedError(url)
+    status = int(getattr(response, 'status_code', 0) or 0)
+    challenge = _challenge_response(response)
+    if status in _BLOCKED_STATUS or challenge:
+        headers = getattr(response, 'headers', {}) or {}
+        error = _Hanime1BlockedResponse(url, status, headers.get('Retry-After'),
+                                        challenge=challenge, ray=headers.get('cf-ray', ''))
+        close_response(response)
+        raise error
     return response
 
 
 def _prime_session(session):
     """Visit the homepage first; Hanime1 issues both XSRF and session cookies there."""
     response = _request(session, HANIME1_HOME)
-    if int(getattr(response, 'status_code', 0) or 0) != 200:
-        raise Exception(f'Hanime1 初始化失敗 (HTTP {response.status_code})')
+    try:
+        status = int(getattr(response, 'status_code', 0) or 0)
+        if status != 200:
+            raise _hanime_http_error(response, HANIME1_HOME, 'session')
+    finally:
+        close_response(response)
     return session
+
+
+def _hanime_http_error(response, url, stage):
+    status = int(getattr(response, 'status_code', 0) or 0)
+    headers = getattr(response, 'headers', {}) or {}
+    reason = 'proxy' if status == 407 else 'server' if status >= 500 else 'http'
+    return Hanime1BrowseError(reason, url, stage, status=status, retry_after=headers.get('Retry-After'),
+                             ray=headers.get('cf-ray', ''))
+
+
+def _hanime_request_error(error, url, stage):
+    if isinstance(error, _Hanime1BlockedResponse):
+        reason = ('rate' if error.status == 429 else 'challenge' if error.challenge
+                  else 'server' if error.status == 503 else 'forbidden')
+        return Hanime1BrowseError(reason, url, stage, status=error.status,
+                                 retry_after=error.retry_after, ray=error.ray)
+    code = getattr(error, 'code', 0)
+    code = int(code) if isinstance(code, int) else 0
+    if code in {5, 97} or isinstance(error, requests.exceptions.ProxyError):
+        reason = 'proxy'
+    elif code == 28 or isinstance(error, (requests.exceptions.Timeout, TimeoutError)):
+        reason = 'timeout'
+    elif code == 6 or isinstance(error, socket.gaierror):
+        reason = 'dns'
+    elif code in {35, 51, 58, 60, 77, 83, 90, 91} or isinstance(error, requests.exceptions.SSLError):
+        reason = 'tls'
+    elif isinstance(error, MirrorsBlockedError):
+        reason = 'forbidden'
+    else:
+        reason = 'network'
+    return Hanime1BrowseError(reason, url, stage, transport=code)
 
 
 def _mp4_height(url, label=''):
@@ -558,23 +698,33 @@ class Hanime1Browser:
     def fetch_page(cls, url):
         if not cls._listing_url_allowed(url):
             return []
-        for attempt in range(2):
-            try:
-                response = _request(cls._get_scraper(), url)
-                break
-            except MirrorsBlockedError:
-                cls._reset_scraper()
-                if attempt:
-                    raise
-        else:
-            return []
-        if int(getattr(response, 'status_code', 0) or 0) != 200:
-            return []
+        stage = 'session'
+        target = HANIME1_HOME
         try:
-            return _parse_videos(
-                BeautifulSoup(response.content, 'html.parser'), str(url))
-        except Exception:
-            return []
+            scraper = cls._get_scraper()
+            stage, target = 'listing', url
+            response = _request(scraper, target)
+        except (DownloadStopped, Hanime1BrowseError):
+            raise
+        except Exception as error:
+            if isinstance(error, MirrorsBlockedError):
+                cls._reset_scraper()
+            raise _hanime_request_error(error, target, stage) from None
+        try:
+            if int(getattr(response, 'status_code', 0) or 0) != 200:
+                raise _hanime_http_error(response, target, stage)
+            if not cls._listing_url_allowed(getattr(response, 'url', target)):
+                raise Hanime1BrowseError('page', target, 'parse', status=200)
+            try:
+                soup = BeautifulSoup(response.content, 'html.parser')
+                videos = _parse_videos(soup, str(url))
+            except Exception:
+                raise Hanime1BrowseError('page', target, 'parse', status=200) from None
+            if not videos and not soup.select_one('#sort-modal, form[action*="search"], .home-rows-videos-div'):
+                raise Hanime1BrowseError('page', target, 'parse', status=200)
+            return videos
+        finally:
+            close_response(response)
 
     @classmethod
     def page_url(cls, base, page):
@@ -594,3 +744,158 @@ class Hanime1Browser:
     @classmethod
     def search(cls, query):
         return cls.fetch_page(cls.search_url(query))
+
+
+def artist_name_key(name):
+    return ' '.join(unicodedata.normalize('NFKC', name).casefold().split())
+
+
+def _public_url(url):
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme == 'https' and parsed.hostname in {'hanime1.me', 'www.hanime1.me'}
+                and parsed.username is None and parsed.password is None and parsed.port in (None, 443)):
+            return parsed
+    except ValueError:
+        pass
+    return None
+
+
+def canonical_watch(url):
+    parsed = _public_url(url)
+    if parsed and parsed.path == '/watch':
+        values = [value for key, value in parse_qsl(parsed.query, keep_blank_values=True) if key == 'v']
+        if len(values) == 1 and re.fullmatch(r'[0-9]+', values[0]):
+            return f'{HANIME1_ROOT}/watch?v={values[0]}'
+    return ''
+
+
+def creator_search(url):
+    parsed = _public_url(url)
+    if not parsed or parsed.path != '/search':
+        return '', ''
+    values = parse_qsl(parsed.query, keep_blank_values=True)
+    names = [value.strip() for key, value in values if key == 'query']
+    if len(names) != 1 or not names[0]:
+        return '', ''
+    filters = [(key, value) for key, value in values if key in {'genre', 'duration', 'date', 'tags[]'}]
+    query = urlencode([('query', names[0]), *filters, ('sort', '最新上傳')])
+    return names[0], f'{HANIME1_ROOT}/search?{query}'
+
+
+def parse_artist(soup):
+    credits = set()
+    for node in soup.select('a#video-artist-name[href]'):
+        display = _clean_text(node.get_text(' ', strip=True))
+        name, source = creator_search(urljoin(HANIME1_ROOT, node['href']))
+        if display and source and artist_name_key(display) == artist_name_key(name):
+            credits.add((display, source))
+    if len(credits) == 1:
+        display, source = credits.pop()
+        return {'artist': display, 'artist_source': source}
+    return {}
+
+
+class Hanime1SubscriptionSource:
+    @staticmethod
+    def cooldown():
+        return _subscription_pacer.cooldown()
+
+    @staticmethod
+    def _document(url):
+        stop = current_stop_context() or StopContext()
+        for attempt in range(2):
+            _subscription_pacer.wait(stop)
+            try:
+                response = _request(Hanime1Browser._get_scraper(), url, timeout=10)
+                break
+            except _Hanime1BlockedResponse as error:
+                if error.status == 429:
+                    if _subscription_pacer.rate_limited(error.retry_after, retried=bool(attempt)):
+                        continue
+                    raise Hanime1SubscriptionError('rate_limited', 429) from error
+                if error.status == 503:
+                    raise Hanime1SubscriptionError('site_unavailable', 503) from error
+                raise Hanime1SubscriptionError('access_denied', error.status) from error
+        try:
+            status = int(response.status_code)
+            if status >= 400:
+                raise Hanime1SubscriptionError('site_unavailable' if status >= 500 else 'http_error', status)
+            final = _public_url(str(response.url))
+            if not final or final.path != urlsplit(url).path:
+                raise ValueError('Hanime1 redirected to an unexpected page')
+            if canonical_watch(url) and canonical_watch(response.url) != canonical_watch(url):
+                raise ValueError('Hanime1 redirected to another work')
+            return BeautifulSoup(response.content, 'html.parser')
+        finally:
+            close_response(response)
+
+    @classmethod
+    def credit(cls, url):
+        return cls.work(url, check_download_page=False)
+
+    @classmethod
+    def work(cls, url, *, check_download_page=True):
+        url = canonical_watch(url)
+        if not url:
+            raise ValueError('A Hanime1 work URL is required')
+        page = cls._document(url)
+        credit = parse_artist(page)
+        sources = _extract_sources(page)
+        title = _extract_title(page)
+        if page.select_one('#player-div-wrapper') is None and not sources and not credit:
+            raise ValueError('Hanime1 did not return a work page')
+        if not sources and check_download_page:
+            download_url = url.replace('/watch?', '/download?')
+            try:
+                sources = _extract_sources(cls._document(download_url))
+            except Hanime1SubscriptionError as error:
+                if error.status != 404:
+                    raise
+            except DownloadStopped:
+                raise
+            except Exception:
+                pass
+        return dict(credit, url=url, title=title, thumbnail=_extract_image(page), available=bool(sources))
+
+    @classmethod
+    def page(cls, source, number=1):
+        parsed = _public_url(source)
+        if not parsed or not (parsed.path == '/search' or re.fullmatch(r'/user/[0-9]+/uploaded', parsed.path)):
+            raise ValueError('Unrecognized Hanime1 candidate source')
+        url = Hanime1Browser.page_url(source, number)
+        soup = cls._document(url)
+        videos = _parse_videos(soup, url)
+        expected = sorted((k, v) for k, v in parse_qsl(urlsplit(source).query) if k != 'page')
+        next_page = False
+        for link in soup.select('a[href*="page="]'):
+            candidate = _public_url(urljoin(url, link['href']))
+            if not candidate or candidate.path != parsed.path:
+                continue
+            pairs = parse_qsl(candidate.query)
+            pages = [v for k, v in pairs if k == 'page']
+            filters = sorted((k, v) for k, v in pairs if k != 'page')
+            if pages == [str(number + 1)] and filters == expected:
+                next_page = True
+                break
+        if not videos and not soup.select_one('#sort-modal, .profile-display-name, form[action*="search"]'):
+            raise ValueError('Hanime1 listing structure could not be verified')
+        return videos, next_page
+
+    @classmethod
+    def preview(cls, url):
+        if canonical_watch(url):
+            return [cls.work(url)]
+        name, source = creator_search(url)
+        parsed = _public_url(url)
+        if not source and parsed and re.fullmatch(r'/user/[0-9]+(?:/uploaded)?/?', parsed.path):
+            source = f'{HANIME1_ROOT}{parsed.path.rstrip("/").removesuffix("/uploaded")}/uploaded?sort=latest'
+        if not source:
+            raise ValueError('Enter a Hanime1 work or creator link')
+        rows, _ = cls.page(source)
+        results = []
+        for row in rows[:8]:
+            record = cls.work(row['url'])
+            if not name or artist_name_key(record.get('artist', '')) == artist_name_key(name):
+                results.append(dict(record, title=row.get('title') or record['title']))
+        return results

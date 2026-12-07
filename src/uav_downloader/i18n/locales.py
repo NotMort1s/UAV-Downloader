@@ -2,6 +2,9 @@
 # coding: utf-8
 """Localization strings for the GUI apps."""
 
+from uav_downloader.metadata import VERSION
+
+
 LANGUAGES = [
     ('en', 'English'), ('th', 'ไทย'), ('zh', '繁體中文'),
     ('zh-Hans', '简体中文'), ('ja', '日本語'),
@@ -20,7 +23,7 @@ STRINGS = {
         # Header
         'app_brand_1': 'UAV Browser',
         'app_brand_2': '互動式多站下載器',
-        'version_label': 'v3.5.0',
+        'version_label': f'v{VERSION}',
         'by_author': '',
         'status_ready': '就緒',
         'site_label': '網站',
@@ -417,7 +420,7 @@ STRINGS = {
         # Header
         'app_brand_1': 'UAV Browser',
         'app_brand_2': 'Interactive Multi-Site Downloader',
-        'version_label': 'v3.5.0',
+        'version_label': f'v{VERSION}',
         'by_author': '',
         'status_ready': 'Ready',
         'site_label': 'Site',
@@ -815,7 +818,7 @@ STRINGS = {
         # Header
         'app_brand_1': 'UAV Browser',
         'app_brand_2': '交互式多站下载器',
-        'version_label': 'v3.5.0',
+        'version_label': f'v{VERSION}',
         'by_author': '',
         'status_ready': '就绪',
         'site_label': '网站',
@@ -1212,7 +1215,7 @@ STRINGS = {
         # Header
         'app_brand_1': 'UAV Browser',
         'app_brand_2': '対話型マルチサイトダウンローダー',
-        'version_label': 'v3.5.0',
+        'version_label': f'v{VERSION}',
         'by_author': '',
         'status_ready': '準備完了',
         'site_label': 'サイト',
@@ -1821,6 +1824,7 @@ STATE_LABELS = {
     '字幕翻譯中': {'en': 'Translating', 'th': 'กำลังแปล', 'zh': '字幕翻譯', 'zh-Hans': '字幕翻译', 'ja': '字幕翻訳'},
     '準備中': {'en': 'Preparing', 'th': 'กำลังเตรียม', 'zh': '準備中', 'zh-Hans': '准备中', 'ja': '準備中'},
     '等待中': {'en': 'Queued', 'th': 'รอคิว', 'zh': '等待中', 'zh-Hans': '等待中', 'ja': '待機中'},
+    '待下載': {'en': 'Ready to start', 'th': 'พร้อมเริ่มดาวน์โหลด', 'zh': '待下載', 'zh-Hans': '待下载', 'ja': 'ダウンロード開始待ち'},
     '等待重試': {'en': 'Retry scheduled', 'th': 'รอลองใหม่', 'zh': '等待重試', 'zh-Hans': '等待重试', 'ja': '再試行待ち'},
     '已排程': {'en': 'Scheduled', 'th': 'ตั้งเวลาแล้ว', 'zh': '已排程', 'zh-Hans': '已计划', 'ja': '予約済み'},
     '已暫停': {'en': 'Paused', 'th': 'พักไว้', 'zh': '已暫停', 'zh-Hans': '已暂停', 'ja': '一時停止'},

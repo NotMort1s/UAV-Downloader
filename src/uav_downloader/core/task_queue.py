@@ -11,7 +11,7 @@ from uav_downloader.core.stop import StopContext, StopReason, DownloadStopped, e
 import time
 import uuid
 from uav_downloader.apps.downloads import (
-    ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES, CANCELLABLE_STATES,
+    ACTIVE_STATES, DONE_STATES, QUEUED_STATES, STOPPING_STATES, CANCELLABLE_STATES, SAVED_STATE,
     classify_download_problem, format_eta, site_name, recovered_state,
 )
 from dataclasses import dataclass
@@ -27,7 +27,7 @@ from uav_downloader.core.task_outcome import (
 )
 from uav_downloader.core.download_storage import (
     PublishedOutput, ResourceChangedError, published_receipt, task_identity,
-    verified_published_output,
+    file_digest, verified_published_output,
 )
 from uav_downloader.core.video_identity import normalize_source_subtitle_evidence, trusted_chinese_subtitle_evidence
 from uav_downloader.sites.base import MirrorsBlockedError
@@ -40,6 +40,8 @@ DEFAULT_CONCURRENT = 2
 MAX_CONCURRENT = 32
 MAX_PERSIST_ROWS = 10000
 HARD_LOAD_LIMIT = 20000
+LEGACY_RECOVERY_ROWS = 100000
+LEGACY_RECOVERY_BYTES = 128 * 1024 * 1024
 ERR_BLOCKED = '__cf_blocked__'
 @dataclass(frozen=True)
 class DownloadSnapshot:
@@ -79,6 +81,17 @@ class DownloadSnapshot:
     source_height: int = 0
     video_width: int = 0
     video_height: int = 0
+    task_source: str = ''
+    creator_id: str = ''
+    creator_name: str = ''
+    subscription_operation: str = ''
+    output_filename: str = ''
+    output_sha256: str = ''
+    output_bytes: int = -1
+
+    @property
+    def has_video(self):
+        return effective_outcome(self).video == 'succeeded'
 
     @property
     def source_kind(self): return self.transfer_info.kind
@@ -106,6 +119,7 @@ _STATE_PRIORITY = {
     '等待中': 5,
     '等待重試': 5,
     '已排程': 5,
+    SAVED_STATE: 6,
     '已暫停': 6,
     '未完成': 6,
     '封鎖/解析失敗': 7,
@@ -146,6 +160,8 @@ def _download_row_action(item):
     """Return the primary action exposed by a download-row button."""
     if item.state in STOPPING_STATES:
         return ''
+    if item.state == SAVED_STATE:
+        return 'start'
     if item.state in ACTIVE_STATES or item.state in QUEUED_STATES:
         return 'pause'
     if item.state == '已暫停':
@@ -169,9 +185,16 @@ class _LocalSubtitleJob:
 
 class _PublishedSubtitleJob(_LocalSubtitleJob):
     """A URL download whose original publication proof is checked by its worker."""
-    def __init__(self, destination, identity, receipt):
+    def __init__(self, destination, identity, receipt, *, subtitle_only=False):
         super().__init__(os.path.join(destination, receipt.filename))
         self.destination, self.identity, self.receipt = destination, identity, receipt
+        self.subtitle_only = subtitle_only
+
+
+class _LocatedSubtitleJob(_LocalSubtitleJob):
+    def __init__(self, path, receipt):
+        super().__init__(path)
+        self.receipt = receipt
 # ── Download Manager ────────────────────────────────────────────────
 class DownloadItem:
     __slots__ = (
@@ -184,13 +207,15 @@ class DownloadItem:
         'retry_count', 'next_retry_at', 'not_before', 'created_at',
         'updated_at', '_stop_result', 'outcome', 'subtitle_mode', 'output_reference', 'transfer_info',
         'source_height', 'video_width', 'video_height',
+        'task_source', 'creator_id', 'creator_name', 'subscription_operation',
     )
     def __init__(
             self, url: str, name: str = '', state: str = '', dest: str = '',
             source_subtitle_evidence=(), local: bool = False,
             job_id: str = '', site: str = '', resolution: str = '',
             filename_template: str = '', thumbnail: str = '',
-            not_before: float = 0, created_at: float = 0):
+            not_before: float = 0, created_at: float = 0, task_source='', creator_id='',
+            creator_name='', subscription_operation=''):
         self.url = url
         self.name = name or url.rstrip('/').split('/')[-1]
         self.state = state
@@ -201,6 +226,10 @@ class DownloadItem:
         self.outcome = legacy_outcome(state)
         self.subtitle_mode = ''  # Unknown in pre-schema queues, not a request to disable subtitles.
         self.output_reference = None
+        self.task_source = 'subscription' if task_source == 'subscription' else ''
+        self.creator_id = str(creator_id or '')[:80]
+        self.creator_name = str(creator_name or '')[:200]
+        self.subscription_operation = str(subscription_operation or '')[:80]
         self.transfer_info = TransferInfo()
         self.source_height = self.video_width = self.video_height = 0
         self.dest = dest or ''
@@ -337,20 +366,34 @@ class DownloadManager:
         self._max_concurrent = max(1, min(value, MAX_CONCURRENT))
         for _ in range(self._max_concurrent):
             self._try_next()
+    def require_queue_capacity(self, urls):
+        with self._lock:
+            new_urls = set(urls).difference(self._items)
+            if new_urls and len(self._items) + len(new_urls) > HARD_LOAD_LIMIT:
+                durable = sum(not item.local for item in self._items.values())
+                if durable + len(new_urls) > HARD_LOAD_LIMIT:
+                    from uav_downloader.i18n.qt_strings import translate
+                    raise ValueError(translate('qt_queue_capacity', added=len(new_urls), limit=HARD_LOAD_LIMIT))
+
     def add_item(
             self, url: str, name: str = '', state: str = '', dest: str = '',
             source_subtitle_evidence=(), *, resolution: str = '',
             filename_template: str = '', thumbnail: str = '',
             not_before: float = 0, job_id: str = '', site: str = '',
-            created_at: float = 0):
+            created_at: float = 0, task_source='', creator_id='', creator_name='', subscription_operation='',
+            subtitle_mode='', _restoring=False):
         with self._lock:
             if url not in self._items:
+                if not _restoring:
+                    self.require_queue_capacity((url,))
                 self._items[url] = DownloadItem(
                     url, name, state, dest, source_subtitle_evidence,
                     job_id=job_id, site=site, resolution=resolution,
                     filename_template=filename_template,
                     thumbnail=thumbnail, not_before=not_before,
-                    created_at=created_at)
+                    created_at=created_at, task_source=task_source, creator_id=creator_id,
+                    creator_name=creator_name, subscription_operation=subscription_operation)
+                self._items[url].subtitle_mode = subtitle_mode
             else:
                 item = self._items[url]
                 # Refresh stale/persisted labels from the card the user just
@@ -385,6 +428,19 @@ class DownloadManager:
     def get_items(self) -> list[DownloadItem]:
         with self._lock:
             return list(self._items.values())
+
+    def recover_saved_subscriptions(self, operations):
+        """Recover queue-only records written before the saved state existed."""
+        with self._lock:
+            for operation, url in operations:
+                item = self._items.get(url)
+                if (item and item.task_source == 'subscription' and item.subscription_operation == operation
+                        and item.state == '未完成' and item.created_at == item.updated_at
+                        and item.progress == 0 and not item.error and not item.error_code
+                        and item.downloaded_bytes < 0 and item.file_bytes < 0 and item.output_reference is None
+                        and effective_outcome(item).video in {'pending', 'interrupted'}):
+                    item.state = SAVED_STATE
+                    item.outcome = TaskOutcome()
     def snapshot_items(self) -> tuple[DownloadSnapshot, ...]:
         """Copy display values atomically; frontends never share mutable items."""
         with self._lock:
@@ -397,7 +453,11 @@ class DownloadManager:
                 item.thumbnail, item.eta, item.error_code, item.retry_count,
                 item.next_retry_at, item.not_before, item.created_at, item.updated_at,
                 effective_outcome(item), item.subtitle_mode, item.transfer_info, item.url in self._resume_requests,
-                item.source_height, item.video_width, item.video_height)
+                item.source_height, item.video_width, item.video_height, item.task_source,
+                item.creator_id, item.creator_name, item.subscription_operation,
+                item.output_reference.filename if item.output_reference else '',
+                item.output_reference.sha256 if item.output_reference else '',
+                item.output_reference.bytes if item.output_reference else -1)
                 for item in self._items.values())
     def remove_item(self, url: str):
         with self._lock:
@@ -427,6 +487,15 @@ class DownloadManager:
         self._finish_cancel(contexts)
         if removed_subtitles:
             self._try_next_subtitle()
+
+    def restore_removed_item(self, item):
+        with self._lock:
+            if item.url in self._items:
+                return False
+            if not item.local:
+                self.require_queue_capacity((item.url,))
+            self._items[item.url] = item
+            return True
 
     def restart(self, url: str, dest: str, automatic: bool = False,
                 expected_task: _DownloadTask | None = None) -> bool:
@@ -497,6 +566,22 @@ class DownloadManager:
             self._start_download_thread(task)
         return True
 
+    def start_saved(self, url: str, fallback_destination: str, *, batch_options=None):
+        """Admit a queue-only record, applying an explicit batch override under its lock."""
+        with self._lock:
+            item = self._items.get(url)
+            if item is None or item.state != SAVED_STATE or not self._can_enqueue_locked(url):
+                return False
+            if batch_options is not None:
+                item.dest = fallback_destination
+                item.resolution = batch_options['resolution']
+                item.filename_template = batch_options['filename_template']
+                item.subtitle_mode = batch_options['subtitle_mode']
+            task = self._enqueue_locked(url, item.dest or fallback_destination)
+        if task is not None:
+            self._start_download_thread(task)
+        return True
+
 
     def _enqueue_locked(self, url, dest, not_before=None, *, defer_dispatch=False):
         if not self._can_enqueue_locked(url):
@@ -505,6 +590,7 @@ class DownloadManager:
         if item:
             item.dest = dest or item.dest
         else:
+            self.require_queue_capacity((url,))
             self._items[url] = DownloadItem(url, dest=dest)
             item = self._items[url]
         item.auto_requeues = 0  # a fresh enqueue starts a new session
@@ -564,7 +650,7 @@ class DownloadManager:
         with self._lock:
             return self._cancel_epoch
     def enqueue_listing_video(self, video, dest, epoch, *, resolution='',
-                              filename_template='', not_before=None, cancel_check=None):
+                              filename_template='', subtitle_mode='', not_before=None, cancel_check=None):
         """Validate producer epoch, add and dispatch under the same lock."""
         url = video.get('url', '')
         if not isinstance(url, str) or not M3U8Sites.VaildateUrl(url):
@@ -576,7 +662,8 @@ class DownloadManager:
                 return False
             self.add_item(url, name=video.get('title', ''), state='等待中', dest=dest,
                           source_subtitle_evidence=evidence, resolution=resolution,
-                          filename_template=filename_template, not_before=not_before,
+                          filename_template=filename_template, subtitle_mode=subtitle_mode,
+                          not_before=not_before,
                           thumbnail=str(video.get('thumbnail') or ''),
                           site=str(video.get('_site') or video.get('site') or ''))
             start_task = self._enqueue_locked(url, dest, not_before)
@@ -941,20 +1028,31 @@ class DownloadManager:
     def _run_subtitle(self, task: _DownloadTask):
         try:
             with execution_scope(task.stop):
-                if isinstance(task.job, _PublishedSubtitleJob):
+                if isinstance(task.job, (_PublishedSubtitleJob, _LocatedSubtitleJob)):
                     job = task.job
                     try:
-                        with verified_published_output(job.destination, job.identity, job.receipt,
-                                                       stop_context=task.stop):
+                        if isinstance(job, _LocatedSubtitleJob):
+                            path = job._get_video_savename()
+                            if (not os.path.isfile(path) or
+                                    (job.receipt and (os.path.getsize(path) != job.receipt.bytes or
+                                     file_digest(path, stop_context=task.stop) != job.receipt.sha256))):
+                                raise ResourceChangedError('Located video missing or changed')
                             self._run_subtitle_body(task)
+                        else:
+                            with verified_published_output(job.destination, job.identity, job.receipt,
+                                                           stop_context=task.stop):
+                                self._run_subtitle_body(task)
                     except ResourceChangedError:
+                        subtitle_only = isinstance(job, _LocatedSubtitleJob) or job.subtitle_only
                         with self._lock:
                             if not self._context_cancelled_locked(task):
                                 item = self._items[task.url]
-                                item.output_reference = None
-                                item.outcome = TaskOutcome('failed', 'pending', 'video')
+                                if not subtitle_only:
+                                    item.output_reference = None
+                                    item.outcome = TaskOutcome('failed', 'pending', 'video')
                                 item.error_code = 'subtitle_source_changed'
-                        self._complete_subtitle(task, '未完成', error=T('subtitle_source_changed'))
+                        self._complete_subtitle(task, '已下載' if subtitle_only else '未完成',
+                                                error=T('subtitle_source_changed'))
                 else:
                     self._run_subtitle_body(task)
         except DownloadStopped:
@@ -1462,6 +1560,7 @@ class DownloadManager:
         """Copy all persisted values under the lock, without doing disk I/O."""
         with self._lock:
             items = _select_persist([item for item in self._items.values() if not item.local], MAX_PERSIST_ROWS)
+            subscription_columns = any(item.task_source for item in items)
             header = (
                 '狀態', '名稱', '進度', '速度', '網址', '目標',
                 '字幕來源證據',
@@ -1472,6 +1571,8 @@ class DownloadManager:
                 '實際來源類型', '來源降級', '續傳提示',
                 '佇列記錄版本', '全局暫停', '來源標示高度', '成品寬度', '成品高度',
             )
+            if subscription_columns:
+                header += ('任務來源', '創作者 ID', '創作者名稱', '訂閱操作 ID')
             gate = (tuple('1' if column in {'佇列記錄版本', '全局暫停'} else '' for column in header),) if self.dispatch_paused else ()
             return (header,) + gate + tuple(
                 (item.state, item.name, f'{item.progress}%', item.speed,
@@ -1481,7 +1582,9 @@ class DownloadManager:
                  '1', effective_outcome(item).video, effective_outcome(item).subtitle, effective_outcome(item).phase,
                  item.subtitle_mode, item.output_reference.serialize() if item.output_reference else '',
                  item.transfer_info.kind, '1' if item.transfer_info.fallback else '0', item.transfer_info.resume, '', '',
-                 item.source_height, item.video_width, item.video_height)
+                 item.source_height, item.video_width, item.video_height) +
+                ((item.task_source, item.creator_id, item.creator_name, item.subscription_operation)
+                 if subscription_columns else ())
                 for item in items)
     def save_csv(self, path: str):
 
@@ -1492,11 +1595,15 @@ class DownloadManager:
         try:
             if not os.path.exists(path):
                 return
-            with open(path, 'r', encoding='utf-8') as f:
+            with open(path, 'r', encoding='utf-8', newline='') as f:
+                if os.fstat(f.fileno()).st_size > LEGACY_RECOVERY_BYTES:
+                    raise self._queue_recovery_error(path)
+                default_resolution = config.get_resolution_pref()
+                default_template = config.get_filename_template()
                 metadata_seen = False
                 for idx, row in enumerate(csv.DictReader(f)):
-                    if idx >= HARD_LOAD_LIMIT + int(metadata_seen):
-                        break
+                    if idx >= LEGACY_RECOVERY_ROWS + int(metadata_seen):
+                        raise self._queue_recovery_error(path)
                     url = row.get('網址', '')
                     if not url and row.get('佇列記錄版本'):
                         metadata_seen = True
@@ -1508,6 +1615,7 @@ class DownloadManager:
                     if url:
                         stored_state = row.get('狀態', '')
                         state = recovered_state(stored_state)
+                        resolution = (row.get('解析度') or '').strip().lower()
                         def _number(name, default=0.0):
                             try:
                                 value = float(row.get(name, default) or default)
@@ -1518,12 +1626,15 @@ class DownloadManager:
                             url, row.get('名稱', ''), state,
                             row.get('目標', ''),
                             row.get('字幕來源證據', ''),
-                            resolution=row.get('解析度', ''),
-                            filename_template=row.get('檔名範本', ''),
+                            resolution=resolution if resolution in config.VALID_RESOLUTION_PREFS else default_resolution,
+                            filename_template=row.get('檔名範本') or default_template,
                             thumbnail=row.get('縮圖', ''),
                             job_id=row.get('工作 ID', ''),
                             site=row.get('網站', ''),
-                            created_at=_number('建立時間'))
+                            created_at=_number('建立時間'),
+                            task_source=row.get('任務來源', ''), creator_id=row.get('創作者 ID', ''),
+                            creator_name=row.get('創作者名稱', ''), subscription_operation=row.get('訂閱操作 ID', ''),
+                            _restoring=True)
                         progress = (row.get('進度', '') or '').rstrip('%')
                         try:
                             item.progress = min(100, max(0, int(float(progress))))
@@ -1576,7 +1687,8 @@ class DownloadManager:
                                 item.state = '未完成'
                                 item.outcome = TaskOutcome('interrupted')
                             else:
-                                item.outcome = restored
+                                item.outcome = (TaskOutcome() if state == SAVED_STATE and restored.video == 'interrupted'
+                                                else restored)
                                 if (item.state in DONE_STATES and
                                         not is_completed_successfully(item)):
                                     # A video can remain downloaded with a
@@ -1616,6 +1728,11 @@ class DownloadManager:
             except Exception:
                 pass
 
+
+    @staticmethod
+    def _queue_recovery_error(path):
+        from uav_downloader.i18n.qt_strings import translate
+        return ValueError(translate('qt_queue_recovery_limit', path=path))
 
     @property
     def active_count(self) -> int:
@@ -1669,6 +1786,41 @@ class DownloadManager:
             task.job = _LocalSubtitleJob(abs_path)
             self._subtitle_pending.append(task)
             self._set_state(abs_path, '字幕準備中', progress=0)
+        self._try_next_subtitle()
+        return True
+
+    def enqueue_product_subtitles(self, job_id, path=''):
+        """Queue subtitles on an existing job ID without a video worker."""
+        with self._lock:
+            item = next((item for item in self._items.values() if item.job_id == job_id), None)
+            if (item is None or self._url_inflight_locked(item.url) or self._url_retiring_locked(item.url)
+                    or effective_outcome(item).video != 'succeeded'
+                    or effective_outcome(item).subtitle not in {'failed', 'cancelled', 'interrupted', 'paused'}):
+                return False
+            mode = item.subtitle_mode or normalize_subtitle_mode(self._subtitle_mode_getter())
+            if mode == 'none':
+                raise ValueError(T('subtitle_local_need_mode'))
+            receipt = item.output_reference
+            if path or item.local:
+                path = path or item.url
+                if (not os.path.isabs(path) or not os.path.isfile(path)
+                        or os.path.splitext(path)[1].lower() not in {'.mp4', '.mkv', '.ts', '.mov', '.m4v', '.webm', '.avi'}):
+                    raise ValueError(T('subtitle_local_missing', path=path))
+                job = _LocatedSubtitleJob(path, receipt)
+            elif receipt:
+                adapter = M3U8Sites.VaildateUrl(item.url)
+                if adapter is None:
+                    return False
+                identity = task_identity(item.url, adapter.validate_url(item.url), item.resolution)
+                job = _PublishedSubtitleJob(item.dest, identity, receipt, subtitle_only=True)
+            else:
+                return False
+            task = _DownloadTask(item.url, item.dest, self._cancel_epoch,
+                                 item.source_subtitle_evidence, job_id=item.job_id, subtitle_mode=mode)
+            task.job = job
+            item.subtitle_mode = mode
+            self._subtitle_pending.append(task)
+            self._set_state(item.url, '字幕準備中', progress=0)
         self._try_next_subtitle()
         return True
     def _restart_slow_download(self, task: _DownloadTask) -> bool:
@@ -1848,10 +2000,15 @@ class DownloadManager:
 
     def control_snapshot(self):
         with self._lock:
+            now = time.time()
+            pending = [task for task in (*self._pending, *self._subtitle_pending)
+                       if not task.cancelled.is_set()]
             return dict(paused=self.dispatch_paused,
                         paused_tasks=sum(item.state == '已暫停' for item in self._items.values()),
                         pausing_tasks=sum(item.state == '暫停中' for item in self._items.values()),
-                        pending_resumes=len(self._resume_requests))
+                        pending_resumes=len(self._resume_requests),
+                        awaiting_dispatch=sum(getattr(task, 'not_before', 0) <= now for task in pending),
+                        scheduled_tasks=sum(getattr(task, 'not_before', 0) > now for task in pending))
 
     @property
     def dispatch_paused(self):
@@ -1865,10 +2022,11 @@ class DownloadManager:
             if self._dispatch_open.wait(.05):
                 return cancel_check is None or not cancel_check()
 
-    def resume_all(self) -> int:
+    def resume_all(self, allowed=None) -> int:
         with self._lock:
             self._dispatch_open.set()
-            items = [item for item in self._items.values() if item.state in {'已暫停', '暫停中'}]
+            items = [item for item in self._items.values() if item.state in {'已暫停', '暫停中'}
+                     and (allowed is None or item.url in allowed)]
             for item in items:
                 self._resume_requests[item.url] = (item, item.dest, self._cancel_epoch)
         self._drain_resume_requests()
@@ -1876,6 +2034,10 @@ class DownloadManager:
             self._try_next()
         self._try_next_subtitle()
         return len(items)
+
+    def resume_dispatch(self):
+        """Open the queue without resuming individually paused tasks."""
+        return self.resume_all(set())
 
     def _drain_resume_requests(self):
         with self._lock:
@@ -1988,6 +2150,10 @@ class DownloadManager:
         self._finish_cancel(contexts, cleanup=False)
         self._try_next()
         return True
+
+    def get_item(self, url: str):
+        with self._lock:
+            return self._items.get(url)
 
     def contains(self, url: str) -> bool:
         with self._lock:

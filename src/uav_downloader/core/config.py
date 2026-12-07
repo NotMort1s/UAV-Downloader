@@ -98,6 +98,37 @@ def _save_prefs(prefs):
     os.replace(tmp, path)
 
 
+SUBSCRIBER_BOOLEAN_DEFAULTS = {
+    'disable_auto_update': False,
+    'subscription_check_on_startup': True,
+    'block_subscription': True,
+    'block_browse': True,
+    'block_browse_single': True,
+    'block_browse_batch': True,
+    'block_links': False,
+    'block_file_import': False,
+    'block_clipboard': False,
+    'block_retry': False,
+    'block_resume': False,
+    'select_skip_downloaded': True,
+    'select_skip_blacklist': False,
+    'browse_refresh_after_creator_edit': False,
+}
+SUBSCRIBER_CHOICES = {
+    'subscription_mode': ('confirm', 'silent', 'off'),
+    'unknown_artist': ('hold', 'ask'),
+}
+
+
+def get_subscriber_preferences():
+    saved = _load_prefs()
+    result = {key: saved[key] if isinstance(saved.get(key), bool) else default
+              for key, default in SUBSCRIBER_BOOLEAN_DEFAULTS.items()}
+    result.update((key, saved[key] if saved.get(key) in values else values[0])
+                  for key, values in SUBSCRIBER_CHOICES.items())
+    return result
+
+
 def get_theme():
     mode = _load_prefs().get('theme')
     if isinstance(mode, str):
@@ -333,6 +364,18 @@ def set_auto_retry_count(value):
         prefs['auto_retry_count'] = normalized
         _save_prefs(prefs)
     return normalized
+
+
+COMPLETION_NOTIFICATION_STYLES = ('strip', 'card', 'tasks')
+
+
+def get_completion_notification_style():
+    saved = _load_prefs().get('completion_notification_style')
+    return saved if saved in COMPLETION_NOTIFICATION_STYLES else COMPLETION_NOTIFICATION_STYLES[0]
+
+
+def get_auto_collect_clipboard():
+    return _load_prefs().get('auto_collect_clipboard') is not False
 
 
 def get_notify_on_complete():

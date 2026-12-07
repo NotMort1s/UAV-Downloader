@@ -676,6 +676,11 @@ class SmallToolWorker:
                 self._thread_local.config_loader = None
             if scan_ok and not self._stop.is_set():
                 self._record_scan_success(cfg)
+            elif not self._stop.is_set():
+                self._storage.update_config({
+                    'last_scan_attempt_iso': datetime.now(timezone.utc).isoformat(),
+                    'last_scan_result': 'failed',
+                })
             return scan_ok
         finally:
             with self._control:
@@ -702,6 +707,8 @@ class SmallToolWorker:
         patch = {
             'first_run_done': True,
             'last_check_iso': now_utc.isoformat(),
+            'last_scan_attempt_iso': now_utc.isoformat(),
+            'last_scan_result': 'succeeded',
         }
         if schedule['mode'] == 'daily':
             hour, minute = map(int, schedule['daily_time'].split(':'))

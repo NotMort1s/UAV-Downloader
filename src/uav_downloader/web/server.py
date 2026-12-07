@@ -142,14 +142,24 @@ def make_server(host, port, token, queue, allowed_hosts=None):
                 if not isinstance(data, dict):
                     raise ValueError('Expected an object')
                 if self.path == '/api/queue':
-                    if set(data) != {'jobs'}:
-                        raise ValueError('Expected only jobs')
-                    self._send(201, {'jobs': queue.add(data['jobs'])})
+                    if set(data) == {'jobs', 'partial'} and data['partial'] is True:
+                        results = queue.add(data['jobs'], partial=True)
+                        self._send(201 if any('id' in item for item in results) else 200,
+                                   {'results': results})
+                    elif set(data) == {'jobs'}:
+                        self._send(201, {'jobs': queue.add(data['jobs'])})
+                    else:
+                        raise ValueError('Expected jobs and optional partial flag')
                     return
-                if self.path in {'/api/resume', '/api/clear'}:
+                if self.path == '/api/clear':
+                    if set(data) != {'targets'}:
+                        raise ValueError('Expected records selected for removal')
+                    self._send(200, {'removed': queue.clear(data['targets'])})
+                    return
+                if self.path == '/api/resume':
                     if data:
                         raise ValueError('Expected an empty object')
-                    (queue.resume if self.path == '/api/resume' else queue.clear)()
+                    queue.resume()
                 elif self.path in {'/api/cancel', '/api/retry'}:
                     if set(data) != {'id'} or not isinstance(data['id'], str):
                         raise ValueError('Expected only id')

@@ -84,6 +84,12 @@ def effective_outcome(item):
     return outcome
 
 
+def can_retry_video(item):
+    """A video that can be submitted again without reversing a deliberate stop."""
+    return (not item.local and item.state in {'未完成', '封鎖/解析失敗'}
+            and effective_outcome(item).video != 'succeeded')
+
+
 PROBLEM_CODES = frozenset({
     'unsupported_url', 'disk_full', 'permission', 'ffmpeg_missing', 'blocked',
     'network', 'video_missing', 'parse_or_unknown', 'subtitle_failed',

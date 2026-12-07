@@ -9,6 +9,7 @@ import os
 import re
 
 from uav_downloader.core import config
+from uav_downloader.core.browse_service import BROWSERS
 from uav_downloader.sites.base import set_resolution_pref, speed_limiter
 from uav_downloader.subtitles import settings as translation
 
@@ -21,13 +22,26 @@ CHOICES = {
     'proxy_mode': config.VALID_PROXY_MODES,
     'theme': {'system', 'light', 'dark'},
     'lang': {'en', 'zh', 'zh-Hans', 'ja', 'th'},
-}
+    'completion_notification_style': config.COMPLETION_NOTIFICATION_STYLES,
+} | config.SUBSCRIBER_CHOICES
 LIMITS = {
     'download_concurrency': (config.MIN_DOWNLOAD_CONCURRENCY, config.MAX_DOWNLOAD_CONCURRENCY),
     'max_workers_per_video': (config.MIN_WORKERS_PER_VIDEO, config.MAX_WORKERS_PER_VIDEO),
     'slow_requeue_kbps': (config.MIN_SLOW_REQUEUE_KBPS, config.MAX_SLOW_REQUEUE_KBPS),
     'auto_retry_count': (0, config.MAX_AUTO_RETRY_COUNT),
 }
+
+
+def _browse_site_order(value):
+    selected = [site for site in value if isinstance(site, str) and site in BROWSERS] if isinstance(value, list) else []
+    return list(dict.fromkeys([*selected, *BROWSERS]))
+
+
+def read_browse_preferences():
+    stored = config._load_prefs()
+    default_site = stored.get('browse_default_site')
+    return dict(browse_site_order=_browse_site_order(stored.get('browse_site_order')),
+                browse_default_site=default_site if isinstance(default_site, str) and default_site in BROWSERS else 'JableTV')
 
 
 def read_preferences():
@@ -40,22 +54,35 @@ def read_preferences():
                 minimum_free_gb=config.get_minimum_free_gb(),
                 auto_retry_count=config.get_auto_retry_count(),
                 notify_on_complete=config.get_notify_on_complete(),
+                auto_collect_clipboard=config.get_auto_collect_clipboard(),
+                completion_notification_style=config.get_completion_notification_style(),
                 recognition_quality=config.get_recognition_quality(),
                 download_concurrency=config.get_download_concurrency(),
                 max_workers_per_video=config.get_max_workers_per_video(),
                 slow_requeue_kbps=config.get_slow_requeue_kbps(),
                 speed_limit_mbps=speed_limiter.limit_bps / (1024 * 1024),
                 proxy_mode=config.get_proxy_mode(), proxy_url=config.get_proxy_url(),
-                theme=config.get_theme(), lang=config.get_ui_lang() or 'en')
+                theme=config.get_theme(), lang=config.get_ui_lang() or 'en',
+                **read_browse_preferences(),
+                **config.get_subscriber_preferences())
 
 
 def save_preferences(values, manager):
     values = dict(values)
     unknown = values.keys() - (CHOICES.keys() | LIMITS.keys() | {
         'proxy_url', 'speed_limit_mbps', 'download_directory', 'filename_template',
-        'download_schedule', 'minimum_free_gb', 'notify_on_complete'})
+        'download_schedule', 'minimum_free_gb', 'notify_on_complete', 'auto_collect_clipboard',
+        'browse_site_order', 'browse_default_site'} | config.SUBSCRIBER_BOOLEAN_DEFAULTS.keys())
     if unknown:
         raise ValueError('Unknown preference')
+    if 'browse_site_order' in values:
+        if not isinstance(values['browse_site_order'], list):
+            raise ValueError('Invalid discovery site order')
+        values['browse_site_order'] = _browse_site_order(values['browse_site_order'])
+    if 'browse_default_site' in values:
+        site = values['browse_default_site']
+        if not isinstance(site, str) or site not in BROWSERS:
+            raise ValueError('Invalid default discovery site')
     if 'filename_template' in values:
         raw = str(values['filename_template']).strip() or config.DEFAULT_FILENAME_TEMPLATE
         if config.normalize_filename_template(raw) != raw:
@@ -74,6 +101,11 @@ def save_preferences(values, manager):
         values['minimum_free_gb'] = value
     if 'notify_on_complete' in values and not isinstance(values['notify_on_complete'], bool):
         raise ValueError('Notification setting must be boolean')
+    if 'auto_collect_clipboard' in values and not isinstance(values['auto_collect_clipboard'], bool):
+        raise ValueError('Clipboard setting must be boolean')
+    for key in values.keys() & config.SUBSCRIBER_BOOLEAN_DEFAULTS.keys():
+        if not isinstance(values[key], bool):
+            raise ValueError(f'{key} must be boolean')
     if 'download_directory' in values:
         value = str(values['download_directory']).strip()
         if not value or '\x00' in value:

@@ -31,6 +31,7 @@ ACTIVE_STATES = frozenset({
     '字幕辨識中', '字幕翻譯中',
 }) | STOPPING_STATES
 QUEUED_STATES = frozenset({'等待中', '等待重試', '已排程'})
+SAVED_STATE = '待下載'
 CANCELLABLE_STATES = (ACTIVE_STATES | QUEUED_STATES | {'已暫停'}) - {'取消中', '停止中'}
 FAILED_STATES = frozenset({'未完成', '封鎖/解析失敗', '網址錯誤'})
 DONE_STATES = frozenset({'已下載', '未偵測到日語語音'})
@@ -154,7 +155,7 @@ def filter_items(items, filter_name: str):
     if key == 'active':
         return [item for item in items if item.state in ACTIVE_STATES]
     if key == 'queued':
-        return [item for item in items if item.state in QUEUED_STATES]
+        return [item for item in items if item.state in QUEUED_STATES or item.state == SAVED_STATE]
     if key == 'failed':
         return [item for item in items if item.state in FAILED_STATES]
     if key == 'done':

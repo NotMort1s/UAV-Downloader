@@ -140,6 +140,72 @@ def test_untrusted_video_never_used_for_subtitle_retry(monkeypatch, tmp_path, da
     settled(manager)
 
 
+def test_product_subtitles_accept_moved_original_and_reject_same_size_replacement(monkeypatch, tmp_path):
+    manager = failed_published_task(monkeypatch, tmp_path)
+    item, = manager.get_items()
+    original = tmp_path / item.output_reference.filename
+    moved = tmp_path / 'moved.mp4'
+    original.rename(moved)
+    original.write_bytes(b'x' * moved.stat().st_size)
+    video_workers = []
+    manager._start_download_thread = video_workers.append
+    calls = []
+
+    def generate(path, mode, **_kwargs):
+        calls.append((Path(path), mode))
+        return SubtitleResult((str(tmp_path / 'moved.ja.srt'),), ())
+
+    monkeypatch.setattr(task_queue, 'generate_subtitles', generate)
+    assert manager.enqueue_product_subtitles(item.job_id, str(original))
+    settled(manager)
+    assert calls == [] and item.outcome == TaskOutcome('succeeded', 'failed', 'subtitle')
+    assert item.output_reference is not None
+    assert manager.enqueue_product_subtitles(item.job_id, str(moved))
+    settled(manager)
+    assert not video_workers
+    assert calls == [(moved, 'ja')] and is_completed_successfully(item)
+    assert manager.get_items() == [item]
+
+
+def test_product_subtitles_use_explicit_legacy_path_on_same_record(monkeypatch, tmp_path):
+    manager = DownloadManager(subtitle_mode_getter=lambda: 'ja')
+    item = manager.add_item(URL, name='Legacy title', state='已下載')
+    manager._set_state(URL, '已下載', error='previous subtitle failure')
+    chosen = tmp_path / 'legacy.mp4'
+    chosen.write_bytes(b'video')
+    assert not manager.enqueue_product_subtitles(item.job_id)
+    video_workers = []
+    manager._start_download_thread = video_workers.append
+    monkeypatch.setattr(task_queue, 'generate_subtitles', lambda path, *_args, **_kwargs:
+                        SubtitleResult((path + '.srt',), ()))
+    assert manager.enqueue_product_subtitles(item.job_id, str(chosen))
+    settled(manager)
+    assert not video_workers and manager.get_items() == [item]
+    assert is_completed_successfully(item)
+
+
+def test_product_subtitle_failure_can_retry_same_published_file(monkeypatch, tmp_path):
+    manager = failed_published_task(monkeypatch, tmp_path)
+    item, = manager.get_items()
+    video_workers = []
+    manager._start_download_thread = video_workers.append
+    assert manager.enqueue_product_subtitles(item.job_id)
+    settled(manager)
+    assert item.outcome == TaskOutcome('succeeded', 'failed', 'subtitle')
+    calls = []
+
+    def generate(path, mode, **_options):
+        calls.append((Path(path), mode))
+        return SubtitleResult((path + '.ja.srt',), ())
+
+    monkeypatch.setattr(task_queue, 'generate_subtitles', generate)
+    assert manager.enqueue_product_subtitles(item.job_id)
+    settled(manager)
+    assert not video_workers and manager.get_items() == [item]
+    assert calls == [(tmp_path / item.output_reference.filename, 'ja')]
+    assert is_completed_successfully(item)
+
+
 @pytest.mark.parametrize('payload', [
     'Authorization: Bearer synthetic-secret',
     'https://user:synthetic-password@example.test/api?token=synthetic-token',

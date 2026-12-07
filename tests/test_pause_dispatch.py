@@ -166,9 +166,9 @@ def test_global_gate_round_trip_including_empty_queue(tmp_path, with_item):
         retire(loaded)
 
 
-def test_paused_metadata_does_not_reduce_original_task_load_limit(tmp_path, monkeypatch):
+def test_paused_metadata_does_not_reduce_recovery_limit(tmp_path, monkeypatch):
     from uav_downloader.core import task_queue
-    monkeypatch.setattr(task_queue, 'HARD_LOAD_LIMIT', 2)
+    monkeypatch.setattr(task_queue, 'LEGACY_RECOVERY_ROWS', 3)
     manager, _ = manager_with_dispatch_log()
     for number in range(3):
         manager.add_item(f'https://supjav.com/{number}.html', state='已暫停')
@@ -177,7 +177,7 @@ def test_paused_metadata_does_not_reduce_original_task_load_limit(tmp_path, monk
     manager.save_csv(str(path))
     loaded, _ = manager_with_dispatch_log()
     loaded.load_csv(str(path))
-    assert loaded.dispatch_paused and len(loaded.get_items()) == 2
+    assert loaded.dispatch_paused and len(loaded.get_items()) == 3
 
 
 def test_paused_snapshot_does_not_follow_later_resume(tmp_path):

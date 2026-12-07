@@ -117,7 +117,7 @@ def main():
                         self.phase = 3
                     elif self.phase == 3:
                         if not tasks.control['paused']: return
-                        assert notice.property('visible') and notice.property('text') == strings['queue_globally_paused']
+                        assert notice.property('visible') and notice.property('text') == strings['qt_queue_paused_notice']
                         self.bounds(notice)
                         manager.add_item(self.add_only, state='等待中')
                         manager.add_item(self.url, dest=str(directory/'media'), resolution='720')
@@ -135,7 +135,8 @@ def main():
                         for name in ('pauseAllButton', 'resumeAllButton', 'cancelAllButton', 'downloadAllButton', 'clearAllButton', 'saveQueueButton'):
                             self.bounds(window.findChild(QObject, name))
                         self.capture(f'{self.scenario}-paused')
-                        self.click('resumeAllButton')
+                        assert not window.findChild(QObject, 'resumeAllButton').property('enabled')
+                        self.click('resumeDispatchButton')
                         self.phase = 6
                     elif self.phase == 6:
                         if tasks.control['paused'] or len(self.started) == self.baseline: return

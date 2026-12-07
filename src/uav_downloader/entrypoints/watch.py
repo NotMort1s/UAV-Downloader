@@ -30,6 +30,8 @@ def main(argv=None):
     parser.add_argument('--watch-state', type=Path, default=Path(STATE_DIR))
     parser.add_argument('--queue', type=Path, default=None, help=argparse.SUPPRESS)
     parser.add_argument('--smoke-report', type=Path, default=None, help=argparse.SUPPRESS)
+    parser.add_argument('--track-site', default='', help=argparse.SUPPRESS)
+    parser.add_argument('--track-target', default='', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     # Watcher's settings commands must not overwrite Browser's download queue.
     options = ['--workspace', 'watcher', '--update-channel', 'watch',
@@ -37,6 +39,8 @@ def main(argv=None):
                '--queue', str(args.queue or args.watch_state / 'qt-settings-queue.csv')]
     if args.smoke_report:
         options += ['--smoke-report', str(args.smoke_report)]
+    if args.track_site or args.track_target:
+        options += ['--track-site', args.track_site, '--track-target', args.track_target]
     return desktop_main(options)
 
 

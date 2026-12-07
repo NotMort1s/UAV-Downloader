@@ -9,9 +9,6 @@ URLs are taken from, in order: command-line args, the $URLS / $URL env var
 (space/comma separated), and a text file ($URLS_FILE, default
 ``<output>/urls.txt`` — one URL per line, '#' comments allowed).
 
-Examples:
-  docker run --rm -v /nas/videos:/downloads ghcr.io/alos21750/uav-downloader https://jable.tv/videos/abc-123/
-  docker run --rm -v /nas/videos:/downloads -e URLS_FILE=/downloads/urls.txt ghcr.io/alos21750/uav-downloader
 """
 import argparse
 import os
@@ -49,10 +46,30 @@ def _configure_console_encoding():
 
 
 def get_parser():
+    command = (os.path.basename(sys.executable) if getattr(sys, 'frozen', False)
+               else 'python -m uav_downloader.cli.headless')
     parser = argparse.ArgumentParser(
+        prog=command,
         description=(
             'UAV Downloader CLI — download supported video URLs without a GUI'
-        )
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f"""Examples (replace the sample URL with your video URL):
+
+  Download one video
+    {command} "https://jable.tv/videos/example/"
+
+  Download from a list
+    Save one URL per line in ./download/urls.txt, then run:
+    {command}
+    Set URLS_FILE to read a different list. Lines starting with # are comments.
+
+  Download to a specific folder
+    {command} --output "./my videos" "https://jable.tv/videos/example/"
+
+URLs from arguments, URLS (or URL), and the list are merged in that order.
+Repeated URLs are processed once. The default list is urls.txt in the chosen
+download directory. In Docker, pass the URL or options after the image name.""",
     )
     parser.add_argument('urls', nargs='*', metavar='URL')
     parser.add_argument(

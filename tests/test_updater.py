@@ -2,6 +2,7 @@
 """Auto-updater tests: version compare (drives whether users are offered updates) and
 download_asset validation (size floor + MZ-header check + atomic replace)."""
 from uav_downloader.core import updater
+import pytest
 
 
 def test_parse_version():
@@ -81,6 +82,33 @@ class _FakeSession:
 
 def _patch_session(monkeypatch, resp):
     monkeypatch.setattr(updater, '_session', lambda: _FakeSession(resp))
+
+
+def test_check_latest_queries_only_the_fork(monkeypatch):
+    calls = []
+    response = _FakeResp(status=404)
+
+    def get(session, url, **kwargs):
+        calls.append(url)
+        return response
+
+    monkeypatch.setattr(_FakeSession, 'get', get)
+    _patch_session(monkeypatch, response)
+    assert updater.check_latest() is None
+    assert calls == ['https://api.github.com/repos/NotMort1s/UAV-Downloader/releases/latest']
+
+
+@pytest.mark.parametrize(('tag', 'version'), [
+    ('fork-v1.0.1', '1.0.1'),
+    ('v3.5.1', None),
+    ('fork-v1.1.0-rc1', None),
+])
+def test_check_latest_recognizes_only_stable_fork_tags(monkeypatch, tag, version):
+    response = _FakeResp()
+    response.json = lambda: {'tag_name': tag}
+    _patch_session(monkeypatch, response)
+    release = updater.check_latest()
+    assert (release and release['version']) == version
 
 
 def test_download_asset_rejects_too_small(monkeypatch, tmp_path):

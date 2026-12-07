@@ -87,6 +87,67 @@ def test_invalid_configuration_does_not_replace_saved_state(tmp_path):
         service.abandon()
 
 
+def test_saved_plan_reopens_and_records_success_and_failure_separately(tmp_path):
+    results = iter((True, False))
+    observed = []
+
+    def factory(*args, **kwargs):
+        worker = watcher.SmallToolWorker(*args, **kwargs)
+
+        def scan(cfg):
+            observed.append(cfg)
+            return next(results)
+
+        worker._scan_and_download = scan
+        return worker
+
+    service = WatcherService(tmp_path, factory)
+    schedule = dict(mode='daily', daily_time='18:00', interval_hours=24)
+    try:
+        service.ready.result(3)
+        service.submit('save', dict(output_folder=str(tmp_path / 'media'), baseline_date='2026-10-01',
+            scan_schedule=schedule, selected_targets=[dict(site='JableTV', id='feed:latest')])).result(3)
+        service.submit('check').result(3)
+        assert service.worker.wait_until_stopped(3)
+        first = service.store.load_config()
+        assert first['last_scan_result'] == 'succeeded'
+        assert first['last_check_iso'] == first['last_scan_attempt_iso']
+        service.submit('check').result(3)
+        assert service.worker.wait_until_stopped(3)
+        second = service.store.load_config()
+        assert second['last_scan_result'] == 'failed'
+        assert second['last_check_iso'] == first['last_check_iso']
+        assert all(cfg['scan_schedule'] == schedule for cfg in observed)
+    finally:
+        service.close().result(3)
+    reopened = WatcherService(tmp_path)
+    try:
+        cfg = reopened.ready.result(3)
+        assert cfg['scan_schedule'] == schedule
+        assert cfg['last_scan_result'] == 'failed' and cfg['last_check_iso'] == first['last_check_iso']
+        assert watcher._plan_next_scan(cfg).target_local.strftime('%H:%M') == '18:00'
+    finally:
+        reopened.close().result(3)
+
+
+def test_add_category_preserves_saved_plan_and_has_no_automatic_run(tmp_path):
+    service = WatcherService(tmp_path)
+    try:
+        service.ready.result(3)
+        original = service.submit('save', {
+            'selected_targets': [dict(site='JableTV', id='feed:latest')],
+            'scan_schedule': dict(mode='daily', daily_time='18:00', interval_hours=12),
+        }).result(3)
+        added = service.submit('add_target', 'Huangguo', 'category:ai-duanju').result(3)
+        assert added['scan_schedule'] == original['scan_schedule']
+        assert [(row['site'], row['id']) for row in added['selected_targets']] == [
+            ('JableTV', 'feed:latest'), ('Huangguo', 'category:ai-duanju')]
+        assert service.submit('add_target', 'Huangguo', 'category:ai-duanju').result(3) == added
+        assert not service.worker.is_running()
+    finally:
+        service.close().result(3)
+
+
 def test_close_retry_really_saves_failed_watcher_settings(tmp_path, monkeypatch):
     service = WatcherService(tmp_path)
     try:

@@ -7,12 +7,16 @@ ScrollView {
     objectName: "settingsScroll"
     signal clearQueueRequested()
     signal chooseDirectoryRequested()
+    signal previewCompletionRequested()
     property string destination: "download"
     property bool watcherOnly: false
+    property bool subscriptionsEnabled: false
     property bool syncing: false
     property bool initialized: false
     property var dirty: ({})
     property var feedback: ({})
+    property var siteOrder: []
+    property string defaultSite: ""
     readonly property bool loaded: !!settings.values.filename_mode
     clip: true
     contentWidth: availableWidth
@@ -50,7 +54,6 @@ ScrollView {
             autoRetry.value = values.auto_retry_count || 0
             schedule.text = values.download_schedule || ""
             minimumFree.text = String(values.minimum_free_gb === undefined ? 0.5 : values.minimum_free_gb)
-            notifyComplete.checked = values.notify_on_complete !== false
         }
         if (!dirty.output || force === "output") {
             choose(resolution, values.resolution)
@@ -69,11 +72,27 @@ ScrollView {
             choose(theme, values.theme)
             choose(language, values.lang)
         }
+        if (!dirty.discovery || force === "discovery") {
+            const order = values.browse_site_order || []
+            if (JSON.stringify(siteOrder) !== JSON.stringify(order)) siteOrder = order
+            defaultSite = values.browse_default_site || ""
+        }
         syncing = false
     }
     function save(group, values) {
         message(group, "")
         settings.saveGroup(group, values)
+    }
+    function moveSite(direction) {
+        const order = siteOrder.slice()
+        const index = siteOrderChoice.currentIndex
+        const target = index + direction
+        const site = order[index]
+        order[index] = order[target]
+        order[target] = site
+        siteOrder = order
+        siteOrderChoice.currentIndex = target
+        mark("discovery")
     }
     function systemProxyText() {
         const status = settings.systemProxy.status || "unknown"
@@ -187,16 +206,59 @@ ScrollView {
                 SettingField { label: i18n.strings.minimum_free_setting; hint: i18n.strings.minimum_free_desc; visible: !pane.watcherOnly
                     TextField { id: minimumFree; validator: DoubleValidator { bottom: 0; top: 1024; locale: "C" } Layout.fillWidth: true; onTextEdited: pane.mark("download") }
                 }
-                CheckBox { id: notifyComplete; text: i18n.strings.notify_complete_setting; visible: !pane.watcherOnly; onToggled: pane.mark("download") }
                 SettingsActions {
                     group: "download"; buttonObjectName: "saveDownloadSettingsButton"
                     buttonText: i18n.strings.qt_save_download; valid: speed.acceptableInput && minimumFree.acceptableInput
                     dirty: !!pane.dirty.download; feedback: pane.feedback.download || ""
                     onSaveRequested: {
                         const values = {max_workers_per_video: workers.value, speed_limit_mbps: Number(speed.text)}
-                        if (!pane.watcherOnly) { values.download_concurrency = concurrency.value; values.slow_requeue_kbps = slowRequeue.value; values.auto_retry_count = autoRetry.value; values.download_schedule = schedule.text; values.minimum_free_gb = Number(minimumFree.text); values.notify_on_complete = notifyComplete.checked }
+                        if (!pane.watcherOnly) { values.download_concurrency = concurrency.value; values.slow_requeue_kbps = slowRequeue.value; values.auto_retry_count = autoRetry.value; values.download_schedule = schedule.text; values.minimum_free_gb = Number(minimumFree.text) }
                         pane.save("download", values)
                     }
+                }
+            }
+            SettingsCard {
+                objectName: "completionNotificationSettings"
+                visible: !pane.watcherOnly
+                heading: i18n.strings.qt_completion_settings
+                description: i18n.strings.qt_completion_settings_help
+                enabled: pane.loaded && !settings.busy
+                CheckBox {
+                    id: notifyComplete
+                    objectName: "notifyOnComplete"
+                    text: i18n.strings.qt_completion_enable
+                    checked: settings.values.notify_on_complete !== false
+                    onClicked: pane.save("completion", {notify_on_complete: checked})
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    enabled: notifyComplete.checked
+                    ComboBox {
+                        id: completionStyle
+                        objectName: "completionNotificationStyle"
+                        model: ["strip", "card", "tasks"]
+                        currentIndex: Math.max(0, model.indexOf(settings.values.completion_notification_style))
+                        Layout.fillWidth: true
+                        Accessible.name: i18n.strings.qt_completion_style
+                        displayText: i18n.strings["qt_completion_style_" + currentText] || ""
+                        delegate: ItemDelegate {
+                            required property string modelData
+                            width: completionStyle.width
+                            text: i18n.strings["qt_completion_style_" + modelData]
+                        }
+                        onActivated: pane.save("completion", {completion_notification_style: currentText})
+                    }
+                    Button {
+                        objectName: "previewCompletionNotification"
+                        text: i18n.strings.qt_completion_preview
+                        onClicked: pane.previewCompletionRequested()
+                    }
+                }
+                Label {
+                    text: pane.feedback.completion || ""
+                    visible: text.length > 0
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
                 }
             }
             SettingsCard {
@@ -410,12 +472,173 @@ ScrollView {
                 heading: i18n.strings.update_card_title
                 Label { text: i18n.strings.update_current.replace("{version}", updates.currentVersion); wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Label { text: updates.status; wrapMode: Text.Wrap; Layout.fillWidth: true }
+                CheckBox {
+                    objectName: "disableAutomaticUpdate"
+                    text: i18n.strings.sub_disable_update
+                    checked: !!settings.values.disable_auto_update
+                    enabled: pane.loaded && !settings.busy
+                    onClicked: settings.saveGroup("updates", {disable_auto_update: checked})
+                }
+                Label { text: i18n.strings.sub_disable_update_help; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Label { visible: !updates.canApply; text: updates.sourceBuild ? i18n.strings.update_from_source : i18n.strings.qt_update_preview; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 Flow {
                     Layout.fillWidth: true; spacing: 10
                     Button { text: i18n.strings.update_check_btn; enabled: !updates.busy; onClicked: updates.check() }
                     Button { text: i18n.strings.update_now_btn; visible: updates.canApply; enabled: updates.available && !updates.busy; onClicked: updates.download() }
                     Button { text: i18n.strings.qt_release_page; enabled: updates.releaseUrl.length > 0; onClicked: Qt.openUrlExternally(updates.releaseUrl) }
+                }
+            }
+            SettingsCard {
+                visible: pane.subscriptionsEnabled
+                heading: i18n.strings.sub_mode
+                CheckBox {
+                    objectName: "subscription_check_on_startup"
+                    text: i18n.strings.sub_subscription_check_on_startup
+                    checked: !!settings.values.subscription_check_on_startup
+                    enabled: pane.loaded && !settings.busy
+                    onClicked: settings.saveGroup("subscriptions", {subscription_check_on_startup: checked})
+                }
+                Label {
+                    text: i18n.strings.sub_startup_check_help
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+                ComboBox {
+                    id: subscriptionMode
+                    objectName: "subscriptionMode"
+                    model: ["confirm", "silent", "off"]
+                    currentIndex: Math.max(0, model.indexOf(settings.values.subscription_mode))
+                    enabled: pane.loaded && !settings.busy
+                    displayText: i18n.strings["sub_mode_" + currentText]
+                    delegate: ItemDelegate {
+                        required property string modelData
+                        width: subscriptionMode.width
+                        text: i18n.strings["sub_mode_" + modelData]
+                    }
+                    Layout.preferredWidth: Math.min(pane.availableWidth - 48, 380)
+                    onActivated: settings.saveGroup("subscriptions", {subscription_mode: currentText})
+                }
+                Label {
+                    text: i18n.strings.sub_off_help
+                    visible: settings.values.subscription_mode === "off"
+                    Layout.fillWidth: true
+                    wrapMode: Text.Wrap
+                }
+            }
+            SettingsCard {
+                visible: pane.subscriptionsEnabled
+                heading: i18n.strings.sub_block_settings
+                Repeater {
+                    model: ["block_subscription", "block_browse", "block_browse_single", "block_browse_batch",
+                            "block_links", "block_file_import", "block_clipboard", "block_retry", "block_resume"]
+                    CheckBox {
+                        required property string modelData
+                        objectName: modelData
+                        text: i18n.strings["sub_" + modelData]
+                        checked: !!settings.values[modelData]
+                        enabled: pane.loaded && !settings.busy &&
+                                 (!modelData.startsWith("block_browse_") || !!settings.values.block_browse)
+                        onClicked: {
+                            const values = {}
+                            values[modelData] = checked
+                            settings.saveGroup("subscriptions", values)
+                        }
+                    }
+                }
+                ComboBox {
+                    id: unknownCreator
+                    model: ["hold", "ask"]
+                    currentIndex: Math.max(0, model.indexOf(settings.values.unknown_artist))
+                    enabled: pane.loaded && !settings.busy
+                    displayText: i18n.strings["sub_unknown_" + currentText]
+                    delegate: ItemDelegate {
+                        required property string modelData
+                        width: unknownCreator.width
+                        text: i18n.strings["sub_unknown_" + modelData]
+                    }
+                    Layout.preferredWidth: Math.min(pane.availableWidth - 48, 400)
+                    onActivated: settings.saveGroup("subscriptions", {unknown_artist: currentText})
+                }
+            }
+            SettingsCard {
+                visible: !pane.watcherOnly
+                heading: i18n.strings.qt_discover
+                objectName: "discoverySettingsCard"
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    enabled: pane.loaded && !settings.busy
+                    Label { text: i18n.strings.qt_default_discovery_site }
+                    ComboBox {
+                        objectName: "defaultDiscoverySite"
+                        Accessible.name: i18n.strings.qt_default_discovery_site
+                        model: pane.siteOrder
+                        currentIndex: pane.siteOrder.indexOf(pane.defaultSite)
+                        onActivated: {
+                            pane.defaultSite = currentText
+                            pane.mark("discovery")
+                        }
+                    }
+                    Label { text: i18n.strings.qt_discovery_site_order; Layout.topMargin: 8 }
+                    ListView {
+                        id: siteOrderChoice
+                        objectName: "discoverySiteOrder"
+                        Accessible.name: i18n.strings.qt_discovery_site_order
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: contentHeight
+                        interactive: false
+                        keyNavigationEnabled: true
+                        activeFocusOnTab: true
+                        model: pane.siteOrder
+                        delegate: ItemDelegate {
+                            required property int index
+                            required property string modelData
+                            width: ListView.view.width
+                            text: modelData
+                            highlighted: ListView.isCurrentItem
+                            onClicked: siteOrderChoice.currentIndex = index
+                        }
+                    }
+                    RowLayout {
+                        Button {
+                            objectName: "discoverySiteUp"
+                            text: i18n.strings.qt_move_site_up
+                            enabled: siteOrderChoice.currentIndex > 0
+                            onClicked: pane.moveSite(-1)
+                        }
+                        Button {
+                            objectName: "discoverySiteDown"
+                            text: i18n.strings.qt_move_site_down
+                            enabled: siteOrderChoice.currentIndex >= 0 && siteOrderChoice.currentIndex < pane.siteOrder.length - 1
+                            onClicked: pane.moveSite(1)
+                        }
+                    }
+                }
+                SettingsActions {
+                    group: "discovery"
+                    dirty: !!pane.dirty.discovery
+                    valid: dirty
+                    buttonObjectName: "saveDiscoverySettings"
+                    feedback: pane.feedback.discovery || ""
+                    onSaveRequested: pane.save(group, {browse_site_order: pane.siteOrder, browse_default_site: pane.defaultSite})
+                }
+            }
+            SettingsCard {
+                visible: pane.subscriptionsEnabled
+                heading: i18n.strings.sub_selection
+                Repeater {
+                    model: ["select_skip_downloaded", "select_skip_blacklist", "browse_refresh_after_creator_edit"]
+                    CheckBox {
+                        required property string modelData
+                        objectName: modelData
+                        text: i18n.strings["sub_" + modelData]
+                        checked: !!settings.values[modelData]
+                        enabled: pane.loaded && !settings.busy
+                        onClicked: {
+                            const values = {}
+                            values[modelData] = checked
+                            settings.saveGroup("subscriptions", values)
+                        }
+                    }
                 }
             }
             SettingsCard {
@@ -426,7 +649,7 @@ ScrollView {
                 Flow {
                     Layout.fillWidth: true; spacing: 10
                     Button { text: i18n.strings.open_queue_folder; onClicked: Qt.openUrlExternally(controller.folderUrl(controller.queueFolder)) }
-                    Button { text: i18n.strings.clear_saved_queue; onClicked: pane.clearQueueRequested() }
+                    Button { text: i18n.strings.qt_clear_tasks; onClicked: pane.clearQueueRequested() }
                 }
             }
         }

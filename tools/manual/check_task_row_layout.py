@@ -94,8 +94,12 @@ def main():
                 status=row.findChild(QObject,'taskStatusLabel')
                 assert status.property('text')==self.rootContext().contextProperty('i18n').states[state]
                 assert status.height()<=row.height()-16+1, 'localized status clips vertically'
-                assert retry.property('visible') == bool(expected_action), f'{row.property("url")}: retry visibility does not follow task action {expected_action!r}'
-                if expected_action:
+                output_action = snapshot.has_video and expected_action not in {'pause', 'resume'}
+                assert retry.property('visible') == bool(expected_action or output_action), (
+                    f'{row.property("url")}: primary button visibility does not follow {expected_action!r}')
+                if output_action:
+                    assert retry.property('text') == retry.property('helpText') == texts['qt_product_details']
+                elif expected_action:
                     label_key = {'pause': 'pause_short', 'resume': 'resume_short', 'requeue': 'requeue_short'}.get(expected_action, 'retry_short')
                     assert retry.property('text') == texts[label_key], f'{row.property("url")}: action {expected_action} has incorrect button label'
                     expected_tip = texts[{'pause': 'pause_short', 'resume': 'resume_short', 'requeue': 'qt_tip_requeue'}.get(expected_action, 'qt_tip_retry')]
@@ -162,7 +166,10 @@ def main():
                         if len(rows) != len(urls): return
                         texts = ctx.contextProperty('i18n').strings
                         for url, row in self.delegates(view).items():
-                            samples[url] = self.measure(row, rows[url].action, texts)
+                            # A delegate in the cache can be visible to the walk before its controls are laid out.
+                            remove = row.findChild(QObject, 'removeTaskButton-' + url)
+                            if remove is not None and remove.width() > 0 and remove.height() > 0:
+                                samples[url] = self.measure(row, rows[url].action, texts)
                         scans[0] += 1
                         if len(samples) == len(urls):
                             assert abs(view.width() - (window.width() - 32)) <= 1, (view.width(), window.width())

@@ -18,6 +18,7 @@ class ListingRequest:
     stopped: threading.Event = field(default_factory=threading.Event)
     done: Future = field(default_factory=Future)
     paused: bool = False
+    download_options: dict = field(default_factory=dict, kw_only=True)
     stop: StopContext = field(default_factory=lambda: StopContext(managed=True), init=False, repr=False)
 
     def __post_init__(self):
@@ -41,8 +42,8 @@ class ListingPool:
         for thread in self._threads:
             thread.start()
 
-    def start(self, site, url, destination, epoch):
-        request = ListingRequest(site, url, destination, epoch)
+    def start(self, site, url, destination, epoch, **download_options):
+        request = ListingRequest(site, url, destination, epoch, download_options=download_options)
         with self._lock:
             if self._closed:
                 raise RuntimeError('Listing requests are closing')

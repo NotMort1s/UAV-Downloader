@@ -89,7 +89,42 @@ def test_cancelled_batch_does_not_emit_a_success_notification(monkeypatch):
     controller.poll()
     manager._set_state(next_item.url, '已下載')
     controller.poll()
-    assert len(notifications) == 1
+    assert notifications == [1]
+
+
+def test_completion_counts_new_successes_while_other_downloads_continue(monkeypatch):
+    from uav_downloader.core import config
+
+    enabled = [True]
+    monkeypatch.setattr(config, 'get_notify_on_complete', lambda: enabled[0])
+    monkeypatch.setattr(config, 'get_subscriber_preferences', lambda: {'subscription_mode': 'silent'})
+    manager = DownloadManager()
+    manager.add_item('https://example.test/history', state='已下載')
+    urls = [f'https://example.test/{index}' for index in range(6)]
+    for url in urls:
+        manager.add_item(url, state='下載中', task_source='subscription' if url == urls[2] else '')
+    application, controller = task_controller(manager)
+    notifications = []
+    controller.batchCompleted.connect(notifications.append)
+    controller.poll()
+    assert notifications == []
+
+    for url in urls[:3]:
+        manager._set_state(url, '已下載')
+    manager._set_state(urls[3], '已取消')
+    controller.poll()
+    controller.poll()
+    assert notifications == [2]
+
+    enabled[0] = False
+    manager._set_state(urls[4], '已下載')
+    controller.poll()
+    enabled[0] = True
+    controller.poll()
+    assert notifications == [2]
+    manager._set_state(urls[5], '已下載')
+    controller.poll()
+    assert notifications == [2, 1]
 
 
 @pytest.mark.parametrize('language', ['en', 'zh', 'zh-Hans', 'ja', 'th'])

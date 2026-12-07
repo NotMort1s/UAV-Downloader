@@ -74,8 +74,17 @@ provider supports partial resumption.
 Destination or state I/O failure halts the queue, rather than automatically
 hammering an unhealthy disk. Check disk health/free space first, then use
 **Disk checked — resume queue** and explicitly Retry the failed job. This cannot
-repair failing hardware. The queue is bounded to 1,000 records (100 per request);
-Clear finished removes metadata only, never your downloaded files.
+repair failing hardware. The queue is bounded to 1,000 records (100 per request).
+Successful jobs move to **Completed history**, and failed, cancelled and
+interrupted jobs remain in the main queue for retry. To free space, open
+**Manage history**, select statuses, check the count and confirm. Removal drops
+the selected records and their retry entries. Downloaded files are kept.
+
+When you submit a batch, you can keep editing the input while the request runs.
+The receipt shows which URLs were added. Confirmed input rows are removed when
+they can be matched to the original batch. Unsubmitted rows and new edits stay
+in the input. If the connection drops before a receipt arrives, check the queue
+before resubmitting.
 
 Current boundaries: no automatic Watcher monitoring, browsing/search, thumbnail
 gallery, AI subtitles, per-site destination picker, schedule, multi-user accounts

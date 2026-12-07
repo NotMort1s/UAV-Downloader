@@ -4,6 +4,8 @@ import sys
 import threading
 import types
 
+import pytest
+
 
 def _stub_runtime_dependency(name, factory=None):
     try:
@@ -244,6 +246,107 @@ def test_load_csv_caps_large_file(monkeypatch, tmp_path):
     assert 'https://example.test/r0' in urls
     assert 'https://example.test/r1' in urls
     assert urls[-2:] == ['https://example.test/c3', 'https://example.test/c4']
+
+
+@pytest.mark.parametrize('offset', [-1, 0, 1])
+def test_legacy_queue_survives_two_service_restarts(tmp_path, offset):
+    from uav_downloader.core.task_service import TaskService
+
+    path = tmp_path / 'queue.csv'
+    urls = {f'https://jable.tv/videos/capacity-{i}/'
+            for i in range(task_queue.HARD_LOAD_LIMIT + offset)}
+    with path.open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.writer(stream)
+        writer.writerow(['狀態', '網址', '工作 ID'])
+        writer.writerows(('未完成', url, url.rsplit('/', 2)[-2]) for url in sorted(urls))
+
+    for restart in range(2):
+        service = TaskService(path, initialize_resolution=False)
+        try:
+            service.ready.result(20)
+            items = service.manager.get_items()
+            assert {item.url: item.job_id for item in items} == {
+                url: url.rsplit('/', 2)[-2] for url in urls}
+            if restart == 0 and offset == 1:
+                written = threading.Event()
+                writes = []
+                submit = service._writer.submit
+
+                def observe_snapshot(rows):
+                    future = submit(rows)
+                    writes.append(future)
+                    future.add_done_callback(lambda _: written.set())
+                    return future
+
+                service._writer.submit = observe_snapshot
+                service._next_save = 0
+                assert written.wait(20), 'Autosave did not publish the restored queue'
+                assert writes[0].result()
+                with path.open(encoding='utf-8', newline='') as stream:
+                    assert {row['網址'] for row in csv.DictReader(stream)} == urls
+            else:
+                service.submit('save').result(20)
+        finally:
+            service.close().result(20)
+        with path.open(encoding='utf-8', newline='') as stream:
+            assert {row['網址'] for row in csv.DictReader(stream)} == urls
+
+
+@pytest.mark.parametrize('offset', [-1, 0, 1])
+def test_history_budget_preserves_incomplete_task(tmp_path, offset):
+    path = tmp_path / 'queue.csv'
+    cap = task_queue.MAX_PERSIST_ROWS
+    count = cap + offset
+    with path.open('w', encoding='utf-8', newline='') as stream:
+        writer = csv.writer(stream)
+        writer.writerow(['狀態', '網址'])
+        writer.writerows(('已下載', f'https://example.test/{i}') for i in range(count))
+        writer.writerow(['未完成', 'https://example.test/pending'])
+    manager = DownloadManager()
+    manager.load_csv(path)
+    assert [item.url for item in manager.get_items()] == [
+        *(f'https://example.test/{i}' for i in range(max(0, count - cap + 1), count)),
+        'https://example.test/pending',
+    ]
+
+
+def test_batch_admission_keeps_unaccepted_links_out_of_queue(monkeypatch, tmp_path):
+    from uav_downloader.core.task_service import TaskService
+
+    monkeypatch.setattr(task_queue, 'HARD_LOAD_LIMIT', 2)
+    urls = [f'https://jable.tv/videos/capacity-{i}/' for i in range(3)]
+    service = TaskService(tmp_path / 'queue.csv', initialize_resolution=False)
+    try:
+        service.ready.result(5)
+        with pytest.raises(ValueError, match='2'):
+            service.submit('queue_urls', '\n'.join(urls), str(tmp_path)).result(5)
+        assert not service.manager.get_items()
+        assert service.submit('queue_urls', '\n'.join(urls[:2]), str(tmp_path)).result(5) == 2
+        with pytest.raises(ValueError, match='2'):
+            service.submit('add_video', {'url': urls[2]}, str(tmp_path)).result(5)
+        assert {item.url for item in service.manager.get_items()} == set(urls[:2])
+    finally:
+        service.close().result(5)
+
+
+@pytest.mark.parametrize('limit', ['LEGACY_RECOVERY_ROWS', 'LEGACY_RECOVERY_BYTES'])
+def test_unsafe_recovery_cannot_overwrite_original(monkeypatch, tmp_path, limit):
+    from uav_downloader.core.task_service import TaskService
+
+    monkeypatch.setattr(task_queue, limit, 1)
+    path = tmp_path / 'queue.csv'
+    original = '狀態,網址\n未完成,https://example.test/one\n未完成,https://example.test/two\n'.encode()
+    path.write_bytes(original)
+    service = TaskService(path, initialize_resolution=False)
+    try:
+        with pytest.raises(ValueError, match='queue.csv'):
+            service.ready.result(5)
+        with pytest.raises(ValueError, match='queue.csv'):
+            service.submit('save').result(5)
+        service._save()
+    finally:
+        service.close().result(5)
+    assert path.read_bytes() == original
 
 
 def test_load_csv_handles_corrupt_file(tmp_path):

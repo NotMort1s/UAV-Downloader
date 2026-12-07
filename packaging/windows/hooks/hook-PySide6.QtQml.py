@@ -10,7 +10,7 @@ hiddenimports, binaries, datas = add_qt6_dependencies(__file__)
 qml_binaries, qml_datas = pyside6_library_info.collect_qtqml_files()
 qml_root = Path(pyside6_library_info.location['QmlImportsPath']).resolve()
 subtrees = ('QtQml/Models', 'QtQml/WorkerScript', 'QtCore', 'QtQuick/Controls', 'QtQuick/Templates',
-            'QtQuick/Layouts', 'QtQuick/Dialogs', 'QtQuick/Window',
+            'QtQuick/Layouts', 'QtQuick/Dialogs', 'QtQuick/Window', 'QtQuick/Shapes',
             'Qt/labs/folderlistmodel', 'Qt/labs/platform', 'Qt/labs/settings')
 
 

@@ -3,6 +3,7 @@ from PySide6.QtCore import QObject, Property, QTimer, Signal, Slot
 
 from uav_downloader import metadata
 from uav_downloader.core import updater
+from uav_downloader.core.config import get_subscriber_preferences
 from uav_downloader.core.update_service import UpdateService
 from uav_downloader.i18n.locales import T
 
@@ -23,6 +24,7 @@ class UpdateController(QObject):
         self.pending_install = ''
         self._closed = False
         self._prompted_versions = set()
+        self._automatic = False
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
         self.timer.start(100)
@@ -63,8 +65,16 @@ class UpdateController(QObject):
 
     @Slot()
     def check(self):
+        self._start_check(False)
+
+    def check_startup(self):
+        if not get_subscriber_preferences()['disable_auto_update']:
+            self._start_check(True)
+
+    def _start_check(self, automatic):
         if self._closed or self.busy:
             return
+        self._automatic = automatic
         self._future, self._action, self._status = self.service.check(), 'check', 'checking'
         self.changed.emit()
 
@@ -96,7 +106,8 @@ class UpdateController(QObject):
                     raise RuntimeError(T('update_failed'))
                 self._release = result
                 self._status = 'available' if self.available else 'uptodate'
-                if self.available and result['version'] not in self._prompted_versions:
+                if (self.available and result['version'] not in self._prompted_versions
+                        and not (self._automatic and get_subscriber_preferences()['disable_auto_update'])):
                     self._prompted_versions.add(result['version'])
                     self.promptRequested.emit()
             else:

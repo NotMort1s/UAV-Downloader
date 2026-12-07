@@ -55,7 +55,7 @@ ColumnLayout {
         Layout.fillWidth: true
         TextField { id: tagSearch; placeholderText: i18n.strings.hanime_filter_tag_search; Layout.fillWidth: true; onTextChanged: browser.filterHanimeTags(text) }
         Label { text: i18n.strings.hanime_filter_selected_tags.replace("{count}", browser.selectedTags) }
-        BusyIndicator { running: browser.catalogLoading; visible: running; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
+        LoadingSpinner { running: browser.catalogLoading; color: palette.highlight; Layout.preferredWidth: 28; Layout.preferredHeight: 28 }
     }
     ListView {
         id: tags; objectName: "hanimeTagList"

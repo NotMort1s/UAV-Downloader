@@ -192,13 +192,30 @@ class QueueManager:
             return {'jobs': copy.deepcopy(self._jobs), 'halted': self._halted,
                     'worker_limit': 1}
 
-    def add(self, batch):
+    def add(self, batch, *, partial=False):
         if not isinstance(batch, list) or not 1 <= len(batch) <= 100:
             raise ValueError('Provide 1 to 100 jobs')
-        jobs = [self._new_job(validate_job(raw)) for raw in batch]
+        jobs, results = [], []
+        for raw in batch:
+            try:
+                settings = validate_job(raw)
+            except ValueError as error:
+                if not partial:
+                    raise
+                results.append({'error': str(error)})
+                continue
+            job = self._new_job(settings)
+            jobs.append(job)
+            results.append({'id': job['id']})
+        accepted = self._append(jobs, snapshot=not partial) if jobs else []
+        if partial:
+            return results
+        return accepted
+
+    def _append(self, jobs, *, snapshot):
         with self._condition:
             if self._closed or len(self._jobs) + len(jobs) > MAX_JOBS:
-                raise ValueError('Queue is closed or full; clear finished jobs')
+                raise ValueError('Queue is closed or full; manage history to free space')
             self._jobs.extend(jobs)
             try:
                 self._save()
@@ -206,7 +223,8 @@ class QueueManager:
                 del self._jobs[-len(jobs):]
                 raise
             self._condition.notify_all()
-            return copy.deepcopy(jobs)
+            if snapshot:
+                return copy.deepcopy(jobs)
 
     def _find(self, identity):
         for job in self._jobs:
@@ -234,10 +252,29 @@ class QueueManager:
             self._save()
             self._condition.notify_all()
 
-    def clear(self):
+    def clear(self, targets):
+        if not isinstance(targets, list) or not 1 <= len(targets) <= MAX_JOBS:
+            raise ValueError('Provide the records selected for removal')
+        expected = {}
+        for target in targets:
+            if (not isinstance(target, dict) or set(target) != {'id', 'status'}
+                    or not isinstance(target['id'], str)
+                    or not isinstance(target['status'], str)
+                    or target['status'] not in TERMINAL or target['id'] in expected):
+                raise ValueError('Invalid history selection')
+            expected[target['id']] = target['status']
         with self._condition:
-            self._jobs = [job for job in self._jobs if job['status'] not in TERMINAL]
-            self._save()
+            before = self._jobs
+            kept = [job for job in before if expected.get(job['id']) != job['status']]
+            removed = len(before) - len(kept)
+            if removed:
+                self._jobs = kept
+                try:
+                    self._save()
+                except Exception:
+                    self._jobs = before
+                    raise
+            return removed
 
     def resume(self):
         with self._condition:

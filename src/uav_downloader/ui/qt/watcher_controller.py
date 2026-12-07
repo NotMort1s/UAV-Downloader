@@ -11,7 +11,7 @@ from uav_downloader.core.watcher_service import WatcherService
 from uav_downloader.core.futures import all_completed
 from uav_downloader.i18n.locales import T
 from uav_downloader.i18n.qt_strings import translate as QT
-from uav_downloader.core.watcher import _normalize_scan_schedule, _plan_next_scan
+from uav_downloader.core.watcher import _normalize_scan_schedule, _parse_utc_timestamp, _plan_next_scan, _resolve_site_settings
 from uav_downloader.core.watcher_dates import preset_date, calendar_seed, month_days
 
 
@@ -66,6 +66,8 @@ class WatchTargetModel(QAbstractListModel):
 class WatcherController(QObject):
     changed = Signal()
     configChanged = Signal()
+    planSaved = Signal()
+    trackingChanged = Signal()
     errorOccurred = Signal(str)
     logsAppended = Signal(str)
 
@@ -83,6 +85,7 @@ class WatcherController(QObject):
         self.targets.setSourceModel(self.model)
         self._config, self._state = {}, dict(running=False, stopping=False, monitoring=False, scanning=False, progress=0,
                                            title='', scan='', status=T('st_idle'))
+        self._tracking = []
         self._pending = [('load', self.service.ready)]
         self._closed = False
         self._close_future = None
@@ -100,6 +103,45 @@ class WatcherController(QObject):
 
     @Property('QVariantMap', notify=configChanged)
     def config(self): return self._config
+
+    @Property(bool, notify=configChanged)
+    def configured(self): return bool(self._config.get('selected_targets'))
+
+    @Property('QVariantMap', notify=trackingChanged)
+    def categoryToTrack(self):
+        if not self._loaded or not self._tracking:
+            return {}
+        site, identifier = self._tracking[0]
+        target = find_target(site, identifier)
+        saved = any(row['site'] == site and row['id'] == identifier
+                    for row in self._config.get('selected_targets', []))
+        return dict(site=site, id=identifier, name=target_label(target), saved=saved,
+                    **_resolve_site_settings(self._config, site))
+
+    @Slot(str, str)
+    def offerTracking(self, site, identifier):
+        entry = site, identifier
+        if self._closed or site not in SITES or not identifier or not find_target(site, identifier):
+            return
+        if entry not in self._tracking:
+            self._tracking.append(entry)
+            self.trackingChanged.emit()
+
+    @Slot()
+    def dismissTracking(self):
+        if self._tracking:
+            self._tracking.pop(0)
+            self.trackingChanged.emit()
+
+    @Slot()
+    def saveTracking(self):
+        if self._closed or self.busy or not self._tracking:
+            return
+        try:
+            self._pending.append(('add_target', self.service.submit('add_target', *self._tracking[0])))
+        except Exception as error:
+            self.errorOccurred.emit(str(error))
+        self.changed.emit()
 
     @Property('QStringList', constant=True)
     def siteNames(self): return list(SITES)
@@ -208,6 +250,17 @@ class WatcherController(QObject):
             self.errorOccurred.emit(str(error))
         self.changed.emit()
 
+    @Slot(str)
+    def runSaved(self, action):
+        if self._closed or self.busy or not self.configured or action not in {'monitor', 'check'}:
+            return
+        self._startup_consumed = True
+        try:
+            self._pending.append((action, self.service.submit(action)))
+        except Exception as error:
+            self.errorOccurred.emit(str(error))
+        self.changed.emit()
+
     @Slot()
     def stop(self):
         self._startup_consumed = True
@@ -237,13 +290,25 @@ class WatcherController(QObject):
             self._pending.remove((action, future))
             try:
                 result = future.result()
-                if action in {'load', 'save', 'monitor', 'check'}:
+                if action in {'load', 'save', 'monitor', 'check', 'add_target'}:
                     self._config = result['config'] if action in {'monitor', 'check'} else result
                     if action == 'load':
                         self.model.restore(self._config.get('selected_targets', []))
                         self._config['selected_targets'] = self.model.selection()
                         self._loaded = True
+                    elif action == 'add_target':
+                        site, identifier = self._tracking[0]
+                        for index, row in enumerate(self.model.rows):
+                            if row['site'] == site and row['targetId'] == identifier:
+                                self.model.select(index, True)
+                                break
                     self.configChanged.emit()
+                    if action == 'add_target':
+                        self.dismissTracking()
+                    elif action == 'load':
+                        self.trackingChanged.emit()
+                    if action == 'save':
+                        self.planSaved.emit()
             except Exception as error:
                 if not self._closed:
                     self.errorOccurred.emit(str(error))
@@ -286,9 +351,15 @@ class WatcherController(QObject):
         schedule = _normalize_scan_schedule(cfg.get('scan_schedule'))
         plan = _plan_next_scan(cfg)
         now = datetime.now().astimezone()
+        last = _parse_utc_timestamp(cfg.get('last_scan_attempt_iso') or cfg.get('last_check_iso'))
+        last_scan = QT('qt_watch_no_last_scan')
+        if last:
+            key = 'qt_watch_last_scan_failed' if cfg.get('last_scan_result') == 'failed' else 'qt_watch_last_scan_ok'
+            last_scan = QT(key, time=last.astimezone().strftime('%Y-%m-%d %H:%M'))
         state.update(schedule=QT('qt_schedule_daily', time=schedule['daily_time']) if schedule['mode'] == 'daily'
                      else QT('qt_schedule_interval', hours=schedule['interval_hours']),
-                     timezone=now.strftime('%Z UTC%z'), nextScan=plan.target_local.strftime('%Y-%m-%d %H:%M'))
+                     timezone=now.strftime('%Z UTC%z'), nextScan=plan.target_local.strftime('%Y-%m-%d %H:%M'),
+                     lastScan=last_scan, baselinePending=cfg.get('first_run_done') is False)
         if state != self._state:
             self._state = state
             self.changed.emit()

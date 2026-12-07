@@ -37,6 +37,7 @@ from uav_downloader.sites.hanime1 import (
     _select_source,
 )
 from uav_downloader.core.video_identity import site_from_url, trusted_chinese_subtitle_evidence
+from uav_downloader.core.stop import DownloadStopped, StopContext
 
 
 WATCH_HTML = '''
@@ -56,6 +57,134 @@ WATCH_HTML = '''
   </body>
 </html>
 '''
+
+
+def test_subscription_honors_retry_after_and_recovers_once(monkeypatch):
+    pacer = hanime_mod._SubscriptionPacer()
+    monkeypatch.setattr(hanime_mod, '_subscription_pacer', pacer)
+    clock = [100.0]
+    monkeypatch.setattr(hanime_mod.time, 'monotonic', lambda: clock[0])
+    def wait(stop, delay):
+        clock[0] += delay
+        return False
+    monkeypatch.setattr(StopContext, 'wait', wait)
+    monkeypatch.setattr(Hanime1Browser, '_get_scraper', lambda: object())
+    requested = []
+    closed = []
+    href = 'https://hanime1.me/watch?v=42'
+    def get(session, link, **kwargs):
+        requested.append(clock[0])
+        status = 429 if len(requested) == 1 else 200
+        return types.SimpleNamespace(status_code=status, headers={'Retry-After': '3'}, url=link, text='',
+                                     content=WATCH_HTML.encode(), close=lambda: closed.append(status))
+    monkeypatch.setattr(hanime_mod, 'controlled_get', get)
+    assert hanime_mod.Hanime1SubscriptionSource.work(href)['available']
+    assert requested == [100.0, 103.0]
+    assert closed == [429, 200]
+
+
+def test_request_uses_local_cloudflare_override_only_for_hanime_https(monkeypatch):
+    monkeypatch.setattr(hanime_mod.config, 'get_cf_override',
+                        lambda host: {'cookie': 'test-clearance', 'ua': 'Test Browser'})
+    monkeypatch.setattr(hanime_mod.config, 'proxy_request_kwargs', lambda: {})
+    calls = []
+
+    def get(session, url, **options):
+        calls.append(options)
+        return types.SimpleNamespace(status_code=200, headers={}, text='')
+
+    monkeypatch.setattr(hanime_mod, 'controlled_get', get)
+    hanime_mod._request(object(), 'https://hanime1.me/')
+    hanime_mod._request(object(), 'http://hanime1.me/')
+    hanime_mod._request(object(), 'https://example.test/')
+
+    cookie, = calls[0]['cookies']
+    assert (cookie.name, cookie.value, cookie.domain, cookie.secure) == (
+        'cf_clearance', 'test-clearance', 'hanime1.me', True)
+    assert calls[0]['headers']['User-Agent'] == 'Test Browser'
+    for options in calls[1:]:
+        assert 'cookies' not in options and 'User-Agent' not in options['headers']
+
+
+def test_browse_reports_cloudflare_session_challenge_without_retry_or_secrets(monkeypatch):
+    monkeypatch.setattr(hanime_mod.config, 'get_proxy_mode', lambda: 'manual')
+    monkeypatch.setattr(Hanime1Browser, '_reset_scraper', lambda: None)
+    calls = []
+
+    def start_session():
+        calls.append(True)
+        failure = hanime_mod._Hanime1BlockedResponse(
+            'https://hanime1.me/?token=secret', 403, '12', challenge=True, ray='abcdef012345-SJC')
+        raise failure
+
+    monkeypatch.setattr(Hanime1Browser, '_get_scraper', start_session)
+    with pytest.raises(hanime_mod.Hanime1BrowseError) as error:
+        Hanime1Browser.fetch_page('https://hanime1.me/search?query=private')
+
+    assert calls == [True]
+    assert error.value.diagnostic == dict(reason='challenge', stage='session', url='https://hanime1.me/',
+                                          status=403, retry_after=12, ray='abcdef012345-SJC',
+                                          transport=0, proxy='manual')
+    assert 'secret' not in str(error.value) and 'private' not in str(error.value)
+
+
+@pytest.mark.parametrize('status,markup,reason', [
+    (200, '<div id="sort-modal"></div>', None),
+    (200, '<html><title>Gateway page</title></html>', 'page'),
+    (404, '', 'http'),
+    (502, '', 'server'),
+])
+def test_browse_distinguishes_empty_listings_and_failed_responses(monkeypatch, status, markup, reason):
+    link = 'https://hanime1.me/search?query=private'
+    closed = []
+    response = types.SimpleNamespace(status_code=status, content=markup.encode(), url=link, headers={},
+                                     close=lambda: closed.append(True))
+    monkeypatch.setattr(Hanime1Browser, '_get_scraper', lambda: object())
+    monkeypatch.setattr(hanime_mod, '_request', lambda *args: response)
+    if reason is None:
+        assert Hanime1Browser.fetch_page(link) == []
+    else:
+        with pytest.raises(hanime_mod.Hanime1BrowseError) as error:
+            Hanime1Browser.fetch_page(link)
+        assert error.value.diagnostic['reason'] == reason
+        assert error.value.diagnostic['status'] == status
+        assert error.value.diagnostic['url'] == 'https://hanime1.me/search'
+    assert closed == [True]
+
+
+@pytest.mark.parametrize('error,reason', [
+    (hanime_mod.requests.exceptions.Timeout('private URL'), 'timeout'),
+    (hanime_mod.requests.exceptions.ProxyError('http://user:secret@localhost'), 'proxy'),
+    (hanime_mod.requests.exceptions.SSLError('private certificate'), 'tls'),
+    (hanime_mod.socket.gaierror('private DNS failure'), 'dns'),
+])
+def test_browse_sanitizes_transport_errors(monkeypatch, error, reason):
+    def get(*args):
+        raise error
+    monkeypatch.setattr(Hanime1Browser, '_get_scraper', lambda: object())
+    monkeypatch.setattr(hanime_mod, '_request', get)
+    with pytest.raises(hanime_mod.Hanime1BrowseError) as result:
+        Hanime1Browser.fetch_page('https://hanime1.me/search?query=secret')
+    assert result.value.diagnostic['reason'] == reason and result.value.diagnostic['stage'] == 'listing'
+    assert 'secret' not in str(result.value) and 'private' not in str(result.value)
+
+
+def test_subscription_defers_all_requests_after_repeated_429_and_wait_is_cancellable(monkeypatch):
+    pacer = hanime_mod._SubscriptionPacer()
+    clock = [100.0]
+    monkeypatch.setattr(hanime_mod.time, 'monotonic', lambda: clock[0])
+    stop = StopContext()
+    assert pacer.rate_limited('', retried=False)
+    assert pacer.cooldown() == 8
+    monkeypatch.setattr(stop, 'wait', lambda delay: stop.request())
+    with pytest.raises(DownloadStopped):
+        pacer.wait(stop)
+    assert not pacer.rate_limited('', retried=True)
+    with pytest.raises(hanime_mod.Hanime1SubscriptionError, match='rate_limited'):
+        pacer.wait(StopContext())
+    clock[0] += 30
+    pacer.wait(StopContext())
+    assert pacer.cooldown() == 0
 
 
 def test_hanime1_validate_url_is_strict_and_anchored():

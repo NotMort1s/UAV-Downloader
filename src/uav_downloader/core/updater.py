@@ -13,12 +13,7 @@ from uav_downloader.core import config
 from uav_downloader import metadata
 
 
-REPO = metadata.GITHUB_REPOSITORY
-API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
-API_CANDIDATES = (API_LATEST,) + tuple(
-    f"https://api.github.com/repos/{repo}/releases/latest"
-    for repo in metadata.LEGACY_GITHUB_REPOSITORIES
-)
+API_LATEST = metadata.github_api_latest_url()
 
 
 def _session():
@@ -64,24 +59,20 @@ def check_latest(timeout=10):
     }
     try:
         with _session() as s:
-            response = None
-            for api_url in API_CANDIDATES:
-                candidate = s.get(
-                    api_url,
-                    headers=headers,
-                    timeout=timeout,
-                    **config.proxy_request_kwargs(),
-                )
-                if candidate.status_code == 200:
-                    response = candidate
-                    break
-        if response is None:
+            response = s.get(
+                API_LATEST,
+                headers=headers,
+                timeout=timeout,
+                **config.proxy_request_kwargs(),
+            )
+        if response.status_code != 200:
             return None
         data = response.json()
         tag = str(data.get('tag_name') or '').strip()
-        if not tag:
+        release_version = re.fullmatch(r'fork-v([0-9]+\.[0-9]+\.[0-9]+)', tag)
+        if not release_version:
             return None
-        version = tag[1:] if tag.lower().startswith('v') else tag
+        version = release_version.group(1)
         assets = {}
         for asset in data.get('assets') or []:
             name = asset.get('name')

@@ -1,5 +1,6 @@
 """Upstream workflow behavior through the extracted core and formal Qt adapters."""
 from pathlib import Path
+from hashlib import sha256
 import threading
 import time
 import subprocess
@@ -10,8 +11,10 @@ import pytest
 from PySide6.QtCore import QCoreApplication
 
 from uav_downloader.core import config, preferences
+from uav_downloader.core.browse_service import BROWSERS
+from uav_downloader.core.download_storage import PublishedOutput
 from uav_downloader.core.task_queue import DownloadManager
-from uav_downloader.core.task_outcome import persistent_problem
+from uav_downloader.core.task_outcome import TaskOutcome, persistent_problem
 from uav_downloader.core.task_service import TaskService
 from uav_downloader.ui.qt.browse_controller import BrowseController
 from uav_downloader.ui.qt.task_controller import TaskController
@@ -133,6 +136,74 @@ def manager_empty(service):
     return service.manager.get_items() == []
 
 
+def test_browse_draft_does_not_join_new_links_until_explicit_restore(profile):
+    from uav_downloader.core.browse_draft import read_draft, save_draft
+
+    application = QCoreApplication.instance() or QCoreApplication([])
+    queue = profile / 'queue.csv'
+    sidecar = profile / 'queue.csv.selection.csv'
+    service = TaskService(queue)
+    controller = TaskController(str(queue), service=service)
+    controller.timer.stop()
+    browsers = []
+
+    def open_browser():
+        browser = BrowseController(controller)
+        browsers.append(browser)
+        browser.timer.stop()
+        browser.enableSelectionDraft(queue)
+        return browser
+
+    picks = [dict(url=f'https://jable.tv/videos/previous-{i}/', title=f'Previous {i}') for i in range(8)]
+    try:
+        settle(controller, lambda: controller.ready)
+        previous = open_browser()
+        previous.model.replace(picks, 'JableTV')
+        previous.selectAll(True)
+        previous.close().result(4)
+        assert len(read_draft(sidecar)) == 8
+        save_draft(sidecar, [*read_draft(sidecar), dict(url='https://unsupported.invalid/video/', title='Obsolete')])
+
+        current = open_browser()
+        settle(current, lambda: len(current.previousPicks) == 9)
+        assert current.previousPicks[-1]['available'] is False and current.selectedCount == 0
+        fresh = 'https://jable.tv/videos/current-only/'
+        controller.queueUrls(fresh, str(profile))
+        settle(controller, lambda: bool(controller.draftReceipt))
+        assert [row.url for row in service.manager.snapshot_items()] == [fresh]
+        assert current.selectedCount == 0
+        current.restorePreviousPicks()
+        assert not current.previousPicks and current.selectedCount == 8
+        assert [row.url for row in service.manager.snapshot_items()] == [fresh]
+        current.close().result(4)
+
+        reopened = open_browser()
+        settle(reopened, lambda: len(reopened.previousPicks) == 8)
+        reopened.discardPreviousPicks()
+        reopened.close().result(4)
+        assert read_draft(sidecar) == []
+    finally:
+        for browser in browsers:
+            browser.abandon()
+        service.close().result(4)
+
+
+def test_browse_draft_unreadable_file_is_kept_on_close(profile):
+    application = QCoreApplication.instance() or QCoreApplication([])
+    queue = profile / 'queue.csv'
+    sidecar = profile / 'queue.csv.selection.csv'
+    sidecar.write_text('unknown draft format', encoding='utf-8')
+    browser = BrowseController(SimpleNamespace())
+    browser.timer.stop()
+    browser.enableSelectionDraft(queue)
+    try:
+        settle(browser, lambda: browser.previousPicksUnreadable)
+        assert browser.close().result(4)
+        assert sidecar.read_text(encoding='utf-8') == 'unknown draft format'
+    finally:
+        browser.abandon()
+
+
 def test_cross_page_selection_scan_is_unique_and_never_enqueues(profile):
     application = QCoreApplication.instance() or QCoreApplication([])
     tasks = SimpleNamespace()
@@ -178,19 +249,88 @@ def test_cancelled_selection_scan_ignores_late_results(profile):
 
 
 def test_new_preferences_are_one_validated_transaction(profile):
+    assert preferences.read_preferences()['completion_notification_style'] == 'strip'
     values = preferences.save_preferences(dict(lang='th', filename_template='{code}-{site}',
-        download_schedule='9:05', auto_retry_count=3, minimum_free_gb=2, notify_on_complete=False), SimpleNamespace())
+        download_schedule='9:05', auto_retry_count=3, minimum_free_gb=2, notify_on_complete=False,
+        completion_notification_style='tasks'), SimpleNamespace())
     assert values['lang'] == 'th' and values['download_schedule'] == '09:05'
     assert values['auto_retry_count'] == 3 and values['notify_on_complete'] is False
+    assert config.get_completion_notification_style() == 'tasks'
     before = (profile / 'prefs.json').read_bytes()
     with pytest.raises(ValueError):
         preferences.save_preferences(dict(filename_template='{title.__class__}', download_schedule='23:59'), SimpleNamespace())
+    with pytest.raises(ValueError):
+        preferences.save_preferences(dict(completion_notification_style='invalid', notify_on_complete=True), SimpleNamespace())
     assert (profile / 'prefs.json').read_bytes() == before
 
 
-def test_rendered_v330_review_and_task_actions(tmp_path):
+def test_discovery_preferences_normalize_old_and_saved_site_order(profile):
+    assert preferences.read_preferences()['browse_site_order'] == list(BROWSERS)
+    assert preferences.read_preferences()['browse_default_site'] == 'JableTV'
+    config._save_prefs(dict(browse_site_order=['MissAV', 'Unknown', 'MissAV', None],
+                            browse_default_site=['Unknown']))
+    values = preferences.read_preferences()
+    order = ['MissAV', *(site for site in BROWSERS if site != 'MissAV')]
+    assert values['browse_site_order'] == order
+    assert values['browse_default_site'] == 'JableTV'
+    preferences.save_preferences(dict(browse_site_order=order, browse_default_site='Hanime1'), SimpleNamespace())
+    assert preferences.read_preferences()['browse_site_order'] == order
+    assert preferences.read_preferences()['browse_default_site'] == 'Hanime1'
+
+
+def test_subscription_product_reopens_after_move_and_reload(profile, monkeypatch):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    from uav_downloader.ui.qt import task_controller
+
+    manager = DownloadManager()
+    queue = profile / 'queue.csv'
+    destination = profile / 'Subscriptions'
+    destination.mkdir()
+    item = manager.add_item('https://hanime1.me/watch?v=123', dest=str(destination),
+                            task_source='subscription', state='已下載')
+    item.outcome = TaskOutcome('succeeded', 'failed', 'subtitle')
+    content = b'video from subscription'
+    item.output_reference = PublishedOutput('video.mp4', '0' * 64, '1' * 64, len(content),
+                                            sha256(content).hexdigest())
+    original = destination / 'video.mp4'
+    original.write_bytes(content)
+    original.rename(profile / original.name)
+    manager.save_csv(queue)
+    controller = TaskController(str(queue))
+    controller.timer.stop()
+    opened, commands = [], []
+    monkeypatch.setattr(task_controller.QDesktopServices, 'openUrl', lambda url: opened.append(url.toLocalFile()) or True)
+    monkeypatch.setattr(controller, 'openFolder', lambda directory: opened.append(directory))
+    monkeypatch.setattr(controller, '_command', lambda *args: commands.append(args))
+    try:
+        controller.service.ready.result(3)
+        row, = controller.service.manager.snapshot_items()
+        assert row.dest == str(destination)
+        def details():
+            return controller.taskDetails([row.job_id])[0]
+        moved = profile / original.name
+        settle(controller, lambda: details()['file'] == str(moved))
+        controller.openProduct(row.job_id, False)
+        controller.openProduct(row.job_id, True)
+        controller.continueProductSubtitles(row.job_id)
+        assert [Path(path) for path in opened] == [moved, profile]
+        assert commands == [('product_subtitles', row.job_id, str(moved))]
+
+        moved.write_bytes(b'x' * len(content))
+        assert not details()['file']
+        settle(controller, lambda: not details()['checkingFile'])
+        assert not details()['file']
+        controller.openProduct(row.job_id, False)
+        assert len(opened) == 2
+    finally:
+        controller.requestClose()
+        controller._close_future.result(5)
+
+
+@pytest.mark.parametrize('site', ['JableTV', 'Hanime1'])
+def test_rendered_v330_review_and_task_actions(tmp_path, site):
     root = Path(__file__).resolve().parents[1]
     result = subprocess.run([sys.executable, str(root / 'tools/manual/check_v330_features.py'),
-        '--language', 'zh-Hans', '--output', str(tmp_path / 'rendered.json')],
+        '--language', 'zh-Hans', '--site', site, '--output', str(tmp_path / 'rendered.json')],
         cwd=root, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=18)
     assert result.returncode == 0, result.stdout + result.stderr

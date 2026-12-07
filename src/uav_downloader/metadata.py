@@ -4,13 +4,9 @@ from __future__ import annotations
 
 
 PRODUCT_NAME = "UAV Downloader"
-VERSION = "3.5.0"
+VERSION = "1.0.0"
 COMPANY_NAME = "ALOS (Alos21750)"
-GITHUB_REPOSITORY = "Alos21750/UAV-Downloader"
-LEGACY_GITHUB_REPOSITORIES = (
-    "Alos21750/ALOS-Unified-AV-Downloader",
-    "Alos21750/JableTV-MissAV-Downloader-GUI-2026",
-)
+GITHUB_REPOSITORY = "NotMort1s/UAV-Downloader"
 
 APP_DISPLAY_NAMES = {
     "browse": "UAV Browser",

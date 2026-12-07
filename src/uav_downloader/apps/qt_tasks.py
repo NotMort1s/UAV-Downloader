@@ -17,8 +17,10 @@ def main(argv=None):
     parser.add_argument('--update-channel', choices=['browse', 'watch'], help=argparse.SUPPRESS)
     parser.add_argument('--workspace', choices=['all', 'browser', 'watcher'], default='all')
     parser.add_argument('--initial-url', default='')
+    parser.add_argument('--track-site', default='', help=argparse.SUPPRESS)
+    parser.add_argument('--track-target', default='', help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
-    from PySide6.QtCore import QObject, QUrl, QTimer
+    from PySide6.QtCore import QObject, Qt, QUrl, QTimer
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQml import QQmlApplicationEngine
     from PySide6.QtQuick import QQuickWindow
@@ -30,10 +32,12 @@ def main(argv=None):
     from uav_downloader.ui.qt.watcher_controller import WatcherController
     from uav_downloader.ui.qt.i18n_controller import I18nController
     from uav_downloader.ui.qt.update_controller import UpdateController
+    from uav_downloader.ui.qt.subscriber_controller import SubscriberController
     from uav_downloader.core.task_service import TaskService
+    from uav_downloader.core.subscriptions import Subscriber
     from uav_downloader.core.watcher_service import WatcherService
     from uav_downloader.i18n.locales import set_lang
-    from uav_downloader.core import config
+    from uav_downloader.core import config, preferences
 
     saved_language = config.get_ui_lang()
     set_lang(saved_language)
@@ -41,16 +45,36 @@ def main(argv=None):
     QQuickStyle.setStyle('Basic')
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName('UAV Qt Tasks')
-    queue_path = str(args.queue.resolve())
-    task_service = TaskService(queue_path, initialize_resolution=args.workspace != 'watcher',
-                               migrate_legacy_queue=args.workspace == 'browser')
-    controller = TaskController(queue_path, service=task_service)
-    browser = BrowseController(controller)
-    settings = SettingsController(controller.service)
     watch_directory = args.watch_state or args.queue.parent / 'watcher'
+    tracking = args.track_site, args.track_target
+    recipient = None
+    if args.workspace == 'watcher':
+        from uav_downloader.ui.qt.watch_handoff import WatcherRecipient, valid_target
+        if any(tracking) and not valid_target(*tracking):
+            parser.error('Unknown Watcher category')
+        recipient = WatcherRecipient(watch_directory)
+        if not recipient.take_ownership():
+            return 0 if recipient.forward(*tracking) else 2
+        app.aboutToQuit.connect(recipient.close)
+    queue_path = str(args.queue.resolve())
+    subscription_service = Subscriber(queue_path) if args.workspace != 'watcher' else None
+    task_service = TaskService(queue_path, initialize_resolution=args.workspace != 'watcher',
+                               migrate_legacy_queue=args.workspace == 'browser', subscriber=subscription_service)
+    controller = TaskController(queue_path, service=task_service)
+    settings = SettingsController(controller.service)
+    subscriber = SubscriberController(subscription_service)
+    if subscription_service:
+        subscriber.set_tasks(controller)
+    browser = BrowseController(controller)
+    browser.set_subscriptions(subscriber, settings)
+    if args.workspace == 'browser':
+        browser.enableSelectionDraft(queue_path)
+    controller.addCloseService(browser)
     watcher_service = WatcherService(watch_directory, apply_resolution=True) if args.workspace == 'watcher' else None
     watcher = WatcherController(watch_directory, service=watcher_service, enabled=args.workspace != 'browser',
-                                auto_start=args.workspace == 'watcher' and not args.smoke_report, startup_ready=False)
+                                auto_start=args.workspace == 'watcher' and not args.smoke_report and not any(tracking), startup_ready=False)
+    if recipient and any(tracking):
+        watcher.offerTracking(*tracking)
     updates = UpdateController(args.update_channel)
     updates.installReady.connect(controller.requestClose)
     i18n = I18nController(settings)
@@ -59,12 +83,14 @@ def main(argv=None):
     i18n.changed.connect(updates.retranslate)
     controller.addCloseService(watcher)
     controller.addCloseService(settings)
+    controller.addCloseService(subscriber)
     controller.closingChanged.connect(watcher.freeze)
-    controller.closingChanged.connect(browser.close)
     controller.closingChanged.connect(settings.freeze)
     controller.closingChanged.connect(updates.close)
+    controller.closingChanged.connect(subscriber.freeze)
     engine = QQmlApplicationEngine()
     engine.setInitialProperties({'workspaceMode': args.workspace,
+                                'checkSubscriptionsOnStartup': args.workspace == 'browser' and not args.smoke_report,
                                 'needsLanguageChoice': saved_language is None and args.workspace != 'all' and not args.smoke_report})
     warnings = []
     engine.warnings.connect(lambda values: warnings.extend(str(value) for value in values))
@@ -78,6 +104,7 @@ def main(argv=None):
     context.setContextProperty('watchTargets', watcher.targets)
     context.setContextProperty('i18n', i18n)
     context.setContextProperty('updates', updates)
+    context.setContextProperty('subscriber', subscriber)
     engine.addImageProvider('thumbnails', ThumbnailProvider())
     context.setContextProperty('initialDestination', str(Path(args.dest or config.get_download_directory() or 'download').resolve()))
     engine.load(QUrl.fromLocalFile(str(Path(__file__).parents[1] / 'ui' / 'qt' / 'Tasks.qml')))
@@ -85,26 +112,38 @@ def main(argv=None):
         controller.service.abandon()
         watcher.abandon()
         settings.abandon()
-        browser.close()
+        subscriber.abandon()
+        browser.abandon()
         updates.close()
         shiboken6.delete(engine)
         raise RuntimeError('Qt task workspace could not be loaded\n' + '\n'.join(warnings))
     window = engine.rootObjects()[0]
+    if recipient:
+        def receive_tracking(site, identifier):
+            if site:
+                watcher.offerTracking(site, identifier)
+                window.showMonitor()
+            if window.windowState() == Qt.WindowState.WindowMinimized:
+                window.showNormal()
+            window.raise_()
+            window.requestActivate()
+        recipient.requested.connect(receive_tracking)
     tabs = window.findChild(QObject, 'workspaceTabs')
     tabs.setProperty('currentIndex', window.property('monitorTabIndex') if args.workspace == 'watcher'
                      else window.property('tasksTabIndex') if args.initial_url else window.property('browseTabIndex'))
     if args.initial_url:
         window.findChild(QObject, 'urlInput').setProperty('text', args.initial_url)
     if args.workspace == 'browser' and not args.smoke_report:
-        QTimer.singleShot(0, lambda: browser.loadSite('JableTV'))
-        QTimer.singleShot(0, updates.check)
+        default_site = preferences.read_browse_preferences()['browse_default_site']
+        QTimer.singleShot(0, lambda: browser.loadSite(default_site))
+        QTimer.singleShot(0, updates.check_startup)
         # Preserve Browser's clipboard-to-queue behavior; clipboard reads stay
         # on Qt's main thread, and disk/queue changes use background commands.
         from uav_downloader import sites
         import re
         clipboard = app.clipboard()
         def import_clipboard():
-            if not controller.ready or controller.closing:
+            if not controller.ready or controller.closing or not config.get_auto_collect_clipboard():
                 return
             text = clipboard.text()[:65536]
             destination = window.findChild(QObject, 'destinationInput').property('text')
@@ -122,7 +161,7 @@ def main(argv=None):
         started = time.monotonic()
         smoke = QTimer()
         def finish_smoke():
-            if controller.ready and not settings.busy and not watcher.busy:
+            if controller.ready and not settings.busy and not watcher.busy and browser.selectionDraftReady:
                 smoke_state.update(workspace=args.workspace, title=window.property('title'),
                                    initial_tab=tabs.property('currentIndex'),
                                    queue_path=queue_path, watch_state=str(watch_directory.resolve()),
@@ -130,6 +169,14 @@ def main(argv=None):
                                    initial_url=window.findChild(QObject, 'urlInput').property('text'),
                                    graphics_api=str(window.rendererInterface().graphicsApi()),
                                    device_pixel_ratio=window.devicePixelRatio())
+                if any(tracking):
+                    review = window.findChild(QObject, 'watchTrackReview')
+                    smoke_state.update(tracking_target=watcher.categoryToTrack.get('id', ''),
+                                       tracking_review_visible=bool(review and review.property('visible')))
+                if args.workspace == 'browser':
+                    prior = window.findChild(QObject, 'continuePreviousPicksButton')
+                    smoke_state.update(previous_picks=len(browser.previousPicks), selected_picks=browser.selectedCount,
+                                       previous_picks_visible=bool(prior and prior.property('visible')))
                 smoke.stop()
                 controller.requestClose()
             elif time.monotonic() - started > 15:
@@ -153,8 +200,9 @@ def main(argv=None):
     finally:
         sys.stdout, sys.stderr = original_stdout, original_stderr
     controller.timer.stop()
-    browser.close()
+    browser.abandon()
     settings.abandon()
+    subscriber.abandon()
     watcher.timer.stop()
     updates.close()
     controller.service.abandon()

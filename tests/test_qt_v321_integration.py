@@ -152,7 +152,7 @@ def test_command_destination_failure_cancels_work_and_late_import_without_cleanu
             raise StorageWriteError(destination, OSError(errno.ENOSPC, 'full'))
         monkeypatch.setattr(service, '_prepare_destination', fail)
         with pytest.raises(StorageWriteError):
-            service.submit('enqueue', VIDEO, str(tmp_path)).result(2)
+            service.submit('enqueue', 'https://jable.tv/videos/integration-storage-new/', str(tmp_path)).result(2)
         assert cancelled == [False] and request.stopped.is_set()
         release.set(); assert request.done.result(2) == 0
         assert [i.url for i in manager.get_items()] == [VIDEO]

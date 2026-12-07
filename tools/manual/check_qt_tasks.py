@@ -297,7 +297,7 @@ def main():
                 browser.selectAll(True)
                 browser.queueSelected(temporary)
                 phase[0] = 8
-            elif phase[0] == 8 and items and items[0].state == '等待中':
+            elif phase[0] == 8 and items and items[0].state == '待下載':
                 assert not attempts
                 browse_tools_verified[0] = True
                 browser.selectAll(True)

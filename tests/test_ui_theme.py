@@ -56,7 +56,7 @@ def test_primary_text_contrast_is_accessible_in_both_themes():
 
 
 def test_current_version_and_global_smalltool_copy_are_complete():
-    assert gui_modern.APP_VERSION == jable_smalltool.APP_VERSION == '3.5.0'
+    assert gui_modern.APP_VERSION == jable_smalltool.APP_VERSION == '1.0.0'
     required = {
         'st_activity', 'st_progress_idle', 'st_footer_short',
         'st_categories_expand', 'st_categories_collapse',
@@ -81,7 +81,7 @@ def test_current_version_and_global_smalltool_copy_are_complete():
         'filename_mode_code', 'filename_mode_desc',
     }
     for language, strings in locales.STRINGS.items():
-        assert strings['version_label'] == 'v3.5.0', language
+        assert strings['version_label'] == 'v1.0.0', language
         assert required <= strings.keys(), language
 
 
@@ -89,15 +89,15 @@ def test_windows_version_resources_match_app_version():
     root = Path(__file__).resolve().parents[1]
     workflow = (root / '.github' / 'workflows' / 'windows-build.yml').read_text(
         encoding='utf-8')
-    assert '$expected = "3.5.0.0"' in workflow
+    assert '$expected = "1.0.0.0"' in workflow
     packaging = root / 'packaging' / 'windows'
     generator = (packaging / 'gen_version.py').read_text(
         encoding='utf-8')
-    assert 'VERSION = (3, 5, 0, 0)' in generator
+    assert 'VERSION = (1, 0, 0, 0)' in generator
     for name in ('UAV_Browser.version', 'UAV_Watcher.version'):
         resource = (packaging / name).read_text(encoding='utf-8')
-        assert 'filevers=(3, 5, 0, 0)' in resource
-        assert "StringStruct('FileVersion', '3.5.0.0')" in resource
+        assert 'filevers=(1, 0, 0, 0)' in resource
+        assert "StringStruct('FileVersion', '1.0.0.0')" in resource
         assert "StringStruct('ProductName', 'UAV Downloader')" in resource
     for name in ('UAV_Browser.spec', 'UAV_Watcher.spec'):
         spec = (packaging / name).read_text(encoding='utf-8')
@@ -171,7 +171,6 @@ def test_windows_distribution_is_hardened_and_verifiable():
 def test_all_readme_languages_are_complete_and_cross_linked():
     root = Path(__file__).resolve().parents[1]
     readmes = {
-        'zh': root / 'README.md',
         'zh-Hans': root / 'README.zh-CN.md',
         'en': root / 'README.en.md',
         'ja': root / 'README.ja.md',
@@ -191,21 +190,31 @@ def test_all_readme_languages_are_complete_and_cross_linked():
             'JableTV', 'MissAV', 'SupJav', 'Hanime1',
         )), language
 
-    assert '重新排隊' in readmes['zh'].read_text(encoding='utf-8')
     assert '重新排队' in readmes['zh-Hans'].read_text(encoding='utf-8')
     assert 'requeue' in readmes['en'].read_text(encoding='utf-8').lower()
     assert '再キュー' in readmes['ja'].read_text(encoding='utf-8')
 
 
+def test_main_readme_describes_the_fork_release_and_implemented_features():
+    root = Path(__file__).resolve().parents[1]
+    text = (root / 'README.md').read_text(encoding='utf-8')
+    assert '\ufffd' not in text
+    assert all(token in text for token in (
+        'https://github.com/NotMort1s/UAV-Downloader/releases',
+        'fork-v1.0.0', 'Hanime1 创作者追踪', '连接诊断',
+        'UAV_Browser.exe', 'UAV_Watcher.exe', 'docs/docker-cli.md',
+    ))
+
+
 def test_windows_security_guidance_does_not_ask_for_defender_bypass():
     root = Path(__file__).resolve().parents[1]
-    traditional = (root / 'README.md').read_text(encoding='utf-8')
+    main_readme = (root / 'README.md').read_text(encoding='utf-8')
     english = (root / 'README.en.md').read_text(encoding='utf-8')
     security_path = root / 'WINDOWS_SECURITY.md'
 
     assert security_path.is_file()
     security = security_path.read_text(encoding='utf-8')
-    combined = '\n'.join((traditional, english, security))
+    combined = '\n'.join((main_readme, english, security))
 
     assert 'UAV_Watcher_portable.zip' in combined
     assert 'UAV_SHA256SUMS.txt' in security
@@ -221,7 +230,7 @@ def test_windows_security_guidance_does_not_ask_for_defender_bypass():
     assert 'unsigned' in security.lower()
     assert '不要為了上傳而自行還原隔離檔' in security
     assert 'Do not restore a quarantined file merely to upload it' in security
-    assert '若備用包也被偵測，請停止並回報' in traditional
+    assert '如果备用包也被检测，请停止运行并报告' in main_readme
     assert 'stop and report it if the fallback is also detected' in english
 
     lowered = combined.lower()

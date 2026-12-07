@@ -16,6 +16,7 @@ class Element {
     const out=[];for(const child of this.children){if(matches(child))out.push(child);out.push(...child.querySelectorAll(selector));}return out;
   }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  setAttribute(name,value) { this[name]=value; }
   focus(options) { this.focusOptions=options;document.activeElement=this; }
 }
 const elements=new Map();

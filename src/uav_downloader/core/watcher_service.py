@@ -31,7 +31,10 @@ class WatcherService:
 
     def _observe_config(self, cfg):
         with self._schedule_lock:
-            self._schedule_config = {key: deepcopy(cfg[key]) for key in ('scan_schedule', 'last_check_iso', 'last_daily_slot') if key in cfg}
+            self._schedule_config = {key: deepcopy(cfg[key]) for key in
+                                     ('scan_schedule', 'last_check_iso', 'last_daily_slot',
+                                      'last_scan_attempt_iso', 'last_scan_result', 'first_run_done')
+                                     if key in cfg}
 
     def schedule_snapshot(self):
         with self._schedule_lock:
@@ -45,7 +48,7 @@ class WatcherService:
     def submit(self, action, *args):
         if not self._accepting:
             raise RuntimeError('Watcher is closing')
-        if action not in {'save', 'monitor', 'check', 'stop'}:
+        if action not in {'save', 'monitor', 'check', 'stop', 'add_target'}:
             raise ValueError('Unknown Watcher command')
         return self._put(action, *args)
 
@@ -134,6 +137,13 @@ class WatcherService:
             return cfg
         if action == 'save':
             return self._save(args[0])
+        if action == 'add_target':
+            site, identifier = args
+            cfg = self.store.load_config()
+            targets = cfg.get('selected_targets', [])
+            if any(row['site'] == site and row['id'] == identifier for row in targets):
+                return cfg
+            return self._save({'selected_targets': [*targets, dict(site=site, id=identifier)]})
         if action in {'monitor', 'check'}:
             cfg = self._save(args[0]) if args else self.store.load_config()
             if not cfg['selected_targets']:

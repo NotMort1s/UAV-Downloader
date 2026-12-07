@@ -13,12 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_product_identity_and_release_channels_are_centralized():
     assert metadata.PRODUCT_NAME == "UAV Downloader"
-    assert metadata.VERSION == "3.5.0"
-    assert metadata.GITHUB_REPOSITORY == "Alos21750/UAV-Downloader"
-    assert metadata.LEGACY_GITHUB_REPOSITORIES == (
-        "Alos21750/ALOS-Unified-AV-Downloader",
-        "Alos21750/JableTV-MissAV-Downloader-GUI-2026",
-    )
+    assert metadata.VERSION == "1.0.0"
+    assert metadata.GITHUB_REPOSITORY == "NotMort1s/UAV-Downloader"
     assert metadata.APP_DISPLAY_NAMES == {
         "browse": "UAV Browser",
         "watch": "UAV Watcher",

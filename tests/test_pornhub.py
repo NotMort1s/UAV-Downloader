@@ -197,6 +197,7 @@ def test_hls_preserves_signed_source_headers(monkeypatch, tmp_path):
     assert calls[1][1]['headers']['Range'] == 'bytes=0-99'
 
 
+@pytest.mark.timeout(40)
 def test_comprehensive_qt_smoke_uses_manual_retry(tmp_path):
     import os, sys, subprocess, json
     from pathlib import Path

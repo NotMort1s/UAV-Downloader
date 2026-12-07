@@ -51,6 +51,7 @@ def main():
         from uav_downloader.ui.qt.settings_controller import SettingsController
         from uav_downloader.ui.qt.watcher_controller import WatcherController
         from uav_downloader.ui.qt.i18n_controller import I18nController
+        from uav_downloader import metadata
         from uav_downloader.ui.qt.update_controller import UpdateController
         from uav_downloader.core.update_service import UpdateService
         from uav_downloader.core.watcher_service import WatcherService
@@ -138,7 +139,7 @@ def main():
             return worker
         watch_service = WatcherService(Path(temporary) / 'watcher', worker_factory=watch_worker)
         watcher = WatcherController('', service=watch_service, auto_start=False)
-        updates = UpdateController(service=UpdateService(checker=lambda: dict(version='3.1.4', html_url='', assets={})))
+        updates = UpdateController(service=UpdateService(checker=lambda: dict(version=metadata.VERSION, html_url='', assets={})))
         i18n = I18nController(settings)
         i18n.changed.connect(watcher.retranslate)
         i18n.changed.connect(browser.retranslate)

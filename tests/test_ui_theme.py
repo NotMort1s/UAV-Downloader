@@ -201,7 +201,7 @@ def test_main_readme_describes_the_fork_release_and_implemented_features():
     assert '\ufffd' not in text
     assert all(token in text for token in (
         'https://github.com/NotMort1s/UAV-Downloader/releases',
-        'fork-v1.0.0', 'Hanime1 创作者追踪', '连接诊断',
+        'v1.0.0', 'Hanime1 创作者追踪', '连接诊断',
         'UAV_Browser.exe', 'UAV_Watcher.exe', 'docs/docker-cli.md',
     ))
 

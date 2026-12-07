@@ -99,11 +99,14 @@ def test_check_latest_queries_only_the_fork(monkeypatch):
 
 
 @pytest.mark.parametrize(('tag', 'version'), [
+    ('v1.0.0', '1.0.0'),
+    ('v1.0.1', '1.0.1'),
     ('fork-v1.0.1', '1.0.1'),
-    ('v3.5.1', None),
+    ('1.0.1', None),
+    ('v1.1.0-rc1', None),
     ('fork-v1.1.0-rc1', None),
 ])
-def test_check_latest_recognizes_only_stable_fork_tags(monkeypatch, tag, version):
+def test_check_latest_recognizes_stable_and_legacy_tags(monkeypatch, tag, version):
     response = _FakeResp()
     response.json = lambda: {'tag_name': tag}
     _patch_session(monkeypatch, response)

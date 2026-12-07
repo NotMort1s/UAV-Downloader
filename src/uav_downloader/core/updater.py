@@ -69,7 +69,7 @@ def check_latest(timeout=10):
             return None
         data = response.json()
         tag = str(data.get('tag_name') or '').strip()
-        release_version = re.fullmatch(r'fork-v([0-9]+\.[0-9]+\.[0-9]+)', tag)
+        release_version = re.fullmatch(r'(?:fork-)?v([0-9]+\.[0-9]+\.[0-9]+)', tag)
         if not release_version:
             return None
         version = release_version.group(1)
